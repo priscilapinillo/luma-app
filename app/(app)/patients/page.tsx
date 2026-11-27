@@ -5,6 +5,7 @@ import { Search, Plus, X, Tag, Phone, Mail, Calendar, FileText, Edit2, Trash2, P
 import { createClient } from '@/lib/supabase'
 import { useArchivosFirmados } from '@/lib/archivosPrivados'
 import { toast } from '@/components/ToastProvider'
+import { prepararAdjunto, mensajeAdjunto } from '@/lib/adjuntos'
 
 type Paciente = {
   id: string; nombre: string; apellido: string; celular: string
@@ -52,6 +53,7 @@ export default function PacientesPage() {
   const [archivoNota, setArchivoNota] = useState<File|null>(null)
   const [subiendoNotaArchivo, setSubiendoNotaArchivo] = useState(false)
   const [subiendoArchivo, setSubiendoArchivo] = useState(false)
+  const [errorAdjunto, setErrorAdjunto] = useState<string | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const notaArchivoRef = useRef<HTMLInputElement>(null)
 
@@ -230,26 +232,27 @@ export default function PacientesPage() {
   }
 
   async function agregarNota() {
+    if (subiendoNotaArchivo) return
     if (!nuevaNota.trim() && !editContenido.trim() && !archivoNota) return
     if (!pacienteSeleccionado) return
     setSubiendoNotaArchivo(true)
+    setErrorAdjunto(null)
     try {
       const supabase = createClient()
       const { data: { user } } = await supabase.auth.getUser()
-      if (!user) return
-      let archivo_url = null, archivo_tipo = null, archivo_nombre = null
+      if (!user) { setErrorAdjunto('Tu sesión se cerró. Volvé a entrar e intentá de nuevo.'); return }
+      let archivo_url: string | null = null, archivo_tipo: string | null = null, archivo_nombre: string | null = null
       if (archivoNota) {
-        const ext = archivoNota.name.split('.').pop()
-        const path = `${user.id}/${pacienteSeleccionado.id}/notas/${Date.now()}.${ext}`
-        const { error: uploadError } = await supabase.storage.from('patient-files').upload(path, archivoNota)
-        if (!uploadError) {
-          const { data: urlData } = supabase.storage.from('patient-files').getPublicUrl(path)
-          archivo_url = urlData.publicUrl
-          archivo_tipo = archivoNota.type.startsWith('image') ? 'imagen' : archivoNota.type.includes('pdf') ? 'pdf' : 'archivo'
-          archivo_nombre = archivoNota.name
-        }
+        const adj = await prepararAdjunto(archivoNota)
+        const path = `${user.id}/${pacienteSeleccionado.id}/notas/${Date.now()}.${adj.ext}`
+        const { error: uploadError } = await supabase.storage.from('patient-files').upload(path, adj.archivo, { contentType: adj.contentType })
+        if (uploadError) throw uploadError
+        const { data: urlData } = supabase.storage.from('patient-files').getPublicUrl(path)
+        archivo_url = urlData.publicUrl
+        archivo_tipo = adj.tipo
+        archivo_nombre = adj.nombre
       }
-      const { data } = await supabase.from('session_notes').insert({
+      const { data, error: insertError } = await supabase.from('session_notes').insert({
         user_id: user.id,
         patient_id: pacienteSeleccionado.id,
         session_id: null,
@@ -257,6 +260,7 @@ export default function PacientesPage() {
         contenido: editContenido.trim() || null,
         archivo_url, archivo_tipo, archivo_nombre,
       }).select().single()
+      if (insertError) throw insertError
       if (data) {
         setSessionNotes(prev => ({ ...prev, [pacienteSeleccionado.id]: [data, ...(prev[pacienteSeleccionado.id] || [])] }))
         setNuevaNota('')
@@ -264,12 +268,16 @@ export default function PacientesPage() {
         setArchivoNota(null)
         if (notaArchivoRef.current) notaArchivoRef.current.value = ''
       }
-    } catch(err) { console.error(err) } finally { setSubiendoNotaArchivo(false) }
+    } catch(err) {
+      console.error(err)
+      setErrorAdjunto(mensajeAdjunto(err, archivoNota ? 'No se pudo subir la foto o el archivo, probá de nuevo.' : 'No se pudo guardar la ficha, probá de nuevo.'))
+    } finally { setSubiendoNotaArchivo(false) }
   }
 
   async function guardarEdicionNota(n: SessionNote) {
-    if (!pacienteSeleccionado) return
+    if (!pacienteSeleccionado || subiendoNotaArchivo) return
     setSubiendoNotaArchivo(true)
+    setErrorAdjunto(null)
     try {
       const supabase = createClient()
       let archivo_url = n.archivo_url
@@ -277,19 +285,18 @@ export default function PacientesPage() {
       let archivo_nombre = n.archivo_nombre
       if (archivoNota) {
         const { data: { user } } = await supabase.auth.getUser()
-        if (user) {
-          const ext = archivoNota.name.split('.').pop()
-          const path = `${user.id}/${pacienteSeleccionado.id}/notas/${Date.now()}.${ext}`
-          const { error } = await supabase.storage.from('patient-files').upload(path, archivoNota)
-          if (!error) {
-            const { data: urlData } = supabase.storage.from('patient-files').getPublicUrl(path)
-            archivo_url = urlData.publicUrl
-            archivo_tipo = archivoNota.type.startsWith('image') ? 'imagen' : archivoNota.type.includes('pdf') ? 'pdf' : 'archivo'
-            archivo_nombre = archivoNota.name
-          }
-        }
+        if (!user) { setErrorAdjunto('Tu sesión se cerró. Volvé a entrar e intentá de nuevo.'); return }
+        const adj = await prepararAdjunto(archivoNota)
+        const path = `${user.id}/${pacienteSeleccionado.id}/notas/${Date.now()}.${adj.ext}`
+        const { error: uploadError } = await supabase.storage.from('patient-files').upload(path, adj.archivo, { contentType: adj.contentType })
+        if (uploadError) throw uploadError
+        const { data: urlData } = supabase.storage.from('patient-files').getPublicUrl(path)
+        archivo_url = urlData.publicUrl
+        archivo_tipo = adj.tipo
+        archivo_nombre = adj.nombre
       }
-      await supabase.from('session_notes').update({ titulo: editTitulo, contenido: editContenido, archivo_url, archivo_tipo, archivo_nombre }).eq('id', n.id)
+      const { error: updateError } = await supabase.from('session_notes').update({ titulo: editTitulo, contenido: editContenido, archivo_url, archivo_tipo, archivo_nombre }).eq('id', n.id)
+      if (updateError) throw updateError
       setSessionNotes(prev => ({
         ...prev,
         [pacienteSeleccionado.id]: (prev[pacienteSeleccionado.id] || []).map(x =>
@@ -301,6 +308,7 @@ export default function PacientesPage() {
       if (notaArchivoRef.current) notaArchivoRef.current.value = ''
     } catch (err) {
       console.error(err)
+      setErrorAdjunto(mensajeAdjunto(err, archivoNota ? 'No se pudo subir la foto o el archivo, probá de nuevo.' : 'No se pudo guardar los cambios, probá de nuevo.'))
     } finally {
       setSubiendoNotaArchivo(false)
     }
@@ -316,25 +324,31 @@ export default function PacientesPage() {
 
   async function subirArchivo(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]
-    if (!file || !pacienteSeleccionado) return
+    if (!file || !pacienteSeleccionado || subiendoArchivo) return
     setSubiendoArchivo(true)
-    const supabase = createClient()
-    const { data: { user } } = await supabase.auth.getUser()
-    if (!user) return
-    const ext = file.name.split('.').pop()
-    const path = `${user.id}/${pacienteSeleccionado.id}/${Date.now()}.${ext}`
-    const { error: uploadError } = await supabase.storage.from('patient-files').upload(path, file)
-    if (!uploadError) {
+    setErrorAdjunto(null)
+    try {
+      const supabase = createClient()
+      const { data: { user } } = await supabase.auth.getUser()
+      if (!user) { setErrorAdjunto('Tu sesión se cerró. Volvé a entrar e intentá de nuevo.'); return }
+      const adj = await prepararAdjunto(file)
+      const path = `${user.id}/${pacienteSeleccionado.id}/${Date.now()}.${adj.ext}`
+      const { error: uploadError } = await supabase.storage.from('patient-files').upload(path, adj.archivo, { contentType: adj.contentType })
+      if (uploadError) throw uploadError
       const { data: urlData } = supabase.storage.from('patient-files').getPublicUrl(path)
-      const tipo = file.type.startsWith('image') ? 'imagen' : file.type.includes('pdf') ? 'pdf' : file.type.startsWith('audio') ? 'audio' : 'archivo'
-      const { data } = await supabase.from('files').insert({
+      const { data, error: insertError } = await supabase.from('files').insert({
         user_id: user.id, patient_id: pacienteSeleccionado.id,
-        nombre_archivo: file.name, tipo, url: urlData.publicUrl,
+        nombre_archivo: adj.nombre, tipo: adj.tipo, url: urlData.publicUrl,
       }).select().single()
+      if (insertError) throw insertError
       if (data) setArchivos(prev => ({ ...prev, [pacienteSeleccionado.id]: [data, ...(prev[pacienteSeleccionado.id] || [])] }))
+    } catch (err) {
+      console.error(err)
+      setErrorAdjunto(mensajeAdjunto(err, 'No se pudo subir el archivo, probá de nuevo.'))
+    } finally {
+      setSubiendoArchivo(false)
+      if (fileInputRef.current) fileInputRef.current.value = ''
     }
-    setSubiendoArchivo(false)
-    if (fileInputRef.current) fileInputRef.current.value = ''
   }
 
   const sesionsPaciente = pacienteSeleccionado ? (sesiones[pacienteSeleccionado.id] || []) : []
@@ -628,7 +642,7 @@ export default function PacientesPage() {
   <div style={{display:'flex',justifyContent:'space-between',alignItems:'center'}}>
     <div style={{display:'flex',alignItems:'center',gap:'6px'}}>
       <input ref={notaArchivoRef} type="file" accept="image/*,.pdf,.doc,.docx,audio/*" style={{display:'none'}}
-        onChange={e => setArchivoNota(e.target.files?.[0] || null)}/>
+        onChange={e => { setErrorAdjunto(null); setArchivoNota(e.target.files?.[0] || null) }}/>
       <button onClick={() => notaArchivoRef.current?.click()}
         style={{padding:'4px 10px',borderRadius:'7px',background:'var(--bg-card)',border:'0.5px solid var(--border)',fontSize:'10px',color:'var(--text-muted)',cursor:'pointer',fontFamily:'inherit'}}>
         📎 {archivoNota ? archivoNota.name.slice(0,20)+'...' : 'Adjuntar'}
@@ -640,11 +654,12 @@ export default function PacientesPage() {
         </button>
       )}
     </div>
-    <button onClick={agregarNota}
-      style={{padding:'5px 12px',background:'linear-gradient(135deg,var(--accent),var(--accent-2))',color:'white',border:'none',borderRadius:'7px',fontSize:'11px',fontWeight:600,cursor:'pointer',fontFamily:'inherit'}}>
-      + Guardar ficha
+    <button onClick={agregarNota} disabled={subiendoNotaArchivo}
+      style={{padding:'5px 12px',background:'linear-gradient(135deg,var(--accent),var(--accent-2))',color:'white',border:'none',borderRadius:'7px',fontSize:'11px',fontWeight:600,cursor:subiendoNotaArchivo?'wait':'pointer',fontFamily:'inherit',opacity:subiendoNotaArchivo?0.6:1}}>
+      {subiendoNotaArchivo ? (archivoNota ? 'Subiendo foto…' : 'Guardando…') : '+ Guardar ficha'}
     </button>
   </div>
+  {errorAdjunto && <div role="alert" style={{marginTop:'6px',fontSize:'11px',color:'#B42318',fontWeight:600}}>{errorAdjunto}</div>}
 </div>
 
                 {/* FICHERO */}
@@ -724,7 +739,7 @@ export default function PacientesPage() {
                       style={{width:'100%',border:'0.5px solid var(--border)',borderRadius:'8px',padding:'10px',fontSize:'13px',color:'var(--text-primary)',background:'var(--bg-input)',outline:'none',resize:'none',height:'160px',fontFamily:'inherit',lineHeight:'1.7',marginBottom:'10px'}}/>
                     <div style={{display:'flex',alignItems:'center',gap:'8px',marginBottom:'14px'}}>
                       <input ref={notaArchivoRef} type="file" accept="image/*,.pdf,.doc,.docx,audio/*" style={{display:'none'}}
-                        onChange={e => setArchivoNota(e.target.files?.[0] || null)}/>
+                        onChange={e => { setErrorAdjunto(null); setArchivoNota(e.target.files?.[0] || null) }}/>
                       <button onClick={() => notaArchivoRef.current?.click()}
                         style={{padding:'5px 10px',borderRadius:'7px',background:'var(--bg-input)',border:'0.5px solid var(--border)',fontSize:'11px',color:'var(--text-primary)',cursor:'pointer',fontFamily:'inherit'}}>
                         📎 {archivoNota ? archivoNota.name.slice(0,18)+'...' : n.archivo_nombre ? 'Cambiar archivo' : 'Adjuntar'}
@@ -739,10 +754,11 @@ export default function PacientesPage() {
                         Cancelar
                       </button>
                       <button onClick={() => guardarEdicionNota(n)} disabled={subiendoNotaArchivo}
-                        style={{padding:'7px 14px',borderRadius:'8px',border:'none',background:'linear-gradient(135deg,var(--accent),var(--accent-2))',color:'white',fontSize:'12px',fontWeight:700,cursor:'pointer',fontFamily:'inherit',opacity:subiendoNotaArchivo?0.6:1}}>
-                        {subiendoNotaArchivo ? 'Guardando...' : 'Guardar'}
+                        style={{padding:'7px 14px',borderRadius:'8px',border:'none',background:'linear-gradient(135deg,var(--accent),var(--accent-2))',color:'white',fontSize:'12px',fontWeight:700,cursor:subiendoNotaArchivo?'wait':'pointer',fontFamily:'inherit',opacity:subiendoNotaArchivo?0.6:1}}>
+                        {subiendoNotaArchivo ? (archivoNota ? 'Subiendo foto…' : 'Guardando…') : 'Guardar'}
                       </button>
                     </div>
+                    {errorAdjunto && <div role="alert" style={{marginTop:'8px',fontSize:'12px',color:'#B42318',fontWeight:600,textAlign:'right'}}>{errorAdjunto}</div>}
                   </>
                 ) : (
                   <>
