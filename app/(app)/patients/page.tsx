@@ -6,6 +6,8 @@ import { createClient } from '@/lib/supabase'
 import { useArchivosFirmados } from '@/lib/archivosPrivados'
 import { toast } from '@/components/ToastProvider'
 import { prepararAdjunto, mensajeAdjunto } from '@/lib/adjuntos'
+import { esPdfGrande } from '@/lib/comprimirPdf'
+import AvisoPdfGrande from '@/components/AvisoPdfGrande'
 
 type Paciente = {
   id: string; nombre: string; apellido: string; celular: string
@@ -54,6 +56,7 @@ export default function PacientesPage() {
   const [subiendoNotaArchivo, setSubiendoNotaArchivo] = useState(false)
   const [subiendoArchivo, setSubiendoArchivo] = useState(false)
   const [errorAdjunto, setErrorAdjunto] = useState<string | null>(null)
+  const [pdfGrande, setPdfGrande] = useState<File | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const notaArchivoRef = useRef<HTMLInputElement>(null)
 
@@ -642,7 +645,7 @@ export default function PacientesPage() {
   <div style={{display:'flex',justifyContent:'space-between',alignItems:'center'}}>
     <div style={{display:'flex',alignItems:'center',gap:'6px'}}>
       <input ref={notaArchivoRef} type="file" accept="image/*,.pdf,.doc,.docx,audio/*" style={{display:'none'}}
-        onChange={e => { setErrorAdjunto(null); setArchivoNota(e.target.files?.[0] || null) }}/>
+        onChange={e => { setErrorAdjunto(null); const f = e.target.files?.[0] || null; if (f && esPdfGrande(f)) { setPdfGrande(f); setArchivoNota(null); e.target.value = '' } else { setPdfGrande(null); setArchivoNota(f) } }}/>
       <button onClick={() => notaArchivoRef.current?.click()}
         style={{padding:'4px 10px',borderRadius:'7px',background:'var(--bg-card)',border:'0.5px solid var(--border)',fontSize:'10px',color:'var(--text-muted)',cursor:'pointer',fontFamily:'inherit'}}>
         📎 {archivoNota ? archivoNota.name.slice(0,20)+'...' : 'Adjuntar'}
@@ -659,7 +662,8 @@ export default function PacientesPage() {
       {subiendoNotaArchivo ? (archivoNota ? 'Subiendo foto…' : 'Guardando…') : '+ Guardar ficha'}
     </button>
   </div>
-  {errorAdjunto && <div role="alert" style={{marginTop:'6px',fontSize:'11px',color:'#B42318',fontWeight:600}}>{errorAdjunto}</div>}
+  {pdfGrande && <AvisoPdfGrande archivo={pdfGrande} onListo={f => { setArchivoNota(f); setPdfGrande(null) }} onCancelar={() => setPdfGrande(null)}/>}
+{errorAdjunto && <div role="alert" style={{marginTop:'6px',fontSize:'11px',color:'#B42318',fontWeight:600}}>{errorAdjunto}</div>}
 </div>
 
                 {/* FICHERO */}
@@ -739,7 +743,7 @@ export default function PacientesPage() {
                       style={{width:'100%',border:'0.5px solid var(--border)',borderRadius:'8px',padding:'10px',fontSize:'13px',color:'var(--text-primary)',background:'var(--bg-input)',outline:'none',resize:'none',height:'160px',fontFamily:'inherit',lineHeight:'1.7',marginBottom:'10px'}}/>
                     <div style={{display:'flex',alignItems:'center',gap:'8px',marginBottom:'14px'}}>
                       <input ref={notaArchivoRef} type="file" accept="image/*,.pdf,.doc,.docx,audio/*" style={{display:'none'}}
-                        onChange={e => { setErrorAdjunto(null); setArchivoNota(e.target.files?.[0] || null) }}/>
+                        onChange={e => { setErrorAdjunto(null); const f = e.target.files?.[0] || null; if (f && esPdfGrande(f)) { setPdfGrande(f); setArchivoNota(null); e.target.value = '' } else { setPdfGrande(null); setArchivoNota(f) } }}/>
                       <button onClick={() => notaArchivoRef.current?.click()}
                         style={{padding:'5px 10px',borderRadius:'7px',background:'var(--bg-input)',border:'0.5px solid var(--border)',fontSize:'11px',color:'var(--text-primary)',cursor:'pointer',fontFamily:'inherit'}}>
                         📎 {archivoNota ? archivoNota.name.slice(0,18)+'...' : n.archivo_nombre ? 'Cambiar archivo' : 'Adjuntar'}
@@ -758,7 +762,8 @@ export default function PacientesPage() {
                         {subiendoNotaArchivo ? (archivoNota ? 'Subiendo foto…' : 'Guardando…') : 'Guardar'}
                       </button>
                     </div>
-                    {errorAdjunto && <div role="alert" style={{marginTop:'8px',fontSize:'12px',color:'#B42318',fontWeight:600,textAlign:'right'}}>{errorAdjunto}</div>}
+                    {pdfGrande && <AvisoPdfGrande archivo={pdfGrande} onListo={f => { setArchivoNota(f); setPdfGrande(null) }} onCancelar={() => setPdfGrande(null)}/>}
+{errorAdjunto && <div role="alert" style={{marginTop:'8px',fontSize:'12px',color:'#B42318',fontWeight:600,textAlign:'right'}}>{errorAdjunto}</div>}
                   </>
                 ) : (
                   <>

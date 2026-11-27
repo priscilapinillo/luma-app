@@ -7,7 +7,7 @@ import { achicarCaptura } from '@/lib/imagenCaptura'
 export class ErrorAdjunto extends Error {}
 
 const EXT_IMAGEN = /\.(jpe?g|png|webp|gif|heic|heif|avif|bmp)$/i
-const MAX_OTROS_MB = 25
+const MAX_OTROS_MB = 50
 
 export type TipoAdjunto = 'imagen' | 'pdf' | 'audio' | 'archivo'
 export type AdjuntoListo = { archivo: Blob; tipo: TipoAdjunto; nombre: string; ext: string; contentType: string }
