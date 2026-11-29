@@ -65,6 +65,11 @@ body{margin:0;background:#F5EEE4}
 .au-btn{min-height:54px;border-radius:16px;border:none;background:linear-gradient(135deg,#27344A,#4C5580);color:var(--crema);font:800 15.5px 'Inter',sans-serif;box-shadow:0 14px 30px rgba(39,52,74,.3);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:10px;transition:transform .15s,opacity .2s}
 .au-btn:active{transform:scale(.98)}
 .au-btn:disabled{opacity:.7;cursor:default}
+.au-google{min-height:52px;border-radius:15px;border:1.5px solid var(--borde);background:#fff;color:var(--tinta);font:700 15px 'Inter',sans-serif;display:flex;align-items:center;justify-content:center;gap:10px;cursor:pointer;transition:border-color .15s,box-shadow .15s}
+.au-google:hover{border-color:var(--lav);box-shadow:0 0 0 4px rgba(98,107,145,.10)}
+.au-google:disabled{opacity:.7;cursor:default}
+.au-o{display:flex;align-items:center;gap:12px;color:#9A9CAE;font:600 12.5px 'Inter',sans-serif}
+.au-o::before,.au-o::after{content:'';flex:1;height:1px;background:var(--borde)}
 .au-btn-claro{min-height:48px;padding:0 20px;border-radius:14px;border:1px solid var(--borde);background:#FBF7F1;color:var(--tinta);font:700 14px 'Inter',sans-serif;cursor:pointer}
 .au-girar{width:16px;height:16px;border-radius:50%;border:2px solid rgba(240,230,216,.35);border-top-color:#F0E6D8;animation:auGira 1s linear infinite;display:inline-block}
 .au-error{padding:12px 14px;border-radius:14px;background:#F6E4E2;border:1px solid #EBCBC8;color:#8E3B3B;font-size:13.5px;line-height:1.4}
