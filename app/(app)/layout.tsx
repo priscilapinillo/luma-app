@@ -10,6 +10,7 @@ import BloqueoPlan from '@/components/BloqueoPlan'
 import { verificarPlanEnVivo } from '@/lib/verificarPlan'
 import LatidoActividad from '@/components/LatidoActividad'
 import AvisoBlueHour from '@/components/AvisoBlueHour'
+import AvisoGoogle from '@/components/AvisoGoogle'
 import AvisoPlantillas from '@/components/AvisoPlantillas'
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
@@ -86,8 +87,9 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         {mostrarBloqueo && <BloqueoPlan tipo={tipoPlan} />}
         <LatidoActividad />
         <AvisoBlueHour />
+        <AvisoGoogle />
         <AvisoPlantillas />
       </div>
     </AppProvider>
   )
-}
+}

@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { PREMIUM_TARJETA, esNueva } from '@/lib/funcionesPremium'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase'
 import { Check } from 'lucide-react'
@@ -19,13 +20,7 @@ const PLANES = [
   },
   {
     id: 'premium', nombre: 'Premium', precio: 28000, destacado: true,
-    features: [
-      'Todo lo del plan Básico',
-      'Crear y vender cursos online',
-      'Aula para tus alumnas, con cobro mensual automático',
-      'Certificados y seguimiento del progreso',
-      'Soporte prioritario',
-    ],
+    features: PREMIUM_TARJETA,
   },
 ]
 
@@ -121,7 +116,7 @@ export default function PasarALumaPage() {
                 <div className="pl-precio">${p.precio.toLocaleString('es-AR')}</div>
                 <div className="pl-per">ARS por mes · después de la prueba gratis</div>
                 {p.features.map((f, i) => (
-                  <div key={i} className="pl-feat"><div className="pl-check"><Check size={9} color="white"/></div>{f}</div>
+                  <div key={i} className="pl-feat"><div className="pl-check"><Check size={9} color="white"/></div><span>{f}{esNueva(f) && <b style={{ marginLeft: 6, fontSize: 10, fontWeight: 800, letterSpacing: 0.6, padding: '2px 7px', borderRadius: 99, background: '#F4E3B0', color: '#6B4E12', verticalAlign: 'middle' }}>NUEVO</b>}</span></div>
                 ))}
               </div>
             ))}

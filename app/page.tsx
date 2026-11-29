@@ -9,6 +9,8 @@ import MenuEntradas from '@/components/MenuEntradas'
 import InstagramFlotante from '@/components/InstagramFlotante'
 import VideoPresentacion from '@/components/VideoPresentacion'
 import MetaPixel from '@/components/MetaPixel'
+import { F_CURSOS, F_EBOOKS, F_DOCUMENTOS, F_PLANNER, F_PIZARRA, F_AUDIOS, F_ZOOM, F_CUPONES, esNueva } from '@/lib/funcionesPremium'
+import { BloqueDiagnostico, LinkDiagnosticoPlanes, PopupDiagnostico } from '@/components/landing/AvisosDiagnostico'
 import TelefonoLuma, { ESTILOS_TELEFONO } from '@/components/landing/TelefonoLuma'
 import { PLANTILLAS, temaPublico, type IdPlantilla } from '@/lib/plantillas'
 
@@ -50,15 +52,17 @@ const PLANES = [
   { id: 'links', n: 'Luma Links', d: 'Para la que recién arranca y quiere que la conozcan.', precio: 'Gratis', per: '', cta: 'Crear gratis', href: '/links/registro',
     f: ['Las 6 plantillas, en claro y oscuro', 'Tu foto en el arco con estrellas', 'Links sin límite y descargable gratis', 'Promo «Elegí una carta»', 'Números de visitas y clics'] },
   { id: 'basico', n: 'Básico', d: 'Para la terapeuta que quiere organizarse de una vez.', precio: '$9.900', per: '/mes', cta: 'Empezar gratis', href: '/auth/register',
-    f: ['Agenda y página donde reservan tus sesiones, con las 6 plantillas', 'Historial de cada consultante', 'Cobros con Mercado Pago y finanzas', 'Video de presentación y «Cómo funciona»', '3 testimonios en audio y 1 cupón', 'Altar de ideas: 1 pizarra y 6 stickers', 'Todo lo de Luma Links'] },
+    f: ['Agenda y página donde reservan tus sesiones, con las 6 plantillas', 'Historial de cada consultante', 'Cobros con Mercado Pago y finanzas', 'Video de presentación y «Cómo funciona»', '3 testimonios en audio y 1 cupón', 'Una pizarra libre para tus ideas, con 6 stickers', 'Todo lo de Luma Links'] },
   { id: 'premium', n: 'Premium', d: 'Para la terapeuta que además quiere vender lo que sabe.', precio: '$28.000', per: '/mes', cta: 'Empezar gratis', href: '/auth/register',
-    f: ['Todo lo del Básico', 'Cursos con aula, a la venta en tu misma página', 'Exámenes y certificados automáticos', 'Encuentros por Zoom', 'Documento: guiones en A4 y PDF', 'Altar sin límite y todos los stickers', '15 testimonios en audio y cupones sin límite'] },
+    f: ['Todo lo del Básico', F_CURSOS, F_EBOOKS, F_DOCUMENTOS, F_PLANNER, F_PIZARRA, F_AUDIOS, F_ZOOM, F_CUPONES] },
 ]
 
 const TABLA: [string, string, string, string][] = [
   ['Página de links con las 6 plantillas', '✓', '✓', '✓'], ['Agenda y página de reservas de sesiones', '—', '✓', '✓'], ['Historial de cada consultante', '—', '✓', '✓'],
   ['Cobros con Mercado Pago y finanzas', '—', '✓', '✓'], ['Testimonios en audio', '—', '3', '15'], ['Cupones', '—', '1 para sesiones', 'Todos los que quieras'],
-  ['Altar de ideas', '—', '1 pizarra', 'Sin límite'], ['Stickers', '—', '6', 'Todos'], ['Documento para guiones (A4 y PDF)', '—', '—', '✓'],
+  ['Pizarra libre para brainstorming', '—', '1 pizarra', 'Sin límite'], ['Stickers', '—', '6', 'Todos'],
+  ['Planificador de contenido para redes: ideas y publicaciones', '—', 'Hasta 40', 'Hasta 1.500'],
+  ['Documentos y guiones en A4, con descarga en PDF', '—', '—', '✓'], ['Venta de ebooks y archivos descargables', '—', '—', '✓'],
   ['Cursos a la venta en tu página, aula y certificados', '—', '—', '✓'], ['Exámenes con corrección automática', '—', '—', '✓'], ['Encuentros por Zoom', '—', '—', '✓'],
 ]
 
@@ -69,7 +73,7 @@ const PREGUNTAS = [
   ['¿Necesito saber de tecnología?', 'No. Si usás WhatsApp, podés usar Luma. Desde el Inicio te vamos guiando paso a paso.'],
   ['¿Sirve si no estoy en Argentina?', 'Sí. Tus consultantes reservan desde cualquier país. Cobrás en pesos con Mercado Pago y, si atendés afuera, en tu página podés mostrar cómo pagarte en dólares: link de pago, datos de cuenta o USDT.'],
   ['¿Puedo cancelar cuando quiera?', 'Sí, desde Mi cuenta, sin hablar con nadie. Y nunca se cobra dos veces el mismo mes.'],
-  ['¿Puedo vender mis cursos?', 'Sí, con Premium: aula para tus alumnas, exámenes, certificados automáticos y encuentros por Zoom.'],
+  ['¿Puedo vender mis cursos?', 'Sí, con Premium: aula para tus alumnas, exámenes, certificados automáticos y encuentros por Zoom. También podés vender ebooks y archivos descargables (PDF, EPUB, audios).'],
 ]
 
 function Check() {
@@ -579,9 +583,9 @@ export default function LandingPage() {
 
           <article className="ln-tile ancha ln-aparece" style={{ background: '#F7ECD3', flexDirection: 'row', flexWrap: 'wrap', gap: 22 }}>
             <div style={{ flex: '1 1 220px', display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <span className="ln-tile-k" style={{ color: '#8A6A22' }}>ALTAR DE IDEAS · NUEVO</span>
-              <h3 style={{ margin: 0 }}>Tu contenido, con orden y con onda</h3>
-              <p style={{ margin: 0, fontSize: 14.5, lineHeight: 1.35, color: '#6E5A2E' }}>Pizarra libre con stickers, planner de la semana y <b>Documento</b> para escribir tus guiones en hojas A4 y bajarlos en PDF.</p>
+              <span className="ln-tile-k" style={{ color: '#8A6A22' }}>PARA TU CONTENIDO · NUEVO</span>
+              <h3 style={{ margin: 0 }}>Tus ideas y tu contenido, en un solo lugar</h3>
+              <p style={{ margin: 0, fontSize: 14.5, lineHeight: 1.35, color: '#6E5A2E' }}><b>Escribí documentos y guiones</b> en hojas A4 y bajalos en PDF, <b>planificá tus redes</b> (reels, carruseles, historias) en un calendario y usá una <b>pizarra libre</b> para hacer brainstorming con stickers.</p>
             </div>
             <div style={{ flex: '1 1 280px', position: 'relative', height: 210 }} aria-hidden="true">
               <div className="ln-flotar-giro" style={{ position: 'absolute', left: 0, top: 10, width: 150, padding: 12, borderRadius: 14, background: '#E2DAEF', boxShadow: '0 10px 22px rgba(39,52,74,0.14)', fontSize: 12.5, fontWeight: 700, lineHeight: 1.25 }}>Reel: el Loco no es un error</div>
@@ -645,6 +649,7 @@ export default function LandingPage() {
       </section>
 
       <VideoPresentacion />
+      <BloqueDiagnostico />
 
       {TESTIMONIOS.length > 0 && (
         <section className="ln-wrap" style={{ paddingTop: 100, display: 'flex', flexDirection: 'column', gap: 34 }} aria-label="Testimonios">
@@ -672,12 +677,13 @@ export default function LandingPage() {
               <span className="ln-plan-n">{p.n}</span>
               <span className="ln-plan-d">{p.d}</span>
               <span className="ln-plan-precio"><b>{p.precio}</b>{p.per && <span>{p.per}</span>}</span>
-              <ul>{p.f.map(f => <li key={f}><i aria-hidden="true"><Check /></i><span>{f}</span></li>)}</ul>
+              <ul>{p.f.map(f => <li key={f}><i aria-hidden="true"><Check /></i><span>{f}{p.id === 'premium' && esNueva(f) && <b style={{ marginLeft: 6, fontSize: 10, fontWeight: 800, letterSpacing: 0.6, padding: '2px 7px', borderRadius: 99, background: '#F4E3B0', color: '#6B4E12', verticalAlign: 'middle' }}>NUEVO</b>}</span></li>)}</ul>
               <Link href={p.href} className="ln-plan-btn">{p.cta}</Link>
               {p.id === 'links' && <a href="/l/priscila-43898a" target="_blank" rel="noopener noreferrer" className="ln-plan-ej">Ver página de ejemplo</a>}
             </article>
           ))}
         </div>
+        <LinkDiagnosticoPlanes />
         <button type="button" className="ln-tabla-btn" aria-expanded={tabla} aria-controls="ln-tabla" onClick={() => setTabla(v => !v)}>
           {tabla ? 'Ocultar la comparación' : 'Ver todo lo que incluye cada plan'}
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
@@ -736,6 +742,7 @@ export default function LandingPage() {
       </footer>
 
       <BotonFijo />
+      <PopupDiagnostico />
     </div>
   )
 }
