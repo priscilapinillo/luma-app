@@ -9,6 +9,7 @@ import MenuEntradas from '@/components/MenuEntradas'
 import InstagramFlotante from '@/components/InstagramFlotante'
 import VideoPresentacion from '@/components/VideoPresentacion'
 import MetaPixel from '@/components/MetaPixel'
+import { BloqueDiagnostico, LinkDiagnosticoPlanes, PopupDiagnostico } from '@/components/landing/AvisosDiagnostico'
 import TelefonoLuma, { ESTILOS_TELEFONO } from '@/components/landing/TelefonoLuma'
 import { PLANTILLAS, temaPublico, type IdPlantilla } from '@/lib/plantillas'
 
@@ -645,6 +646,7 @@ export default function LandingPage() {
       </section>
 
       <VideoPresentacion />
+      <BloqueDiagnostico />
 
       {TESTIMONIOS.length > 0 && (
         <section className="ln-wrap" style={{ paddingTop: 100, display: 'flex', flexDirection: 'column', gap: 34 }} aria-label="Testimonios">
@@ -678,6 +680,7 @@ export default function LandingPage() {
             </article>
           ))}
         </div>
+        <LinkDiagnosticoPlanes />
         <button type="button" className="ln-tabla-btn" aria-expanded={tabla} aria-controls="ln-tabla" onClick={() => setTabla(v => !v)}>
           {tabla ? 'Ocultar la comparación' : 'Ver todo lo que incluye cada plan'}
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
@@ -736,6 +739,7 @@ export default function LandingPage() {
       </footer>
 
       <BotonFijo />
+      <PopupDiagnostico />
     </div>
   )
 }
