@@ -29,6 +29,14 @@ export function cargarPixel() {
   window.fbq('init', META_PIXEL_ID)
 }
 
+// Evento propio (no estándar de Meta), por ejemplo el diagnóstico
+export function eventoMetaPropio(nombre: string, datos?: Record<string, string | number>) {
+  try {
+    cargarPixel()
+    window.fbq?.('trackCustom', nombre, datos || {})
+  } catch {}
+}
+
 export function eventoMeta(nombre: string, datos?: Record<string, string | number>) {
   try {
     cargarPixel()
