@@ -613,7 +613,7 @@ export default function LinksDashboardPage() {
         <div style={{ flexGrow: 1 }} />
         <div className="lk-upg">
           <b>Tu link puede ser una página con reservas</b>
-          <span>Servicios, agenda, cobros y cursos, todo en Luma.</span>
+          <span>Servicios, agenda, cobros, cursos, ebooks y planificador de contenido, todo en Luma.</span>
           <a href="/pasar-a-luma">Ver planes</a>
         </div>
         <div className="lk-cuenta">
@@ -723,7 +723,7 @@ export default function LinksDashboardPage() {
 
               <section data-g="pagina" className="lk-upg lk-solo-celu" style={{ borderRadius: '20px' }}>
                 <b>Tu link puede ser una página con reservas</b>
-                <span>Servicios, agenda, cobros y cursos, todo en Luma.</span>
+                <span>Servicios, agenda, cobros, cursos, ebooks y planificador de contenido, todo en Luma.</span>
                 <a href="/pasar-a-luma">Ver planes</a>
               </section>
             </div>

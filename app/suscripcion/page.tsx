@@ -8,6 +8,7 @@ import MetaPixel from '@/components/MetaPixel'
 import { eventoMeta } from '@/lib/metaPixel'
 import { estadoPlan, type EstadoPlan } from '@/lib/acceso'
 import { fechaLarga } from '@/lib/textoPlan'
+import { PREMIUM_TARJETA, esNueva } from '@/lib/funcionesPremium'
 import TarjetaMP, { hayTarjetaEnLuma } from '@/components/TarjetaMP'
 import { toast } from '@/components/ToastProvider'
 
@@ -29,13 +30,7 @@ const PLANES = [
     nombre: 'Premium',
     precio: 28000,
     destacado: true,
-    features: [
-      'Todo lo del plan Básico',
-      'Crear y vender cursos online',
-      'Checkout y aula para tus alumnas',
-      'Certificados y seguimiento de progreso',
-      'Soporte prioritario',
-    ],
+    features: PREMIUM_TARJETA,
   },
 ]
 
@@ -357,7 +352,7 @@ export default function SuscripcionPage() {
                   {p.features.map((f, i) => (
                     <div key={i} className="sus-feat">
                       <div className="sus-feat-check"><Check size={9} color="white"/></div>
-                      {f}
+                      <span>{f}{esNueva(f) && <b style={{ marginLeft: 6, fontSize: 10, fontWeight: 800, letterSpacing: 0.6, padding: '2px 7px', borderRadius: 99, background: '#F4E3B0', color: '#6B4E12', verticalAlign: 'middle' }}>NUEVO</b>}</span>
                     </div>
                   ))}
                 </div>

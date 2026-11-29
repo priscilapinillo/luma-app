@@ -80,7 +80,10 @@ const H = {
     texto: 'Cobros con Mercado Pago y finanzas: ves cuánto entró y de quién, sin hacer cuentas.' }),
   cursos: (r: Respuestas): Hallazgo => ({
     titulo: r.cursos === 'yavendo' ? 'Ya vendés lo que sabés' : 'Querés vender lo que sabés',
-    texto: 'El Premium suma cursos con aula, exámenes y certificados automáticos, a la venta en tu misma página.' }),
+    texto: 'El Premium suma cursos con aula, exámenes y certificados automáticos, y también ebooks y archivos descargables, a la venta en tu misma página.' }),
+  contenido: (): Hallazgo => ({
+    titulo: 'Tu contenido de redes, ordenado',
+    texto: 'El Premium suma documentos y guiones en A4 con PDF, un calendario para planificar reels y carruseles, y una pizarra libre para hacer brainstorming.' }),
   paginaGenerica: (): Hallazgo => ({
     titulo: 'Tu página, tuya',
     texto: 'Una página con tus servicios donde reservan, con 6 plantillas para que se vea como vos.' }),
@@ -118,7 +121,7 @@ export function calcularResultado(r: Respuestas): Resultado {
     boton: 'Crear mi Luma Links gratis', href: '/links/registro', hallazgos: hallazgosLinks(r) }
   if (plan === 'premium') return {
     plan, nombre: 'Luma Premium', frase: 'Para la terapeuta que además quiere vender lo que sabés.', precio: '$28.000/mes', prueba: '7 días gratis, sin tarjeta',
-    boton: 'Empezar mis 7 días gratis', href: '/auth/register', hallazgos: elegir([H.cursos(r), ...dolores], relleno, 3) }
+    boton: 'Empezar mis 7 días gratis', href: '/auth/register', hallazgos: elegir([H.cursos(r), H.contenido(), ...dolores], relleno, 3) }
   return {
     plan, nombre: 'Luma Básico', frase: 'Para la terapeuta que quiere organizarse de una vez.', precio: '$9.900/mes', prueba: '7 días gratis, sin tarjeta',
     boton: 'Empezar mis 7 días gratis', href: '/auth/register', hallazgos: elegir(dolores, relleno, 3) }
