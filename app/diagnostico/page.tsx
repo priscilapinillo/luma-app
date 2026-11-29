@@ -5,7 +5,7 @@
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import MetaPixel from '@/components/MetaPixel'
-import { eventoMeta } from '@/lib/metaPixel'
+import { eventoMeta, eventoMetaPropio } from '@/lib/metaPixel'
 import { PREGUNTAS, CLAVE_DIAGNOSTICO, calcularResultado, type Respuestas } from '@/lib/diagnostico'
 import VideoLinks from '@/components/diagnostico/VideoLinks'
 
@@ -27,6 +27,7 @@ export default function DiagnosticoPage() {
 
   function empezar() {
     eventoMeta('ViewContent', { content_name: 'Diagnóstico' })
+    eventoMetaPropio('DiagnosticoIniciado')
     setRespuestas({}); setIndice(0); setElegida(null); setPantalla('pregunta')
     window.scrollTo({ top: 0 })
   }
@@ -45,7 +46,9 @@ export default function DiagnosticoPage() {
       pausa(() => setFrase(2), corto ? 800 : 2400)
       pausa(() => {
         try { localStorage.setItem(CLAVE_DIAGNOSTICO, JSON.stringify({ plan: calcularResultado(nuevas).plan, fecha: new Date().toISOString() })) } catch {}
-        eventoMeta('ViewContent', { content_name: `Diagnóstico resultado ${calcularResultado(nuevas).plan}` })
+        const planRes = calcularResultado(nuevas).plan
+        eventoMeta('ViewContent', { content_name: `Diagnóstico resultado ${planRes}` })
+        eventoMetaPropio('DiagnosticoCompleto', { plan: planRes })
         setPantalla('resultado'); window.scrollTo({ top: 0 })
       }, corto ? 1200 : 3700)
     }, 320)
