@@ -147,6 +147,8 @@ export default function LandingPage() {
   // cartas apiladas (igual que antes): cada carta se fija y se achica mientras pasa la siguiente
   useEffect(() => {
     if (!gsapListo || !scrollTriggerListo) return
+    // en celular las cartas se deslizan para el costado (sin fijar nada): el efecto de fijar y achicar hacía saltar la página al cambiar la barra del navegador
+    if (window.matchMedia('(max-width: 820px)').matches) return
     const gsap = (window as any).gsap
     const ScrollTrigger = (window as any).ScrollTrigger
     if (!gsap || !ScrollTrigger) return
@@ -291,6 +293,14 @@ export default function LandingPage() {
         .ln-cartas-intro .ln-h2{max-width:820px}.ln-cartas-intro .ln-h2 em{color:var(--vino)}
         .c-card{position:relative;height:100vh;display:flex;align-items:center;justify-content:center;z-index:1}
         .c-card-img{max-width:min(420px,80vw);width:100%;height:auto;filter:drop-shadow(0 30px 60px rgba(39,52,74,.25))}
+        .c-hint-cel{display:none}
+        @media (max-width:820px){
+          .c-hint-pc{display:none}.c-hint-cel{display:inline}
+          .c-pista{display:flex;gap:18px;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;padding:8px 11vw 56px;scrollbar-width:none}
+          .c-pista::-webkit-scrollbar{display:none}
+          .c-card{height:auto;flex:0 0 78vw;min-width:0;scroll-snap-align:center;padding:14px 0}
+          .c-card-img{max-width:100%}
+        }
 
         /* promesa */
         .ln-promesa{padding:90px 24px;background:var(--card);border-top:1px solid var(--borde);border-bottom:1px solid var(--borde);text-align:center}
@@ -517,13 +527,15 @@ export default function LandingPage() {
       <section className="ln-cartas" aria-label="Lo que te pasa">
         <div className="ln-cartas-intro">
           <h2 className="ln-h2">No soy bruja, pero <em>adivino lo que te pasa</em>…</h2>
-          <p className="ln-p">Scrolleá y confirmá</p>
+          <p className="ln-p"><span className="c-hint-pc">Scrolleá y confirmá</span><span className="c-hint-cel">Deslizá las cartas y confirmá →</span></p>
         </div>
-        {CARTAS.map((carta, i) => (
-          <div key={i} ref={el => { cardRefs.current[i] = el }} className="c-card">
-            <img src={carta.src} alt="" loading="lazy" decoding="async" className="c-card-img" style={{ transform: `rotate(${carta.rot}deg)` }} />
-          </div>
-        ))}
+        <div className="c-pista">
+          {CARTAS.map((carta, i) => (
+            <div key={i} ref={el => { cardRefs.current[i] = el }} className="c-card">
+              <img src={carta.src} alt="" loading={i < 2 ? 'eager' : 'lazy'} decoding="async" className="c-card-img" style={{ transform: `rotate(${carta.rot}deg)` }} />
+            </div>
+          ))}
+        </div>
       </section>
 
       <section className="ln-promesa" aria-label="La promesa">

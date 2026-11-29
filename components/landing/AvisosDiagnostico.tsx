@@ -30,21 +30,27 @@ function yaVisto(): boolean {
 }
 function marcar() { try { localStorage.setItem(CLAVE_POPUP, '1') } catch {} }
 
-// Pop-up: aparece una sola vez, cerca del final de la página (o si el mouse sale por arriba en compu).
+// Pop-up: aparece una sola vez, recién cuando la persona llegó al cierre de la página (ya vio todo lo que tiene Luma y los planes).
+// En compu también si el mouse sale por arriba, pero solo después de haber pasado los planes.
 export function PopupDiagnostico() {
   const [ver, setVer] = useState(false)
   useEffect(() => {
     if (yaVisto()) return
     let listo = false
     const abrir = () => { if (listo || yaVisto()) return; listo = true; setVer(true); marcar() }
-    const scroll = () => {
-      const total = document.documentElement.scrollHeight - window.innerHeight
-      if (total > 800 && window.scrollY > total * 0.82) abrir()
+    const cierre = document.querySelector('.ln-cierre')
+    let obs: IntersectionObserver | null = null
+    if (cierre && typeof IntersectionObserver !== 'undefined') {
+      obs = new IntersectionObserver(([e]) => { if (e.isIntersecting) abrir() }, { threshold: 0.35 })
+      obs.observe(cierre)
     }
-    const salir = (e: MouseEvent) => { if (e.clientY <= 0 && window.scrollY > 1200) abrir() }
-    window.addEventListener('scroll', scroll, { passive: true })
+    const salir = (e: MouseEvent) => {
+      if (e.clientY > 0) return
+      const planes = document.getElementById('precio')
+      if (planes && planes.getBoundingClientRect().bottom < 0) abrir()
+    }
     document.addEventListener('mouseleave', salir)
-    return () => { window.removeEventListener('scroll', scroll); document.removeEventListener('mouseleave', salir) }
+    return () => { obs?.disconnect(); document.removeEventListener('mouseleave', salir) }
   }, [])
   useEffect(() => {
     if (!ver) return
