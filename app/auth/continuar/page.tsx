@@ -8,6 +8,7 @@ import { calcularAcceso, pareceDesactualizado } from '@/lib/acceso'
 import { leerOrigen } from '@/lib/origen'
 import { eventoMeta } from '@/lib/metaPixel'
 import MetaPixel from '@/components/MetaPixel'
+import { CLAVE_VOLVER_GOOGLE } from '@/components/AsociarGoogle'
 
 // Después de entrar con Google: manda a cada persona a su lugar, con las mismas reglas que el inicio de sesión con email.
 // Si es una cuenta nueva (sin plan, ni Luma Links, ni alumna), le activa la prueba gratis de terapeuta (la activa el servidor).
@@ -22,6 +23,18 @@ export default function ContinuarPage() {
     corriendo.current = true
     ;(async () => {
       try {
+        // vuelta de "Asociar mi cuenta con Google" (desde Ajustes → Seguridad): se vuelve a Ajustes con el resultado
+        const q = new URLSearchParams(window.location.search)
+        const falla = q.get('error')
+        let volver: string | null = null
+        try { volver = sessionStorage.getItem(CLAVE_VOLVER_GOOGLE); sessionStorage.removeItem(CLAVE_VOLVER_GOOGLE) } catch {}
+        if (volver && !(volver.startsWith('/') && !volver.startsWith('//'))) volver = null
+        if (volver) {
+          router.replace(volver + (volver.includes('?') ? '&' : '?') + (falla ? `google=error&motivo=${encodeURIComponent(falla)}` : 'google=asociado'))
+          return
+        }
+        if (falla) { router.replace('/auth/login?error=google'); return }
+
         const supabase = createClient()
         const { data: { user } } = await supabase.auth.getUser()
         if (!user) { router.replace('/auth/login?error=google'); return }

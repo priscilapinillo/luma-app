@@ -10,6 +10,7 @@ import { PASOS, calcularPasos, contarListos, primerIncompleto, limpiarSlug, type
 import { toast } from '@/components/ToastProvider'
 import CobrosDolares from '@/components/CobrosDolares'
 import TestimoniosAudio from '@/components/TestimoniosAudio'
+import AsociarGoogle from '@/components/AsociarGoogle'
 import { calcularAcceso } from '@/lib/acceso'
 import { PLANTILLAS, MODO_ANTERIOR, temaPublico, plantillaValida, modoValido, idYouTube, comoFuncionaValido, COMO_FUNCIONA_DEFAULT, type ComoFunciona } from '@/lib/plantillas'
 
@@ -1900,6 +1901,7 @@ export default function AjustesPage() {
           {tab === 'seguridad' && (<>
             <div className="s-section-title">Seguridad</div>
             <div className="s-section-sub">Controlá el acceso a tu cuenta</div>
+            <AsociarGoogle emailCuenta={email} />
             <div className="s-card">
               <div className="s-card-title"><Shield size={14}/>Cambiar contraseña</div>
               {passError && <div className="pass-error">{passError}</div>}

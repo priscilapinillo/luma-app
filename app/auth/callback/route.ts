@@ -7,7 +7,9 @@ import { createServerClient } from '@supabase/ssr'
 export async function GET(req: NextRequest) {
   const { origin, searchParams } = req.nextUrl
   const code = searchParams.get('code')
-  if (!code) return NextResponse.redirect(`${origin}/auth/login?error=google`)
+  // si Google/Supabase devolvió un error (por ejemplo, al asociar una cuenta de Google que ya está en uso), se lo pasamos a /auth/continuar
+  const motivo = searchParams.get('error_code') || searchParams.get('error')
+  if (!code) return NextResponse.redirect(`${origin}/auth/continuar?error=${encodeURIComponent(motivo || 'sin_codigo')}`)
 
   const almacen = await cookies()
   const supabase = createServerClient(
@@ -23,7 +25,7 @@ export async function GET(req: NextRequest) {
   const { error } = await supabase.auth.exchangeCodeForSession(code)
   if (error) {
     console.error('auth/callback:', error.message)
-    return NextResponse.redirect(`${origin}/auth/login?error=google`)
+    return NextResponse.redirect(`${origin}/auth/continuar?error=intercambio`)
   }
   return NextResponse.redirect(`${origin}/auth/continuar`)
 }
