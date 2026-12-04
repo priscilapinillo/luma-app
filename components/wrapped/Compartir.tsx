@@ -16,6 +16,8 @@
 //  +    La usuaria cancela el menú de compartir (AbortError): no pasa nada, ni error ni descarga.
 //  +    Permiso denegado / share falla (NotAllowedError, etc.): se descarga y se explica cómo subirla.
 //  +    Imagen vieja (cambió la plantilla en otra pestaña): se rearma si cambia el resumen o la paleta.
+//  +    La carta (el gatito) no se puede dibujar en ese celular: se reintenta 3 veces con otros formatos
+//       (lib/wrapped/imagen.ts) y, si igual falla, NO se entrega una imagen incompleta: aparece "Reintentar".
 //  16.  Accesibilidad: botones reales, 48 px de alto, foco visible, avisos en aria-live.
 //  +    Privacidad: la imagen solo lleva números agregados y nombres de SUS servicios.
 import { useEffect, useRef, useState } from 'react'
@@ -42,8 +44,15 @@ export default function Compartir({ resumen, p, preparar }: { resumen: Resumen; 
     ;(async () => {
       for (const f of ['arquetipo', 'minutos'] as FormatoCompartir[]) {
         try {
-          const blob = await dibujarCompartible(f, resumen, p)
-          if (cancelado) return
+          // hasta 3 intentos: si la carta (el gatito) no se pudo dibujar, se vuelve a armar la imagen
+          let blob: Blob | null = null
+          for (let vez = 1; vez <= 3 && !blob; vez++) {
+            try { blob = await dibujarCompartible(f, resumen, p) } catch (e) {
+              if (vez === 3 || cancelado) throw e
+              await new Promise(ok => setTimeout(ok, 800 * vez))
+            }
+          }
+          if (cancelado || !blob) return
           setImgs(prev => ({ ...prev, [f]: { blob, error: false } }))
           if (f === 'arquetipo') {
             try {
@@ -89,7 +98,7 @@ export default function Compartir({ resumen, p, preparar }: { resumen: Resumen; 
       <div className="wb-comp-fila" key={f}>
         <button type="button" className={principal ? 'wb-btn wb-btn-principal' : 'wb-btn'} disabled={!lista || ocupado} aria-busy={!lista && !imgs[f].error}
           onClick={() => compartir(f)}>
-          {lista ? texto : imgs[f].error ? 'No se pudo preparar' : 'Preparando tu imagen…'}
+          {lista ? texto : imgs[f].error ? 'No se pudo armar la imagen' : 'Preparando tu imagen…'}
         </button>
         {puedeCompartir && (
           <button type="button" className="wb-btn wb-btn-icono" disabled={!lista || ocupado} onClick={() => descargar(f)} aria-label={`Descargar imagen: ${texto}`}>

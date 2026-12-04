@@ -26,7 +26,7 @@ import { cargarFuentes, cargarImagen } from '@/lib/dibujos'
 import { alfa } from '@/lib/plantillas'
 import type { PaletaWrapped } from '@/components/wrapped/paleta'
 import { ARQUETIPOS, ENERGIAS, type ArquetipoId } from './config.ts'
-import { CARTA_ARQUETIPO } from '@/components/wrapped/paleta'
+import { CARTA_ARQUETIPO, CARTA_PNG } from '@/components/wrapped/paleta'
 import type { Resumen } from './motor.ts'
 import { SIMBOLOS, azarConSemilla, estrellas, type IdSimbolo } from './simbolos.ts'
 import { TITULO_COMPARTIR, duracionAmigable, fmt, frasesTrabajo } from './textos.ts'
@@ -207,7 +207,48 @@ function rotulo(ctx: Ctx, texto: string, y: number, color: string) {
   ctx.fillText(texto, W / 2, y); espaciado(ctx, 0)
 }
 
-/** Marco en arco con la carta del arquetipo adentro (misma pieza que en pantalla). Devuelve dónde termina. */
+// ── Carga de la carta (la ilustración del gatito) ──────────────────────────────────────────────
+// Bug que se corrigió: en algunos celulares (iPhone, navegador interno de Instagram) la carta en WebP se veía en
+// pantalla pero NO se podía dibujar en el canvas, y la imagen descargada salía sin el gatito.
+// Ahora se prueba, en orden, hasta que una funcione:
+//   1. PNG (lo dibujan todos los navegadores) bajado con fetch y decodificado con createImageBitmap.
+//   2. PNG con <img> + decode().
+//   3. WebP con <img> (el formato de la pantalla).
+// Cada intento tiene tiempo máximo (conexión lenta) y se verifica que la imagen tenga tamaño real.
+type Dibujable = HTMLImageElement | ImageBitmap
+const tam = (d: Dibujable) => ('naturalWidth' in d ? { w: d.naturalWidth, h: d.naturalHeight } : { w: d.width, h: d.height })
+const conTiempo = <T,>(prom: Promise<T>, ms: number) => Promise.race([prom, new Promise<never>((_, mal) => setTimeout(() => mal(new Error('tiempo')), ms))])
+
+async function imagenConDecode(src: string): Promise<HTMLImageElement> {
+  const img = new Image()
+  img.decoding = 'sync'
+  img.src = src
+  if (typeof img.decode === 'function') await img.decode()
+  else await new Promise((ok, mal) => { img.onload = ok; img.onerror = mal })
+  return img
+}
+
+export async function cargarCarta(arquetipo: ArquetipoId): Promise<Dibujable | null> {
+  const intentos: (() => Promise<Dibujable>)[] = [
+    async () => {
+      if (typeof createImageBitmap !== 'function') throw new Error('sin createImageBitmap')
+      const res = await fetch(CARTA_PNG[arquetipo], { cache: 'force-cache' })
+      if (!res.ok) throw new Error('http ' + res.status)
+      return createImageBitmap(await res.blob())
+    },
+    () => imagenConDecode(CARTA_PNG[arquetipo]),
+    () => cargarImagen(CARTA_ARQUETIPO[arquetipo]),
+  ]
+  for (const intento of intentos) {
+    try {
+      const d = await conTiempo(intento(), 12000)
+      if (tam(d).w > 0 && tam(d).h > 0) return d
+    } catch { /* probar el siguiente */ }
+  }
+  return null
+}
+
+/** Marco en arco con la carta del arquetipo adentro (misma pieza que en pantalla). Devuelve dónde termina y si la carta quedó dibujada. */
 async function marcoArco(ctx: Ctx, cx: number, y: number, aw: number, p: PaletaWrapped, arquetipo: ArquetipoId) {
   const ah = aw * 1608 / 1080
   const ax = cx - aw / 2
@@ -222,16 +263,22 @@ async function marcoArco(ctx: Ctx, cx: number, y: number, aw: number, p: PaletaW
   ctx.save(); arco(); ctx.shadowColor = 'rgba(255,252,247,1)'; ctx.shadowBlur = 70
   ctx.fillStyle = '#FBF6EE'; ctx.fill(); ctx.restore()
   // la carta, entera (contain), apoyada abajo; la curva del arco recorta sus puntas de arriba
-  let carta: HTMLImageElement | null = null
-  try { carta = await cargarImagen(CARTA_ARQUETIPO[arquetipo]) } catch { carta = null }
+  const carta = await cargarCarta(arquetipo)
+  let cartaOk = false
   ctx.save(); arco(); ctx.clip()
-  if (carta && carta.naturalWidth) {
+  if (carta) {
+    const { w: nw, h: nh } = tam(carta)
     const pad = w * 0.03
     const cw = w - pad * 2, chMax = h - pad * 1.5
-    const escala = Math.min(cw / carta.naturalWidth, chMax / carta.naturalHeight)
-    const dw = carta.naturalWidth * escala, dh = carta.naturalHeight * escala
-    ctx.drawImage(carta, x0 + (w - dw) / 2, y0 + h - pad * 0.7 - dh, dw, dh)
-  } else {
+    const escala = Math.min(cw / nw, chMax / nh)
+    const dw = nw * escala, dh = nh * escala
+    const dx = x0 + (w - dw) / 2, dy = y0 + h - pad * 0.7 - dh
+    try {
+      ctx.drawImage(carta, dx, dy, dw, dh)
+      cartaOk = cartaDibujada(ctx, dx + dw / 2, dy + dh * 0.22) // cielo de arriba: oscuro en las 4 cartas
+    } catch { cartaOk = false }
+  }
+  if (!cartaOk) {
     simbolo(ctx, arquetipo, x0 + w / 2, y0 + h * 0.56, w * 0.56, p.texto) // sin imagen: el símbolo dibujado
   }
   ctx.restore()
@@ -250,7 +297,17 @@ async function marcoArco(ctx: Ctx, cx: number, y: number, aw: number, p: PaletaW
       ctx.drawImage(capa, ax, y - (ih - ah) / 2)
     }
   } catch { /* sin la línea dorada: queda el borde del arco */ }
-  return y + ah
+  return { fin: y + ah, cartaOk }
+}
+
+/** Mira un pedacito del centro de la carta: si quedó del color crema del fondo, la carta no se dibujó. */
+function cartaDibujada(ctx: Ctx, x: number, y: number) {
+  try {
+    const d = ctx.getImageData(Math.round(x) - 6, Math.round(y) - 6, 12, 12).data
+    let distintos = 0
+    for (let i = 0; i < d.length; i += 4) if (Math.abs(d[i] - 0xFB) + Math.abs(d[i + 1] - 0xF6) + Math.abs(d[i + 2] - 0xEE) > 40) distintos++
+    return distintos > 20 // ese punto de cada carta es cielo azul (o la guirnalda del Mago): muy distinto del crema
+  } catch { return true } // si el navegador no deja leer píxeles, confiamos en que drawImage no falló
 }
 
 /** Pastilla con destello y texto (1 o 2 renglones). Devuelve dónde termina. */
@@ -274,6 +331,9 @@ function pastilla(ctx: Ctx, texto: string, y: number, p: PaletaWrapped) {
   return y + ph
 }
 
+/** Error especial: la imagen se pudo armar pero SIN la carta. La pantalla no la entrega y reintenta. */
+export class SinCartaError extends Error { constructor() { super('sin-carta') } }
+
 export async function dibujarCompartible(formato: FormatoCompartir, r: Resumen, p: PaletaWrapped): Promise<Blob> {
   await cargarFuentes()
   try {
@@ -294,7 +354,8 @@ export async function dibujarCompartible(formato: FormatoCompartir, r: Resumen, 
   if (formato === 'arquetipo') {
     // "Mirá lo que dice de mí mi trabajo": carta arriba, nombre grande, frase y logros en primera persona.
     rotulo(ctx, `MI WRAPPED BRUJIL ${r.anio}`, 112, p.label)
-    const fin = await marcoArco(ctx, W / 2, 140, 500, p, r.arquetipo)
+    const { fin, cartaOk } = await marcoArco(ctx, W / 2, 140, 500, p, r.arquetipo)
+    if (!cartaOk) throw new SinCartaError() // nunca se entrega una imagen sin el gatito
     let y = fin + 124
     const nom = ajustar(ctx, ARQUETIPOS[r.arquetipo].nombre, px => `400 ${px}px ${SERIF}`, 150, 70, 920, 1)
     ctx.fillStyle = p.texto; escribir(ctx, nom.r, y, nom.px)

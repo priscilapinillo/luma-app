@@ -105,18 +105,22 @@ export default function Experiencia({ resumen, p, onCerrar, onFinal }: {
     }
   }, [inicial])
 
-  // Cuál está en pantalla (la que ocupa más del 55 %).
+  // Cuál está en pantalla: la que ocupa más de la mitad de la PANTALLA.
+  // (Antes se medía qué parte de la tarjeta se veía: una tarjeta más alta que la pantalla, como la final con
+  // los botones o cualquiera en un celular bajito, nunca llegaba y no se marcaba como vista.)
   useEffect(() => {
     const raiz = scroll.current
     if (!raiz || typeof IntersectionObserver === 'undefined') return
     const obs = new IntersectionObserver(entradas => {
       for (const e of entradas) {
         if (!e.isIntersecting) continue
+        const alto = e.rootBounds?.height || raiz.clientHeight || window.innerHeight
+        if (e.intersectionRect.height / alto < 0.5) continue
         const i = Number((e.target as HTMLElement).dataset.indice)
         setActiva(i)
         setVistas(prev => (prev.has(i) ? prev : new Set(prev).add(i)))
       }
-    }, { root: raiz, threshold: 0.55 })
+    }, { root: raiz, threshold: [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1] })
     refs.current.forEach(el => el && obs.observe(el))
     return () => obs.disconnect()
   }, [total])

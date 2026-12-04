@@ -35,3 +35,11 @@ export const CARTA_ARQUETIPO: Record<string, string> = {
   carro: '/wrapped/cartas/carro.webp',
   loco: '/wrapped/cartas/loco.webp',
 }
+
+/** Las mismas cartas en PNG: solo para la imagen de compartir (todos los celulares pueden dibujar PNG en canvas). */
+export const CARTA_PNG: Record<string, string> = {
+  emperatriz: '/wrapped/cartas/png/emperatriz.png',
+  mago: '/wrapped/cartas/png/mago.png',
+  carro: '/wrapped/cartas/png/carro.png',
+  loco: '/wrapped/cartas/png/loco.png',
+}
