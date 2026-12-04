@@ -18,6 +18,7 @@ import { createClient } from '@/lib/supabase'
 import { useArchivosFirmados } from '@/lib/archivosPrivados'
 import VideoBienvenida from '@/components/VideoBienvenida'
 import TarjetaAltarInicio from '@/components/altar/TarjetaAltarInicio'
+import WrappedInicio from '@/components/wrapped/WrappedInicio'
 
 const MESES = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre']
 const DIAS_SEMANA = ['dom','lun','mar','mié','jue','vie','sáb']
@@ -1434,6 +1435,9 @@ metodo_pago: s.metodo_pago || 'mercadopago',
           </header>
 
           <VideoBienvenida />
+
+          {/* Wrapped Brujil: pop-up la primera vez y widget después. Solo existe dentro de la ventana configurada. */}
+          <WrappedInicio />
 
           {/* 2. CUADROS CHICOS */}
           <div className="in-widgets">
