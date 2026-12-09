@@ -44,7 +44,7 @@ export default function PromoDiciembre() {
           <div className="tyc-card">
             <ol>
               <li><b>Vigencia:</b> del 1 al 31 de diciembre de 2026, hasta las 23:59 (hora de Argentina). Vale la fecha en la que armás el pago: si lo armaste antes de ese horario y Mercado Pago lo aprueba después, se respeta.</li>
-              <li><b>Quiénes:</b> solo cuentas que nunca pagaron un plan de Luma (puede ser una cuenta en prueba gratis o en Luma Links).</li>
+              <li><b>Quiénes:</b> solo cuentas en la prueba gratis o en Luma Links, que nunca pagaron un plan de Luma.</li>
               <li><b>Una vez por cuenta.</b> Si después cambiás de plan (por ejemplo, de Básico a Premium), el plan nuevo se paga a precio normal.</li>
               <li><b>Solo el primer cobro</b> del plan mensual con cobro automático (tarjeta de crédito o débito). No aplica al pago de un mes por Mercado Pago, a la transferencia ni al plan anual.</li>
               <li><b>Desde el segundo cobro</b> se paga el precio normal ($9.900 Básico / $28.000 Premium por mes), con el mismo cobro automático. Unos días antes del segundo cobro te avisamos.</li>

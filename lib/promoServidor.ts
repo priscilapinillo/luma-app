@@ -69,7 +69,15 @@ export type Elegibilidad = { promo: Promo | null; elegible: boolean; motivo?: 's
 export async function elegibilidad(userId: string, ahora = ahoraPromo()): Promise<Elegibilidad> {
   const promo = await promoAutomatica(ahora)
   if (!promo) return { promo: null, elegible: false, motivo: 'sin_promo' }
-  if (promo.solo_nunca_pago && await yaPagoAlgunaVez(userId)) return { promo, elegible: false, motivo: 'ya_pago' }
+  // Solo cuentas en prueba gratis o sin plan (Luma Links). Cualquier cuenta con plan (activo, en gracia, cancelado o
+  // vencido) queda afuera aunque no figure un cobro en luma_pagos (planes de antes, transferencias, cuentas cargadas a mano).
+  // Decisión de Priscila (8/12): quien ya paga no tiene que enterarse de la promo.
+  if (promo.solo_nunca_pago) {
+    const { data: sub, error: errSub } = await db().from('subscriptions').select('status').eq('user_id', userId).maybeSingle()
+    if (errSub) { console.error('promo: leer plan', errSub.message); return { promo, elegible: false, motivo: 'error' } }
+    if (sub && sub.status !== 'trial') return { promo, elegible: false, motivo: 'ya_pago' }
+    if (await yaPagoAlgunaVez(userId)) return { promo, elegible: false, motivo: 'ya_pago' }
+  }
   const { data: uso, error } = await db().from('luma_promos_usos').select('estado').eq('promo_id', promo.id).eq('user_id', userId).maybeSingle()
   if (error) { console.error('promo: leer uso', error.message); return { promo, elegible: false, motivo: 'error' } }
   if (uso && uso.estado !== 'pendiente') return { promo, elegible: false, motivo: 'ya_usada' }
