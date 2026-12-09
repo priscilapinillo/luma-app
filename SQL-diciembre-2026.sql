@@ -138,6 +138,7 @@ declare
   ref record;
   viejos text[] := '{}';
   activos integer;
+  clases integer;
 begin
   if tg_op = 'INSERT' then
     select count(*) into activos from luma_cursos_cuaderno where user_id = new.user_id and borrada_en is null;
@@ -146,21 +147,29 @@ begin
   else
     if new.user_id is distinct from old.user_id then raise exception 'cuaderno_no_se_cambia_duena'; end if;
     new.version := old.version + 1;
-    -- enlaces que ya estaban: no se vuelven a revisar (si se borró el documento, el cuaderno se sigue pudiendo guardar)
     select coalesce(array_agg(x), '{}') into viejos from (
       select m->'ref'->>'id' as x from jsonb_array_elements(case when jsonb_typeof(old.datos->'modulos') = 'array' then old.datos->'modulos' else '[]' end) m
+      union select c->'ref'->>'id' from jsonb_array_elements(case when jsonb_typeof(old.datos->'modulos') = 'array' then old.datos->'modulos' else '[]' end) m
+        cross join lateral jsonb_array_elements(case when jsonb_typeof(m->'clases') = 'array' then m->'clases' else '[]' end) c
       union select old.datos->>'pizarraId'
     ) t where x is not null;
   end if;
   if pg_column_size(new.datos) > 400000 then raise exception 'cuaderno_muy_grande'; end if;
   if jsonb_typeof(new.datos->'modulos') = 'array' and jsonb_array_length(new.datos->'modulos') > 20 then raise exception 'cuaderno_limite_modulos'; end if;
+  select count(*) into clases from jsonb_array_elements(case when jsonb_typeof(new.datos->'modulos') = 'array' then new.datos->'modulos' else '[]' end) m
+    cross join lateral jsonb_array_elements(case when jsonb_typeof(m->'clases') = 'array' then m->'clases' else '[]' end) c;
+  if clases > 600 then raise exception 'cuaderno_limite_modulos'; end if;
   new.etapa := least(7, greatest(1, coalesce((new.datos->>'etapa')::int, 1)));
   new.updated_at := now();
-  -- enlaces NUEVOS a documentos y pizarras: tienen que ser de la misma cuenta
   for ref in
     select m->'ref'->>'tipo' as tipo, m->'ref'->>'id' as id
     from jsonb_array_elements(case when jsonb_typeof(new.datos->'modulos') = 'array' then new.datos->'modulos' else '[]' end) m
     where m->'ref'->>'id' is not null
+    union all
+    select c->'ref'->>'tipo', c->'ref'->>'id'
+    from jsonb_array_elements(case when jsonb_typeof(new.datos->'modulos') = 'array' then new.datos->'modulos' else '[]' end) m
+    cross join lateral jsonb_array_elements(case when jsonb_typeof(m->'clases') = 'array' then m->'clases' else '[]' end) c
+    where c->'ref'->>'id' is not null
     union all
     select 'pizarra', new.datos->>'pizarraId' where new.datos->>'pizarraId' is not null
   loop

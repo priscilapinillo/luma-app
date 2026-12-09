@@ -37,7 +37,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { ArrowLeft, Check, CloudOff, Loader2, AlertCircle, FileText, LayoutGrid, ChevronUp, ChevronDown, RotateCcw, Trash2, Minus, Plus, Strikethrough, ExternalLink } from 'lucide-react'
+import { ArrowLeft, Check, CloudOff, Loader2, AlertCircle, FileText, LayoutGrid, ChevronUp, ChevronDown, RotateCcw, Trash2, Minus, Plus, Strikethrough, ExternalLink, X } from 'lucide-react'
 import { createClient } from '@/lib/supabase'
 import { toast } from '@/components/ToastProvider'
 import { useGuardado } from '@/components/altar/useGuardado'
@@ -46,9 +46,10 @@ import { datosIniciales, fechaLocal, mensajeAltar } from '@/lib/altar'
 import { mensajeDocumento } from '@/lib/documento'
 import {
   ESTACIONES, FORMATOS, FRASES, HUMORES, MENSAJE_RACHA, RESPUESTA_HUMOR, TOPES, alternarFormato, cambiarCantidad, editarRescatada,
-  enlazarModulo, guardarIdea, guardarObjetivo, ideaActual, moverModulo, normalizar, rachaNoConvence, registrarDuda, restaurar,
-  soltarModulo, sumarRescatada, tacharRescatada, tituloModulo, volverAVersion, mensajeCuaderno,
-  type DatosCuaderno, type Modulo, type Ref,
+  enlazarClase, guardarIdea, guardarObjetivo, ideaActual, moverModulo, normalizar, rachaNoConvence, registrarDuda, restaurar,
+  soltarClase, sumarRescatada, tacharRescatada, tituloModulo, volverAVersion, mensajeCuaderno, sumarClase, tituloClase, moverClase, descartarClase,
+  ESTADOS_CLASE, estadoClase, tacharClase, progreso, type EstadoClase,
+  type DatosCuaderno, type Modulo, type Clase, type Ref,
 } from '@/lib/cuaderno'
 
 export type FilaCuaderno = { id: string; user_id: string; nombre: string; datos: unknown; version: number; estado: string; borrada_en: string | null; created_at: string; updated_at: string }
@@ -75,7 +76,7 @@ export default function CuadernoCurso({ fila, onPapelera }: { fila: FilaCuaderno
 
   // Estado de los documentos y pizarras enlazados (efecto dominó con la papelera del Altar)
   const refs = useMemo(() => {
-    const r: Ref[] = d.modulos.map(m => m.ref).filter((x): x is Ref => !!x)
+    const r: Ref[] = d.modulos.flatMap(m => m.clases.map(c => c.ref)).filter((x): x is Ref => !!x)
     if (d.pizarraId) r.push({ tipo: 'pizarra', id: d.pizarraId })
     return r
   }, [d.modulos, d.pizarraId])
@@ -110,7 +111,7 @@ export default function CuadernoCurso({ fila, onPapelera }: { fila: FilaCuaderno
   // si algo se borró para siempre, el módulo vuelve a "Sin empezar" (y la pizarra de garabatos se suelta)
   useEffect(() => {
     let nuevo = d, cambio = false
-    for (const m of d.modulos) if (m.ref && estados[m.ref.id] === 'no_existe') { nuevo = soltarModulo(nuevo, m.id); cambio = true }
+    for (const m of d.modulos) for (const c of m.clases) if (c.ref && estados[c.ref.id] === 'no_existe') { nuevo = soltarClase(nuevo, m.id, c.id); cambio = true }
     if (d.pizarraId && estados[d.pizarraId] === 'no_existe') { nuevo = { ...nuevo, pizarraId: null }; cambio = true }
     if (cambio) cambiar(nuevo)
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -126,7 +127,9 @@ export default function CuadernoCurso({ fila, onPapelera }: { fila: FilaCuaderno
     if (error && error.code !== '23505') { toast((tipo === 'documento' ? mensajeDocumento(error) : mensajeAltar(error)).texto, 'error'); return null }
     return id
   }
-  const abrirRef = (r: Ref) => router.push(r.tipo === 'documento' ? `/altar/documento/${r.id}` : `/altar/${r.id}`)
+  // ?curso=… hace que el botón de volver del documento o la pizarra lleve a este cuaderno (la "carpeta" del curso)
+  const urlRef = (r: Ref) => (r.tipo === 'documento' ? `/altar/documento/${r.id}` : `/altar/${r.id}`) + `?curso=${fila.id}`
+  const abrirRef = (r: Ref) => router.push(urlRef(r))
   const recuperarRef = (r: Ref) => correr(async () => {
     const { error } = await createClient().from(r.tipo === 'documento' ? 'documentos' : 'pizarras').update({ borrada_en: null }).eq('id', r.id)
     if (error) { toast('No se pudo recuperar. Probá de nuevo.', 'error'); return }
@@ -143,15 +146,91 @@ export default function CuadernoCurso({ fila, onPapelera }: { fila: FilaCuaderno
     router.push(`/altar/${id}`)
   })
 
-  const elegirTipo = (m: Modulo, n: number, tipo: Ref['tipo']) => correr(async () => {
-    if (m.ref?.tipo === tipo && estados[m.ref.id] !== 'papelera') { abrirRef(m.ref); return }
-    if (m.ref && m.ref.tipo !== tipo && !window.confirm(`¿Pasar este módulo a ${tipo === 'documento' ? 'Documento' : 'Pizarra'}? Lo que hiciste queda guardado como «versión anterior»: no se convierte ni se borra.`)) return
-    const id = await crear(tipo, m.titulo.trim() || `Módulo ${n}`)
+  // Una clase se escribe en un documento o en una pizarra. Se crea uno solo (aunque se toque mil veces) y se abre.
+  const elegirTipo = (m: Modulo, n: number, c: Clase, k: number, tipo: Ref['tipo']) => correr(async () => {
+    if (c.ref?.tipo === tipo && estados[c.ref.id] !== 'papelera') { abrirRef(c.ref); return }
+    if (c.ref && c.ref.tipo !== tipo && !window.confirm(`¿Pasar esta clase a ${tipo === 'documento' ? 'Documento' : 'Pizarra'}? Lo que hiciste queda guardado como «versión anterior»: no se convierte ni se borra.`)) return
+    const nombre = `${c.titulo.trim() || `Clase ${k}`} · ${m.titulo.trim() || `Módulo ${n}`}`
+    const id = await crear(tipo, nombre)
     if (!id) return
-    cambiar(enlazarModulo(d, m.id, { tipo, id }))
+    cambiar(enlazarClase(d, m.id, c.id, { tipo, id }))
     await g.guardar()
     toast(tipo === 'documento' ? 'Documento creado ✓' : 'Pizarra creada ✓')
-    router.push(tipo === 'documento' ? `/altar/documento/${id}` : `/altar/${id}`)
+    router.push(urlRef({ tipo, id }))
+  })
+
+  // ── Crear el curso en Luma Cursos (borrador, sin publicar). TODO O NADA y sin duplicar:
+  // 1) se elige el id del curso y se guarda en el cuaderno ANTES de crearlo (si se corta, el reintento usa el mismo id);
+  // 2) se crean curso, módulos y clases (con el texto de cada documento); 3) si algo falla, se borra lo creado.
+  const [cursoListo, setCursoListo] = useState<string | null>(null)
+  useEffect(() => {
+    if (!d.cursoId) return
+    let vivo = true
+    createClient().from('courses').select('id').eq('id', d.cursoId).maybeSingle().then(({ data, error }) => {
+      if (!vivo || error) return
+      setCursoListo(data ? d.cursoId : null)
+    }, () => {})
+    return () => { vivo = false }
+  }, [d.cursoId])
+  const crearCurso = () => correr(async () => {
+    if (cursoListo) { router.push(`/courses/${cursoListo}`); return }
+    if (!d.modulos.length) { toast('Primero armá al menos un módulo en «Los módulos».', 'info'); ir(5); return }
+    const s = createClient()
+    const cursoId = d.cursoId || nuevoUuid()
+    if (!d.cursoId) { cambiar({ ...d, cursoId }); await g.guardar() }
+    const { data: ya } = await s.from('courses').select('id').eq('id', cursoId).maybeSingle()
+    if (ya) { setCursoListo(cursoId); toast('Tu curso ya estaba creado: lo abrimos.'); router.push(`/courses/${cursoId}`); return }
+    const { data: { user } } = await s.auth.getUser()
+    if (!user) { toast('Tu sesión se cerró. Entrá de nuevo.', 'error'); return }
+    const obj = d.objetivo[d.objetivo.length - 1]
+    const frase = obj ? `Un curso de ${obj.curso || '…'} para ${obj.para || '…'} que les enseña a ${obj.ensena || '…'}.` : ''
+    const base = (g.nombre.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '').slice(0, 60)) || 'mi-curso'
+    let creado = false
+    try {
+      let error: { code?: string; message?: string } | null = null
+      for (let i = 1; i <= 6; i++) {
+        const r = await s.from('courses').insert({
+          id: cursoId, user_id: user.id, titulo: g.nombre.trim().slice(0, 120), slug: i === 1 ? base : `${base}-${i}`,
+          descripcion_corta: frase || null, descripcion_larga: d.forma.temas || null, precio: 0, modalidad: 'unico',
+          nivel: 'principiante', idioma: 'Español', estado: 'borrador',
+          para_quien: d.forma.paraQuien.trim() ? [d.forma.paraQuien.trim()] : [], que_aprenderas: obj?.ensena ? [obj.ensena] : [], requisitos: [],
+        })
+        error = r.error
+        if (!error || error.code !== '23505') break
+      }
+      if (error) throw error
+      creado = true
+      for (const [i, m] of d.modulos.entries()) {
+        const { data: mod, error: eM } = await s.from('modules').insert({ course_id: cursoId, titulo: m.titulo.trim() || `Módulo ${i + 1}`, descripcion: null, orden: i }).select('id').single()
+        if (eM || !mod) throw eM || new Error('modulo')
+        for (const [k, c] of m.clases.entries()) {
+          let texto: string | null = null
+          if (c.ref?.tipo === 'documento') {
+            const { data: doc } = await s.from('documentos').select('datos').eq('id', c.ref.id).maybeSingle()
+            texto = htmlATexto((doc?.datos as { html?: string } | null)?.html || '') || null
+          }
+          const { error: eL } = await s.from('lessons').insert({
+            module_id: mod.id, titulo: c.titulo.trim() || `Clase ${k + 1}`, tipo: 'texto', contenido_texto: texto, orden: k,
+            es_preview: false, descripcion: c.ref?.tipo === 'pizarra' ? 'Esta clase la armaste como pizarra en tu Altar.' : null,
+          })
+          if (eL) throw eL
+        }
+      }
+      setCursoListo(cursoId)
+      toast('Tu curso quedó creado como borrador en Luma Cursos ✓')
+    } catch (e) {
+      console.error('cuaderno: crear curso', e)
+      if (creado) {
+        // todo o nada: se borra lo que se llegó a crear
+        const { data: mods } = await s.from('modules').select('id').eq('course_id', cursoId)
+        const ids = (mods || []).map((x: { id: string }) => x.id)
+        if (ids.length) await s.from('lessons').delete().in('module_id', ids)
+        await s.from('modules').delete().eq('course_id', cursoId)
+        await s.from('courses').delete().eq('id', cursoId)
+      }
+      cambiar({ ...normalizar(g.datos), cursoId: null })
+      toast('No pudimos crear el curso. No quedó nada a medias: probá de nuevo en un rato.', 'error')
+    }
   })
 
   const mandarAPapelera = () => correr(async () => {
@@ -229,18 +308,20 @@ export default function CuadernoCurso({ fila, onPapelera }: { fila: FilaCuaderno
           recuperar={() => d.pizarraId && recuperarRef({ tipo: 'pizarra', id: d.pizarraId })} crearOtra={() => { cambiar({ ...d, pizarraId: null }); toast('Listo: tocá «Abrir pizarra libre» para empezar otra.') }} />}
         {d.etapa === 3 && <Objetivo d={d} cambiar={cambiar} ahora={ahora} />}
         {d.etapa === 4 && <Forma d={d} cambiar={cambiar} ahora={ahora} />}
-        {d.etapa === 5 && <Modulos d={d} cambiar={cambiar} ahora={ahora} estados={estados} elegirTipo={elegirTipo} recuperar={recuperarRef} ocupado={ocupado} ir={ir} />}
+        {d.etapa === 5 && <Modulos d={d} cambiar={cambiar} ahora={ahora} estados={estados} elegirTipo={elegirTipo} recuperar={recuperarRef} ocupado={ocupado} ir={ir} urlRef={urlRef} />}
         {d.etapa === 6 && <Dudas d={d} cambiar={cambiar} hoy={hoy} />}
         {d.etapa === 7 && (
           <div className="cu-cierre">
             <div className="cu-eyebrow" style={{ color: 'var(--al-oro)' }}>7 · El cierre</div>
             <h2 className="al-f" style={{ fontSize: 34, lineHeight: 1.2, margin: 0, maxWidth: 720 }}>¿Lo convertimos en un curso?</h2>
-            <p style={{ fontSize: 16, fontWeight: 700, lineHeight: 1.5, maxWidth: 640, margin: 0, opacity: .85 }}>No hay respuesta equivocada. Podés dejarlo madurar o guardarlo como borrador, y volver cuando quieras.</p>
+            <p style={{ fontSize: 16, fontWeight: 700, lineHeight: 1.5, maxWidth: 640, margin: 0, opacity: .85 }}>No hay respuesta equivocada. Podés dejarlo madurar, o guardarlo como borrador en Luma Cursos (sin publicar) con tus módulos y clases ya armados.</p>
             <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
               <button type="button" className="cu-btn cu-btn-lav" onClick={() => cambiarEstado('madurando')} disabled={ocupado} aria-pressed={estadoCuaderno === 'madurando'}>Todavía no, lo dejo madurar</button>
-              <button type="button" className="cu-btn cu-btn-borde" onClick={() => cambiarEstado('borrador')} disabled={ocupado} aria-pressed={estadoCuaderno === 'borrador'}>Guardar como borrador</button>
+              <button type="button" className="cu-btn cu-btn-oro" onClick={crearCurso} disabled={ocupado}>{ocupado ? 'Creando tu curso…' : cursoListo ? 'Abrir mi curso en Luma Cursos' : 'Guardar como borrador en Luma Cursos'}</button>
             </div>
-            <div className="cu-pronto"><b>Pronto:</b> vas a poder convertirlo en un curso de Luma Cursos con un toque, con tus módulos ya armados.</div>
+            <div className="cu-pronto">{cursoListo
+              ? 'Tu curso ya está en Luma Cursos como borrador: ahí le ponés precio, portada y lo publicás cuando quieras. El cuaderno queda acá, tal cual.'
+              : 'Se crea en Luma Cursos sin publicar: el nombre, tu objetivo, los módulos y cada clase con el texto de su documento. Nadie lo ve hasta que lo publiques.'}</div>
           </div>
         )}
       </section>
@@ -467,8 +548,24 @@ function Forma({ d, cambiar, ahora }: P) {
   )
 }
 
-function Modulos({ d, cambiar, ahora, estados, elegirTipo, recuperar, ocupado, ir }: P & {
-  estados: Record<string, EstadoRef>; elegirTipo: (m: Modulo, n: number, t: Ref['tipo']) => void; recuperar: (r: Ref) => void; ocupado: boolean; ir: (n: number) => void
+/** Texto de un documento del Altar para la clase del aula (el aula muestra texto con saltos de línea). */
+function htmlATexto(html: string): string {
+  if (!html || typeof DOMParser === 'undefined') return ''
+  const doc = new DOMParser().parseFromString(html, 'text/html')
+  const lineas: string[] = []
+  doc.body.querySelectorAll('h1,h2,h3,p,li,blockquote').forEach(el => {
+    if (el.tagName === 'P' && el.closest('li')) return
+    const t = (el.textContent || '').replace(/\s+/g, ' ').trim()
+    lineas.push(el.tagName === 'LI' ? `• ${t}` : t)
+  })
+  return lineas.join('\n').replace(/\n{3,}/g, '\n\n').trim().slice(0, 100000)
+}
+
+// Estación 5: cada módulo con su nombre y sus CLASES. Cada clase se escribe en un documento o una pizarra, que viven
+// adentro de este curso (no aparecen sueltos en la lista del Altar): el curso es la carpeta.
+function Modulos({ d, cambiar, ahora, estados, elegirTipo, recuperar, ocupado, ir, urlRef }: P & {
+  estados: Record<string, EstadoRef>; elegirTipo: (m: Modulo, n: number, c: Clase, k: number, t: Ref['tipo']) => void
+  recuperar: (r: Ref) => void; ocupado: boolean; ir: (n: number) => void; urlRef: (r: Ref) => string
 }) {
   if (d.modulos.length === 0) return (
     <div className="cu-card cu-col" style={{ alignItems: 'flex-start' }}>
@@ -483,46 +580,106 @@ function Modulos({ d, cambiar, ahora, estados, elegirTipo, recuperar, ocupado, i
   )
   return (
     <div className="cu-card cu-col">
-      <div className="cu-eyebrow">5 · Los módulos</div>
-      <div className="cu-gris" style={{ maxWidth: 760 }}>Cada módulo tiene su propio espacio. Elegí si lo trabajás como documento (texto, guion, PDF) o como pizarra (algo más visual, con flechas y bloques).</div>
+      <div className="cu-eyebrow">5 · Los módulos y sus clases</div>
+      <Avance d={d} />
+      <div className="cu-gris" style={{ maxWidth: 760 }}>Cada módulo tiene sus clases. Cada clase se escribe en su propio documento (texto, guion, PDF) o en una pizarra (algo más visual). Todo queda guardado adentro de este curso, no suelto en tu Altar.</div>
       {d.modulos.map((m, i) => {
         const n = i + 1
-        const est = m.ref ? estados[m.ref.id] || 'revisando' : null
-        const textoEst = !m.ref ? 'Sin empezar' : est === 'papelera' ? 'En la papelera' : est === 'revisando' ? 'Revisando…' : 'Abierto'
         return (
-          <div key={m.id} className="cu-modulo">
-            <div className="cu-num" aria-hidden="true">{n}</div>
-            <div style={{ flex: '1 1 240px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 4 }}>
-              <label className="cu-sr" htmlFor={`cu-mod-${m.id}`}>Título del módulo {n}</label>
-              <input id={`cu-mod-${m.id}`} className="cu-input cu-input-mod" maxLength={TOPES.tituloModulo} value={m.titulo} placeholder={`Módulo ${n}`}
-                onChange={e => cambiar({ ...d, modulos: d.modulos.map(x => (x.id === m.id ? { ...x, titulo: e.target.value } : x)) }, 'mod-' + m.id)}
-                onBlur={e => cambiar(tituloModulo(d, m.id, e.target.value))} />
-              {m.anteriores.length > 0 && <span className="cu-gris" style={{ fontSize: 12.5 }}>{m.anteriores.length === 1 ? 'Tiene una versión anterior guardada' : `Tiene ${m.anteriores.length} versiones anteriores guardadas`}: {m.anteriores.map((a, k) => <a key={k} href={a.tipo === 'documento' ? `/altar/documento/${a.id}` : `/altar/${a.id}`} style={{ color: 'var(--al-acento)', fontWeight: 900, marginLeft: 4 }}>{a.tipo === 'documento' ? 'documento' : 'pizarra'} {k + 1}</a>)}</span>}
-            </div>
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }} role="group" aria-label={`Formato del módulo ${n}`}>
-              {(['documento', 'pizarra'] as const).map(t => (
-                <button key={t} type="button" aria-pressed={m.ref?.tipo === t} className={`cu-toggle${m.ref?.tipo === t ? ' on' : ''}`} disabled={ocupado} onClick={() => elegirTipo(m, n, t)}>
-                  {t === 'documento' ? <FileText size={14} /> : <LayoutGrid size={14} />} {t === 'documento' ? 'Documento' : 'Pizarra'}
-                  {m.ref?.tipo === t && est === 'ok' && <ExternalLink size={12} aria-label="(abrir)" />}
-                </button>
-              ))}
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-              <span className="cu-est-mod" data-est={est || 'vacio'}>{textoEst}</span>
+          <div key={m.id} className="cu-modulo" style={{ flexDirection: 'column', alignItems: 'stretch' }}>
+            <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+              <div className="cu-num" aria-hidden="true">{n}</div>
+              <div style={{ flex: '1 1 220px', minWidth: 0 }}>
+                <label className="cu-sr" htmlFor={`cu-mod-${m.id}`}>Nombre del módulo {n}</label>
+                <input id={`cu-mod-${m.id}`} className="cu-input cu-input-mod" maxLength={TOPES.tituloModulo} value={m.titulo} placeholder={`Módulo ${n}`}
+                  onChange={e => cambiar({ ...d, modulos: d.modulos.map(x => (x.id === m.id ? { ...x, titulo: e.target.value } : x)) }, 'mod-' + m.id)}
+                  onBlur={e => cambiar(tituloModulo(d, m.id, e.target.value))} />
+              </div>
+              <span className="cu-est-mod">{(() => { const p = progreso([m]); return m.clases.length === 0 ? '0 clases' : `${p.terminadas} de ${p.total} terminadas` })()}</span>
               <button type="button" className="cu-redondo cu-chico" aria-label={`Subir el módulo ${n}`} disabled={i === 0} onClick={() => cambiar(moverModulo(d, m.id, -1))}><ChevronUp size={16} /></button>
               <button type="button" className="cu-redondo cu-chico" aria-label={`Bajar el módulo ${n}`} disabled={i === d.modulos.length - 1} onClick={() => cambiar(moverModulo(d, m.id, 1))}><ChevronDown size={16} /></button>
             </div>
-            {est === 'papelera' && m.ref && (
-              <div className="cu-aviso-suave" style={{ flexBasis: '100%' }}>Su {m.ref.tipo === 'documento' ? 'documento' : 'pizarra'} está en la papelera.
-                <div style={{ display: 'flex', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
-                  <button type="button" className="cu-mini" onClick={() => recuperar(m.ref!)} disabled={ocupado}><RotateCcw size={13} /> Recuperar</button>
-                  <button type="button" className="cu-mini" onClick={() => elegirTipo({ ...m, ref: null }, n, m.ref!.tipo)} disabled={ocupado}>Crear uno nuevo</button>
-                </div>
-              </div>
-            )}
+            <ol className="cu-clases" aria-label={`Clases del módulo ${n}`}>
+              {m.clases.map((c, j) => {
+                const k = j + 1
+                const est = c.ref ? estados[c.ref.id] || 'revisando' : null
+                const textoEst = !c.ref ? 'Sin empezar' : est === 'papelera' ? 'En la papelera' : est === 'revisando' ? 'Revisando…' : 'Abierta'
+                return (
+                  <li key={c.id} className="cu-clase">
+                    <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                      <span className="cu-clase-num" aria-hidden="true">{n}.{k}</span>
+                      <div style={{ flex: '1 1 200px', minWidth: 0 }}>
+                        <label className="cu-sr" htmlFor={`cu-cl-${c.id}`}>Nombre de la clase {k} del módulo {n}</label>
+                        <input id={`cu-cl-${c.id}`} className={`cu-input cu-input-clase${c.tachada ? ' cu-tachada' : ''}`} maxLength={TOPES.tituloClase} value={c.titulo} placeholder={`Clase ${k}`}
+                          onChange={e => cambiar(tituloClase(d, m.id, c.id, e.target.value, false), 'cl-' + c.id)}
+                          onBlur={e => cambiar(tituloClase(d, m.id, c.id, e.target.value))} />
+                      </div>
+                      <EtiquetaClase estado={c.estado} onCambiar={e => { cambiar(estadoClase(d, m.id, c.id, e)); if (e === 'terminada') toast('¡Clase terminada! ✓') }} />
+                    </div>
+                    <span className="cu-est-mod" data-est={est || 'vacio'} style={{ fontSize: 12 }}>{c.ref ? (c.ref.tipo === 'documento' ? 'Documento · ' : 'Pizarra · ') : ''}{textoEst}</span>
+                    <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
+                      {(['documento', 'pizarra'] as const).map(t => (
+                        <button key={t} type="button" aria-pressed={c.ref?.tipo === t} className={`cu-toggle cu-toggle-chico${c.ref?.tipo === t ? ' on' : ''}`} disabled={ocupado} onClick={() => elegirTipo(m, n, c, k, t)}>
+                          {t === 'documento' ? <FileText size={14} /> : <LayoutGrid size={14} />} {c.ref?.tipo === t && est === 'ok' ? 'Abrir' : t === 'documento' ? 'Documento' : 'Pizarra'}
+                          {c.ref?.tipo === t && est === 'ok' && <ExternalLink size={12} aria-hidden="true" />}
+                        </button>
+                      ))}
+                      <span style={{ flex: 1 }} />
+                      <button type="button" className="cu-redondo cu-chico" aria-label={`Subir la clase ${k}`} disabled={j === 0} onClick={() => cambiar(moverClase(d, m.id, c.id, -1))}><ChevronUp size={15} /></button>
+                      <button type="button" className="cu-redondo cu-chico" aria-label={`Bajar la clase ${k}`} disabled={j === m.clases.length - 1} onClick={() => cambiar(moverClase(d, m.id, c.id, 1))}><ChevronDown size={15} /></button>
+                      <button type="button" className="cu-mini" aria-pressed={c.tachada} onClick={() => cambiar(tacharClase(d, m.id, c.id))}><Strikethrough size={13} /> {c.tachada ? 'Destachar' : 'Tachar'}</button>
+                      <button type="button" className="cu-mini" aria-label={`Sacar la clase ${k} (va al cajón de descartados)`} onClick={() => { cambiar(descartarClase(d, m.id, c.id, ahora())); toast(c.ref || c.titulo.trim() ? 'La clase quedó en el cajón de descartados.' : 'Clase quitada.') }}><X size={13} /> Sacar</button>
+                    </div>
+                    {c.anteriores.length > 0 && <span className="cu-gris" style={{ fontSize: 12.5 }}>{c.anteriores.length === 1 ? 'Tiene una versión anterior guardada' : `Tiene ${c.anteriores.length} versiones anteriores guardadas`}: {c.anteriores.map((a, x) => <a key={x} href={urlRef(a)} style={{ color: 'var(--al-acento)', fontWeight: 900, marginLeft: 4 }}>{a.tipo === 'documento' ? 'documento' : 'pizarra'} {x + 1}</a>)}</span>}
+                    {est === 'papelera' && c.ref && (
+                      <div className="cu-aviso-suave">Su {c.ref.tipo === 'documento' ? 'documento' : 'pizarra'} está en la papelera.
+                        <div style={{ display: 'flex', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
+                          <button type="button" className="cu-mini" onClick={() => recuperar(c.ref!)} disabled={ocupado}><RotateCcw size={13} /> Recuperar</button>
+                          <button type="button" className="cu-mini" onClick={() => elegirTipo(m, n, { ...c, ref: null }, k, c.ref!.tipo)} disabled={ocupado}>Crear uno nuevo</button>
+                        </div>
+                      </div>
+                    )}
+                  </li>
+                )
+              })}
+            </ol>
+            <button type="button" className="cu-btn cu-btn-suave" style={{ alignSelf: 'flex-start' }} disabled={m.clases.length >= TOPES.clasesPorModulo}
+              onClick={() => { const r = sumarClase(d, m.id); if (r.motivo) toast(`Un módulo puede tener hasta ${TOPES.clasesPorModulo} clases.`, 'info'); else cambiar(r.datos) }}>
+              <Plus size={15} /> Sumar clase
+            </button>
           </div>
         )
       })}
+    </div>
+  )
+}
+
+// Etiqueta de proceso de una clase: un toque abre las opciones; se ve el color de cada paso.
+function EtiquetaClase({ estado, onCambiar }: { estado: EstadoClase; onCambiar: (e: EstadoClase) => void }) {
+  const e = ESTADOS_CLASE.find(x => x.id === estado) || ESTADOS_CLASE[0]
+  return (
+    <label className="cu-etiqueta" style={{ background: e.fondo, color: e.texto }}>
+      <span className="cu-sr">Estado de la clase</span>
+      {estado === 'terminada' && <Check size={13} aria-hidden="true" />}
+      <select value={estado} onChange={ev => onCambiar(ev.target.value as EstadoClase)} style={{ color: e.texto }}>
+        {ESTADOS_CLASE.map(x => <option key={x.id} value={x.id}>{x.nombre}</option>)}
+      </select>
+    </label>
+  )
+}
+
+// Barra de avance del curso: clases terminadas sobre las que cuentan (las tachadas no cuentan). Al 100 %, festeja.
+function Avance({ d }: { d: DatosCuaderno }) {
+  const p = progreso(d.modulos)
+  if (!p.total) return null
+  return (
+    <div className="cu-avance" aria-label={`Avance del curso: ${p.pct} %`}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', fontWeight: 900, fontSize: 14 }}>
+        <span>{p.pct === 100 ? '¡Tu curso está terminado al 100 %!' : `Tu curso va por el ${p.pct} %`}</span>
+        <span className="cu-gris">{p.terminadas} de {p.total} clases terminadas</span>
+      </div>
+      <div className="cu-barra"><span className={p.pct === 100 ? 'cu-barra-llena' : undefined} style={{ width: `${p.pct}%` }} /></div>
+      {p.pct === 100 && <div className="cu-gris cu-entra" style={{ fontSize: 14 }}>Todas tus clases están listas. Cuando quieras, en «El cierre» lo pasás a Luma Cursos.</div>}
     </div>
   )
 }
@@ -558,7 +715,7 @@ function Dudas({ d, cambiar, hoy }: { d: DatosCuaderno; cambiar: (n: DatosCuader
         {d.descartados.length === 0 && <div className="cu-gris" style={{ fontSize: 14 }}>Vacío por ahora.</div>}
         {[...d.descartados].reverse().map(x => (
           <div key={x.id} className="cu-descartado">
-            <span style={{ textDecoration: 'line-through', minWidth: 0, overflowWrap: 'anywhere' }}>{x.tipo === 'modulo' ? `Módulo: ${x.t}` : x.t}</span>
+            <span style={{ textDecoration: 'line-through', minWidth: 0, overflowWrap: 'anywhere' }}>{x.tipo === 'modulo' ? `Módulo: ${x.t}` : x.tipo === 'clase' ? `Clase: ${x.t}` : x.t}</span>
             <button type="button" className="cu-mini" onClick={() => { cambiar(restaurar(d, x.id)); toast('Restaurado a su lugar ✓') }}><RotateCcw size={13} /> Restaurar</button>
           </div>
         ))}
@@ -619,6 +776,20 @@ const ESTILOS = `
 .cu-chip-tachar{border:none;background:none;color:#6E7388;padding:0 12px 0 6px;min-height:40px;min-width:36px;cursor:pointer;display:inline-flex;align-items:center}
 .cu-input-chip{border:none;border-radius:999px;padding:9px 14px;font:700 14.5px Nunito,system-ui,sans-serif;background:transparent;color:#27344A;min-width:160px}
 .cu-modulo{display:flex;flex-wrap:wrap;gap:12px;align-items:center;border:1.5px solid var(--al-borde);border-radius:18px;padding:12px 14px;background:var(--al-bg)}
+.cu-clases{list-style:none;margin:6px 0 0;padding:0 0 0 14px;border-left:2px dashed var(--al-borde);display:flex;flex-direction:column;gap:8px}
+.cu-clase{display:flex;flex-direction:column;gap:8px;background:var(--al-tarjeta);border:1.5px solid var(--al-borde);border-radius:14px;padding:10px 12px;animation:cuSubir .25s ease both}
+.cu-etiqueta{position:relative;display:inline-flex;align-items:center;gap:4px;border-radius:999px;padding:0 4px 0 10px;min-height:36px;font:900 13px Nunito,system-ui,sans-serif;flex-shrink:0}
+.cu-etiqueta select{appearance:none;-webkit-appearance:none;border:none;background:transparent;font:inherit;padding:8px 18px 8px 0;cursor:pointer;background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),linear-gradient(135deg,currentColor 50%,transparent 50%);background-position:calc(100% - 9px) 55%,calc(100% - 5px) 55%;background-size:4px 4px;background-repeat:no-repeat}
+.cu-etiqueta select:focus-visible{outline:2.5px solid var(--al-acento);outline-offset:2px;border-radius:999px}
+.cu-tachada{text-decoration:line-through;opacity:.6}
+.cu-avance{display:flex;flex-direction:column;gap:8px;background:var(--al-bg);border:1.5px solid var(--al-borde);border-radius:16px;padding:12px 14px}
+.cu-barra{height:10px;border-radius:99px;background:var(--al-suave);overflow:hidden}
+.cu-barra span{display:block;height:100%;border-radius:99px;background:var(--al-acento);transition:width .4s ease}
+.cu-barra span.cu-barra-llena{background:#8FB39A}
+.cu-clase-num{font-weight:900;font-size:13px;color:var(--al-acento);min-width:30px}
+.cu-input-clase{font-weight:800;font-size:15px;padding:8px 10px}
+.cu-toggle-chico{min-height:40px;padding:0 12px;font-size:13px}
+.cu-btn-oro{background:var(--al-oro);color:#27344A;min-height:48px}
 .cu-num{width:38px;height:38px;border-radius:50%;background:var(--al-suave);color:var(--al-texto);font-weight:900;display:flex;align-items:center;justify-content:center;flex:none}
 .cu-est-mod{font-size:12.5px;font-weight:900;color:var(--al-texto2);min-width:92px}
 .cu-est-mod[data-est="papelera"]{color:var(--al-peligro)}

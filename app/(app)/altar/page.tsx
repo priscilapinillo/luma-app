@@ -10,7 +10,7 @@ import { toast } from '@/components/ToastProvider'
 import { LIMITES, datosIniciales, mensajeAltar, piezasDe, NOMBRES_PLANTILLA, type Plantilla, type PizarraFila } from '@/lib/altar'
 import { PlanAltar } from '@/components/altar/PlanAltar'
 import { PLANTILLAS_DOC, primerTitulo, mensajeDocumento, type DocumentoFila, type PlantillaDoc } from '@/lib/documento'
-import { cuadernoNuevo, ideaActual, mensajeCuaderno, normalizar } from '@/lib/cuaderno'
+import { cuadernoNuevo, ideaActual, idsDelCuaderno, mensajeCuaderno, normalizar, progreso } from '@/lib/cuaderno'
 
 type CuadernoFila = { id: string; nombre: string; datos: unknown; estado: string; borrada_en: string | null; updated_at: string }
 const CLAVE_NOVEDAD_CURSO = 'luma-novedad-cuaderno-curso'
@@ -92,6 +92,11 @@ export default function AltarInicio() {
   const docsPapelera = docs.filter(d => d.borrada_en)
   const cursosActivos = cuadernos.filter(c => !c.borrada_en)
   const cursosPapelera = cuadernos.filter(c => c.borrada_en)
+  // El curso es la carpeta: sus documentos y pizarras (clases, garabatos) no aparecen sueltos en la lista.
+  // Si el curso va a la papelera, vuelven a verse sueltos (nunca se pierden).
+  const enCursos = new Set(cursosActivos.flatMap(c => [...idsDelCuaderno(normalizar(c.datos))]))
+  const pizarrasSueltas = activas.filter(f => !enCursos.has(f.id))
+  const docsSueltos = docsActivos.filter(d => !enCursos.has(d.id))
   const premium = nivel === 'premium'
   const llenoBasico = nivel === 'basico' && activas.length >= LIMITES.basico.pizarras
 
@@ -278,11 +283,11 @@ export default function AltarInicio() {
               </div>
               <div className="al-f" style={{ fontSize: 20, lineHeight: 1.15, wordBreak: 'break-word' }}>{c.nombre}</div>
               {idea && <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--al-texto2)', marginTop: 4, overflowWrap: 'anywhere', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{idea}</div>}
-              <div style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--al-texto2)', marginTop: 4 }}>Crear un curso · estación {dc.etapa} de 7 · {haceCuanto(c.updated_at)}</div>
+              <div style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--al-texto2)', marginTop: 4 }}>Curso · {dc.modulos.length} {dc.modulos.length === 1 ? 'módulo' : 'módulos'} · {dc.modulos.reduce((a, m) => a + m.clases.length, 0)} clases{progreso(dc.modulos).total ? ` · ${progreso(dc.modulos).pct} % terminado` : ''} · {haceCuanto(c.updated_at)}</div>
             </Link>
           )
         })}
-        {filtro !== 'pizarras' && docsActivos.map(d => {
+        {filtro !== 'pizarras' && docsSueltos.map(d => {
           const titulo = primerTitulo(d.datos?.html || '') || d.nombre
           return (
             <Link key={'d' + d.id} href={`/altar/documento/${d.id}`} style={{ display: 'block', textDecoration: 'none', color: 'var(--al-texto)', background: 'var(--al-tarjeta)', border: '1px solid var(--al-borde)', borderRadius: 22, padding: 16, boxShadow: '0 6px 18px rgba(39,52,74,.06)' }}>
@@ -298,7 +303,7 @@ export default function AltarInicio() {
             </Link>
           )
         })}
-        {filtro !== 'documentos' && activas.map((f, n) => {
+        {filtro !== 'documentos' && pizarrasSueltas.map((f, n) => {
           const Ico = ICONO[f.plantilla] || LayoutGrid
           const lectura = nivel === 'basico' && n > 0
           const cant = piezasDe(f.datos)

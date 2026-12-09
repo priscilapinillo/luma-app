@@ -3,6 +3,7 @@
 // Las hojas se arman solas: cuando un párrafo no entra en la hoja, pasa entero a la siguiente.
 import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
+import { useVolverAlCurso } from '@/components/altar/useVolverAlCurso'
 import { ArrowLeft, Undo2, Redo2, Check, CloudOff, Loader2, AlertCircle, MoreHorizontal, Trash2, Pencil, Bold, Italic, Underline, List, ListOrdered, FilePlus2, Highlighter, ChevronDown, Download, Lock, Type, AlignLeft, AlignCenter, AlignRight } from 'lucide-react'
 import { toast } from '@/components/ToastProvider'
 import { useGuardado } from '@/components/altar/useGuardado'
@@ -30,6 +31,7 @@ const PDF_INICIAL: OpcionesPdf = { numeros: true, encabezado: true, resaltados: 
 type Menu = null | 'estilo' | 'resaltar' | 'tinta' | 'pdf' | 'mas'
 
 export default function EditorDocumento({ fila, autora, onPapelera }: { fila: DocumentoFila; autora: string; onPapelera: () => void }) {
+  const volver = useVolverAlCurso()
   const g = useGuardado(fila, { tabla: 'documentos', mensaje: mensajeDocumento })
   const soloLectura = g.soloLectura
   const edRef = useRef<HTMLDivElement | null>(null)
@@ -466,7 +468,7 @@ export default function EditorDocumento({ fila, autora, onPapelera }: { fila: Do
       `}</style>
 
       <div className="dc-arriba">
-        <Link href="/altar" className="dc-ico" aria-label="Volver al Altar"><ArrowLeft size={19} /></Link>
+        <Link href={volver.href} className="dc-ico" aria-label={volver.esCurso ? 'Volver al curso' : 'Volver al Altar'}><ArrowLeft size={19} /></Link>
         <div style={{ flex: 1, minWidth: 0 }}>
           {editNombre
             ? <input autoFocus value={nombreTmp} maxLength={80} onChange={e => setNombreTmp(e.target.value)} onBlur={guardarNombre}

@@ -14,16 +14,29 @@
 
 export const TOPES = {
   idea: 200, objetivoParte: 140, rescatada: 100, rescatadas: 100, duda: 300, versiones: 30,
-  modulos: 20, tituloModulo: 120, paraQuien: 300, temas: 400, nombre: 120,
+  modulos: 20, tituloModulo: 120, paraQuien: 300, temas: 400, nombre: 120, clasesPorModulo: 30, tituloClase: 120,
 } as const
 
 export type Version = { t: string; f: string }
 export type VersionObjetivo = { curso: string; para: string; ensena: string; f: string }
 export type Rescatada = { id: string; t: string }
 export type Ref = { tipo: 'documento' | 'pizarra'; id: string }
-export type Modulo = { id: string; titulo: string; ref: Ref | null; anteriores: Ref[] }
+/** Una clase: su título y su documento o pizarra del Altar (se crean adentro del curso, no sueltos en el Altar). */
+/** En qué parte del proceso está cada clase (etiqueta que se cambia con un toque). "terminada" cuenta para el 100 %. */
+export type EstadoClase = 'pendiente' | 'escribiendo' | 'guion' | 'grabado' | 'terminada'
+export const ESTADOS_CLASE: { id: EstadoClase; nombre: string; fondo: string; texto: string }[] = [
+  { id: 'pendiente', nombre: 'Por hacer', fondo: '#ECE7F2', texto: '#4C5580' },
+  { id: 'escribiendo', nombre: 'Escribiendo', fondo: '#F6E4E2', texto: '#6E3433' },
+  { id: 'guion', nombre: 'Guion listo', fondo: '#F7ECD3', texto: '#5A4416' },
+  { id: 'grabado', nombre: 'Grabado', fondo: '#DFE5F2', texto: '#27344A' },
+  { id: 'terminada', nombre: 'Terminada', fondo: '#E2EDE4', texto: '#284633' },
+]
+const esEstadoClase = (v: unknown): v is EstadoClase => ESTADOS_CLASE.some(e => e.id === v)
+export type Clase = { id: string; titulo: string; ref: Ref | null; anteriores: Ref[]; estado: EstadoClase; tachada: boolean }
+/** Un módulo agrupa clases. (`ref`/`anteriores` a nivel módulo quedan solo por compatibilidad: se pasan a "Clase 1".) */
+export type Modulo = { id: string; titulo: string; ref: Ref | null; anteriores: Ref[]; clases: Clase[] }
 export type Duda = { dia: string; humor: 0 | 1 | 2; nota: string }
-export type Descartado = { id: string; tipo: 'idea' | 'modulo'; t: string; f: string; modulo?: Modulo; posicion?: number }
+export type Descartado = { id: string; tipo: 'idea' | 'modulo' | 'clase'; t: string; f: string; modulo?: Modulo; clase?: Clase; moduloId?: string; posicion?: number }
 export type Formato = 'vivo' | 'audio' | 'video' | 'pdf'
 export type DatosCuaderno = {
   etapa: number
@@ -35,6 +48,8 @@ export type DatosCuaderno = {
   modulos: Modulo[]
   dudas: Duda[]
   descartados: Descartado[]
+  /** id del curso de Luma Cursos creado desde el cuaderno (para no crearlo dos veces) */
+  cursoId: string | null
 }
 
 export const FORMATOS: { id: Formato; nombre: string }[] = [
@@ -89,11 +104,20 @@ export function normalizar(d: unknown): DatosCuaderno {
       paraQuien: typeof forma.paraQuien === 'string' ? forma.paraQuien : '',
       temas: typeof forma.temas === 'string' ? forma.temas : '',
     },
-    modulos: arr<Modulo>(x.modulos).filter(m => m && m.id).map(m => ({
-      id: String(m.id), titulo: typeof m.titulo === 'string' ? m.titulo : '', ref: esRef(m.ref) ? m.ref : null, anteriores: arr<Ref>(m.anteriores).filter(esRef),
-    })),
+    modulos: arr<Modulo>(x.modulos).filter(m => m && m.id).map(m => {
+      const clases: Clase[] = arr<Clase>(m.clases).filter(c => c && c.id).map(c => ({
+        id: String(c.id), titulo: typeof c.titulo === 'string' ? c.titulo : '', ref: esRef(c.ref) ? c.ref : null, anteriores: arr<Ref>(c.anteriores).filter(esRef),
+        estado: esEstadoClase(c.estado) ? c.estado : 'pendiente', tachada: c.tachada === true,
+      }))
+      const refViejo = esRef(m.ref) ? m.ref : null
+      const anterioresViejos = arr<Ref>(m.anteriores).filter(esRef)
+      // cuadernos de antes (documento por módulo): ese documento pasa a ser la "Clase 1" (id fijo: nunca cambia entre lecturas)
+      if (!clases.length && (refViejo || anterioresViejos.length)) clases.push({ id: `${m.id}-c1`, titulo: 'Clase 1', ref: refViejo, anteriores: anterioresViejos, estado: 'pendiente', tachada: false })
+      return { id: String(m.id), titulo: typeof m.titulo === 'string' ? m.titulo : '', ref: null, anteriores: [], clases }
+    }),
     dudas: arr<Duda>(x.dudas).filter(dd => dd && typeof dd.dia === 'string' && [0, 1, 2].includes(dd.humor)),
     descartados: arr<Descartado>(x.descartados).filter(dd => dd && dd.id),
+    cursoId: typeof x.cursoId === 'string' ? x.cursoId : null,
   }
 }
 
@@ -153,7 +177,7 @@ export function alternarFormato(d: DatosCuaderno, f: Formato): DatosCuaderno {
   return { ...d, forma: { ...d.forma, formatos: tiene ? d.forma.formatos.filter(x => x !== f) : [...d.forma.formatos, f] } }
 }
 
-const vacio = (m: Modulo) => !m.ref && !m.titulo.trim() && m.anteriores.length === 0
+const vacio = (m: Modulo) => !m.ref && !m.titulo.trim() && m.anteriores.length === 0 && m.clases.every(c => !c.ref && !c.titulo.trim() && !c.anteriores.length)
 
 /**
  * Cambiar la cantidad de módulos (1 a 20).
@@ -164,7 +188,7 @@ const vacio = (m: Modulo) => !m.ref && !m.titulo.trim() && m.anteriores.length =
 export function cambiarCantidad(d: DatosCuaderno, n: number, ahora: string, confirmar = false): { datos: DatosCuaderno; conContenido: Modulo[] } {
   const cant = Math.min(TOPES.modulos, Math.max(1, Math.round(n) || 1))
   let modulos = [...d.modulos]
-  while (modulos.length < cant) modulos.push({ id: nuevoId(), titulo: '', ref: null, anteriores: [] })
+  while (modulos.length < cant) modulos.push({ id: nuevoId(), titulo: '', ref: null, anteriores: [], clases: [] })
   const sobran = modulos.slice(cant)
   const conContenido = sobran.filter(m => !vacio(m))
   if (conContenido.length && !confirmar) return { datos: d, conContenido }
@@ -185,14 +209,77 @@ export function tituloModulo(d: DatosCuaderno, id: string, titulo: string): Dato
   return { ...d, modulos: d.modulos.map(m => (m.id === id ? { ...m, titulo: limpiarTexto(titulo, TOPES.tituloModulo) } : m)) }
 }
 
-/** Enlaza un documento o pizarra recién creado. Si ya tenía otro, el anterior queda como "versión anterior" (no se borra). */
-export function enlazarModulo(d: DatosCuaderno, id: string, ref: Ref): DatosCuaderno {
-  if (d.modulos.some(m => m.id !== id && m.ref?.id === ref.id)) return d // un documento o pizarra va en un solo módulo
-  return { ...d, modulos: d.modulos.map(m => (m.id !== id ? m : m.ref?.id === ref.id ? m : { ...m, ref, anteriores: m.ref ? [...m.anteriores, m.ref] : m.anteriores })) }
+// ── Clases (dentro de cada módulo) ─────────────────────────────────────────────────────────────
+const conModulo = (d: DatosCuaderno, moduloId: string, f: (m: Modulo) => Modulo): DatosCuaderno =>
+  ({ ...d, modulos: d.modulos.map(m => (m.id === moduloId ? f(m) : m)) })
+
+export function sumarClase(d: DatosCuaderno, moduloId: string): { datos: DatosCuaderno; motivo?: 'tope' } {
+  const m = d.modulos.find(x => x.id === moduloId)
+  if (!m) return { datos: d }
+  if (m.clases.length >= TOPES.clasesPorModulo) return { datos: d, motivo: 'tope' }
+  return { datos: conModulo(d, moduloId, x => ({ ...x, clases: [...x.clases, { id: nuevoId(), titulo: '', ref: null, anteriores: [], estado: 'pendiente', tachada: false }] })) }
 }
-/** El documento o pizarra enlazado se borró para siempre: el módulo vuelve a "Sin empezar". */
-export function soltarModulo(d: DatosCuaderno, id: string): DatosCuaderno {
-  return { ...d, modulos: d.modulos.map(m => (m.id === id ? { ...m, ref: null } : m)) }
+export function tituloClase(d: DatosCuaderno, moduloId: string, claseId: string, titulo: string, limpiar = true): DatosCuaderno {
+  const t = limpiar ? limpiarTexto(titulo, TOPES.tituloClase) : titulo.slice(0, TOPES.tituloClase)
+  return conModulo(d, moduloId, m => ({ ...m, clases: m.clases.map(c => (c.id === claseId ? { ...c, titulo: t } : c)) }))
+}
+export function moverClase(d: DatosCuaderno, moduloId: string, claseId: string, delta: -1 | 1): DatosCuaderno {
+  const m = d.modulos.find(x => x.id === moduloId)
+  const i = m ? m.clases.findIndex(c => c.id === claseId) : -1, j = i + delta
+  if (!m || i < 0 || j < 0 || j >= m.clases.length) return d
+  const clases = [...m.clases];
+  [clases[i], clases[j]] = [clases[j], clases[i]]
+  return conModulo(d, moduloId, x => ({ ...x, clases }))
+}
+/** Sacar una clase: va al cajón de descartados (no se borra su documento ni su pizarra). */
+export function descartarClase(d: DatosCuaderno, moduloId: string, claseId: string, ahora: string): DatosCuaderno {
+  const m = d.modulos.find(x => x.id === moduloId)
+  const i = m ? m.clases.findIndex(c => c.id === claseId) : -1
+  if (!m || i < 0) return d
+  const c = m.clases[i]
+  const vaciaDelTodo = !c.ref && !c.titulo.trim() && !c.anteriores.length
+  const sin = conModulo(d, moduloId, x => ({ ...x, clases: x.clases.filter(y => y.id !== claseId) }))
+  if (vaciaDelTodo) return sin // una clase vacía no hace falta guardarla en el cajón
+  return { ...sin, descartados: [...sin.descartados, { id: c.id, tipo: 'clase', t: c.titulo || 'Clase sin título', f: ahora, clase: c, moduloId, posicion: i }] }
+}
+/** Cambiar la etiqueta de una clase (Por hacer, Escribiendo, Guion listo, Grabado, Terminada). */
+export function estadoClase(d: DatosCuaderno, moduloId: string, claseId: string, estado: EstadoClase): DatosCuaderno {
+  if (!esEstadoClase(estado)) return d
+  return conModulo(d, moduloId, m => ({ ...m, clases: m.clases.map(c => (c.id === claseId ? { ...c, estado } : c)) }))
+}
+/** Tachar o destachar una clase (queda a la vista, tachada; no se borra nada). */
+export function tacharClase(d: DatosCuaderno, moduloId: string, claseId: string): DatosCuaderno {
+  return conModulo(d, moduloId, m => ({ ...m, clases: m.clases.map(c => (c.id === claseId ? { ...c, tachada: !c.tachada } : c)) }))
+}
+/**
+ * Avance del curso: clases terminadas sobre clases que cuentan. Las tachadas no cuentan (se dejaron de lado).
+ * Sin clases → 0 %, nunca NaN.
+ */
+export function progreso(modulos: Modulo[]): { total: number; terminadas: number; pct: number } {
+  const cuentan = modulos.flatMap(m => m.clases).filter(c => !c.tachada)
+  const terminadas = cuentan.filter(c => c.estado === 'terminada').length
+  return { total: cuentan.length, terminadas, pct: cuentan.length ? Math.round((terminadas / cuentan.length) * 100) : 0 }
+}
+
+/** Todos los documentos y pizarras que usa el cuaderno (para que no aparezcan sueltos en la lista del Altar). */
+export function idsDelCuaderno(d: DatosCuaderno): Set<string> {
+  const s = new Set<string>()
+  if (d.pizarraId) s.add(d.pizarraId)
+  const sumar = (c: { ref: Ref | null; anteriores: Ref[] }) => { if (c.ref) s.add(c.ref.id); c.anteriores.forEach(a => s.add(a.id)) }
+  for (const m of d.modulos) { sumar(m); m.clases.forEach(sumar) }
+  for (const x of d.descartados) { if (x.modulo) { sumar(x.modulo); x.modulo.clases?.forEach(sumar) } if (x.clase) sumar(x.clase) }
+  return s
+}
+
+/** Enlaza un documento o pizarra recién creado a una clase. Si ya tenía otro, el anterior queda como "versión anterior". */
+export function enlazarClase(d: DatosCuaderno, moduloId: string, claseId: string, ref: Ref): DatosCuaderno {
+  const usado = d.modulos.some(m => m.clases.some(c => c.id !== claseId && c.ref?.id === ref.id))
+  if (usado) return d // un documento o pizarra va en una sola clase
+  return conModulo(d, moduloId, m => ({ ...m, clases: m.clases.map(c => (c.id !== claseId ? c : c.ref?.id === ref.id ? c : { ...c, ref, anteriores: c.ref ? [...c.anteriores, c.ref] : c.anteriores })) }))
+}
+/** El documento o pizarra de una clase se borró para siempre: la clase vuelve a "Sin empezar". */
+export function soltarClase(d: DatosCuaderno, moduloId: string, claseId: string): DatosCuaderno {
+  return conModulo(d, moduloId, m => ({ ...m, clases: m.clases.map(c => (c.id === claseId ? { ...c, ref: null } : c)) }))
 }
 
 /** Un registro por día: tocar de nuevo actualiza el de hoy. */
@@ -228,6 +315,13 @@ export function restaurar(d: DatosCuaderno, id: string): DatosCuaderno {
     const rescatadas = [...d.rescatadas]
     rescatadas.splice(Math.min(x.posicion ?? rescatadas.length, rescatadas.length), 0, { id: x.id, t: x.t })
     return { ...d, rescatadas, descartados }
+  }
+  if (x.tipo === 'clase') {
+    const m = d.modulos.find(y => y.id === x.moduloId) || d.modulos[0]
+    if (!x.clase || !m || m.clases.length >= TOPES.clasesPorModulo) return d
+    const clases = [...m.clases]
+    clases.splice(Math.min(x.posicion ?? clases.length, clases.length), 0, x.clase)
+    return { ...conModulo(d, m.id, y => ({ ...y, clases })), descartados }
   }
   if (!x.modulo || d.modulos.length >= TOPES.modulos) return d
   const modulos = [...d.modulos]

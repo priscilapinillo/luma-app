@@ -10,6 +10,7 @@ import { LIMITES, mensajeAltar, NOMBRES_PLANTILLA, itemsDeBanco, type PizarraFil
 import { PlanAltar } from '@/components/altar/PlanAltar'
 import { useGuardado } from '@/components/altar/useGuardado'
 import PizarraLibre from '@/components/altar/PizarraLibre'
+import { useVolverAlCurso } from '@/components/altar/useVolverAlCurso'
 import VistaLista from '@/components/altar/VistaLista'
 import PlannerSemanal from '@/components/altar/PlannerSemanal'
 import BancoIdeas from '@/components/altar/BancoIdeas'
@@ -59,6 +60,7 @@ export default function PaginaPizarra() {
 
 function Editor({ fila, nivel, lecturaInicial, otraNombre, onUsarEsta, onPapelera }: { fila: PizarraFila; nivel: 'basico' | 'premium'; lecturaInicial: boolean; otraNombre: string; onUsarEsta: () => void; onPapelera: () => void }) {
   const g = useGuardado(fila)
+  const volver = useVolverAlCurso()
   const soloLectura = lecturaInicial || g.soloLectura
   const limite = LIMITES[nivel].piezas
   const [vista, setVista] = useState<'pizarra' | 'lista'>('pizarra')
@@ -143,7 +145,7 @@ function Editor({ fila, nivel, lecturaInicial, otraNombre, onUsarEsta, onPapeler
       `}</style>
 
       <div className="al-arriba">
-        <Link href="/altar" className="al-ico" aria-label="Volver al Altar"><ArrowLeft size={19}/></Link>
+        <Link href={volver.href} className="al-ico" aria-label={volver.esCurso ? 'Volver al curso' : 'Volver al Altar'}><ArrowLeft size={19}/></Link>
         <div style={{ flex: 1, minWidth: 0 }}>
           {editNombre
             ? <input autoFocus value={nombreTmp} maxLength={80} onChange={e => setNombreTmp(e.target.value)} onBlur={guardarNombre} onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); if (e.key === 'Escape') { setNombreTmp(g.nombre); setEditNombre(false) } }}
