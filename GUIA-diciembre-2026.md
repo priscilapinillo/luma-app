@@ -10,8 +10,7 @@ Tu carpeta `luma-app` no se tocó: sigue con tu trabajo sin deployar (cursos con
 2. La última consulta tiene que mostrar **true** en las 6 columnas:
    - `promo_cargada`, `promo_protegida`: la promo de diciembre (50 %, 1 al 31/12).
    - `cuaderno_listo`: la tabla del cuaderno con sus reglas.
-   - `candado_premium_existe`: la función `tiene_luma_nivel` del SQL de la etapa 4 (la misma que usa el Documento).
-     Si sale **false**, el cuaderno queda cerrado para todas (no se rompe nada), hasta correr ese SQL.
+   - `candado_premium_existe`: la regla de Premium del cuaderno (misma regla que la app; no depende de la etapa 4).
    - `capsula_lista`: la tabla de la cápsula SIN políticas (nadie la lee directo) y el bucket privado `capsulas`.
 3. Se puede correr dos veces sin romper nada.
 

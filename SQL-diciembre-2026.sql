@@ -78,25 +78,24 @@ revoke all on public.luma_promos from anon, authenticated;
 -- y si la base no puede saber el plan, queda cerrado. Al bajar a Básico no se borra nada: vuelve con Premium.
 -- ───────────────────────────────────────────────────────────────────────────────────────────────
 
--- 2.1) ¿La persona que pide es Premium? Usa la misma función que el Documento (tiene_luma_nivel, SQL de la etapa 4).
---      Se prueba con sus dos formas posibles; si no existe o falla, devuelve false: el cuaderno queda cerrado.
+-- 2.1) ¿La persona que pide es Premium? Misma regla que la app (lib/acceso.ts): la prueba vigente cuenta como Premium;
+--      plan pago con 3 días de gracia; cancelado, hasta el último día pagado. Si no se puede saber, queda cerrado.
+--      (No depende del SQL de la etapa 4.)
 create or replace function public.luma_cuaderno_premium()
-returns boolean language plpgsql stable security definer set search_path = public as $$
-declare r boolean;
-begin
-  if auth.uid() is null then return false; end if;
-  begin
-    execute 'select public.tiene_luma_nivel($1, $2)' into r using auth.uid(), 'premium';
-    return coalesce(r, false);
-  exception when others then null;
-  end;
-  begin
-    execute 'select public.tiene_luma_nivel($1)' into r using 'premium';
-    return coalesce(r, false);
-  exception when others then null;
-  end;
-  return false;
-end $$;
+returns boolean language sql stable security definer set search_path = public as $$
+  select coalesce((
+    select case
+      when s.status = 'trial' and s.trial_ends_at > now() then true
+      when s.status = 'trial' and s.mp_subscription_id is not null
+           and s.trial_ends_at + interval '3 days' > now() then s.plan = 'premium'
+      when s.status = 'cancelled' and s.current_period_ends_at > now() then s.plan = 'premium'
+      when s.status in ('active', 'past_due')
+           and s.current_period_ends_at + interval '3 days' > now() then s.plan = 'premium'
+      else false
+    end
+    from subscriptions s where s.user_id = auth.uid()
+  ), false);
+$$;
 revoke all on function public.luma_cuaderno_premium() from public, anon;
 grant execute on function public.luma_cuaderno_premium() to authenticated;
 
@@ -264,7 +263,7 @@ select
   (to_regclass('public.luma_cursos_cuaderno') is not null
     and (select relrowsecurity from pg_class where oid = 'public.luma_cursos_cuaderno'::regclass)
     and exists (select 1 from pg_trigger where tgname = 'luma_cuaderno_reglas')) as cuaderno_listo,
-  exists (select 1 from pg_proc where proname = 'tiene_luma_nivel') as candado_premium_existe,
+  exists (select 1 from pg_proc where proname = 'luma_cuaderno_premium') as candado_premium_existe,
   (to_regclass('public.luma_capsulas') is not null
     and (select relrowsecurity from pg_class where oid = 'public.luma_capsulas'::regclass)
     and not exists (select 1 from pg_policies where tablename = 'luma_capsulas')
