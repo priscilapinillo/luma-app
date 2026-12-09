@@ -11,6 +11,9 @@ import { fechaLarga } from '@/lib/textoPlan'
 import { PREMIUM_TARJETA, esNueva } from '@/lib/funcionesPremium'
 import TarjetaMP, { hayTarjetaEnLuma } from '@/components/TarjetaMP'
 import { toast } from '@/components/ToastProvider'
+import { usePromo } from '@/components/promo/usePromo'
+import BannerPromo, { PrecioConPromo } from '@/components/promo/BannerPromo'
+import { textoPromo } from '@/lib/promo'
 
 const PLANES = [
   {
@@ -65,6 +68,10 @@ export default function SuscripcionPage() {
   const [upgradeMetodo, setUpgradeMetodo] = useState<'mercadopago' | 'transferencia' | null>(null)
   const panelRef = useRef<HTMLDivElement | null>(null)
   const pedidoCotiz = useRef(0)
+  // Promo de diciembre: solo si ESTA cuenta puede usarla (el servidor lo decide; acá solo se muestra).
+  // Aplica únicamente al cobro automático mensual con tarjeta.
+  const { promo, desfase, terminar } = usePromo(true)
+  const promoDe = (planId: string) => (promo?.elegible === true ? promo.planes[planId] || null : null)
 
   // cómo está su plan hoy, si tiene una transferencia esperando y si puede pasar a Premium pagando la diferencia
   useEffect(() => {
@@ -173,7 +180,8 @@ export default function SuscripcionPage() {
 
   const precioPlan = (p: typeof PLANES[number]) => ciclo === 'anual' ? ANUAL[p.id] : p.precio
   const nombreSel = planSel === 'premium' ? 'Premium' : 'Básico'
-  const montoTarjeta = planSel === 'premium' ? 28000 : 9900
+  const promoSel = planSel && ciclo === 'mensual' ? promoDe(planSel) : null
+  const montoTarjeta = promoSel ? promoSel.promo : planSel === 'premium' ? 28000 : 9900
   const datosTransfer = (monto?: number) => (
     <div className="sus-transfer-box" style={{ margin: '4px 0 0', maxWidth: 'none' }}>
       {monto ? <div className="sus-transfer-row"><span className="sus-transfer-lbl">Monto</span><span className="sus-transfer-val">{pesos(monto)}</span></div> : null}
@@ -316,6 +324,10 @@ export default function SuscripcionPage() {
 
           {avisoPendiente}
 
+          {promo?.elegible === true && ciclo === 'mensual' && (
+            <BannerPromo promo={promo} desfase={desfase} onTermino={terminar} tema="noche" />
+          )}
+
           {/* PASAR A PREMIUM pagando solo la diferencia (tiene Básico pago, sin cobro automático) */}
           {upgrade && upgrade.monto && !planSel && (
             <div className="sus-upgrade" style={{ margin: '0 auto 24px' }}>
@@ -344,8 +356,14 @@ export default function SuscripcionPage() {
               <div key={p.id} className={`sus-card${p.destacado ? ' destacado' : ''}${planSel === p.id ? ' elegida' : ''}`}>
                 {p.destacado && <div className="sus-badge">Más elegido</div>}
                 <div className="sus-plan-nombre">{p.nombre}</div>
-                <div className="sus-precio-num">{pesos(precioPlan(p))}</div>
-                <div className="sus-precio-per">ARS por {ciclo === 'anual' ? 'año' : 'mes'}</div>
+                {ciclo === 'mensual' && promoDe(p.id) ? (
+                  <div style={{ marginBottom: 20 }}>
+                    <PrecioConPromo normal={promoDe(p.id)!.normal} promo={promoDe(p.id)!.promo} descuento={promo!.descuento} claseNum="sus-precio-num" clasePer="sus-precio-per" />
+                  </div>
+                ) : (<>
+                  <div className="sus-precio-num">{pesos(precioPlan(p))}</div>
+                  <div className="sus-precio-per">ARS por {ciclo === 'anual' ? 'año' : 'mes'}</div>
+                </>)}
                 {ciclo === 'anual' && <div className="sus-equivale">Equivale a {pesos(ANUAL[p.id] / 12)} por mes · antes {pesos(p.precio * 12)}</div>}
 
                 <div className="sus-features">
@@ -368,7 +386,7 @@ export default function SuscripcionPage() {
 
           {planSel && (
             <div className="sus-pago" ref={panelRef}>
-              <div className="sus-pago-resumen">{nombreSel} · {ciclo === 'anual' ? 'Anual' : 'Mensual'} · {ciclo === 'anual' ? `${pesos(ANUAL[planSel])} por año` : `${pesos(montoTarjeta)} por mes`}</div>
+              <div className="sus-pago-resumen">{nombreSel} · {ciclo === 'anual' ? 'Anual' : 'Mensual'} · {ciclo === 'anual' ? `${pesos(ANUAL[planSel])} por año` : promoSel ? 'con la promo de diciembre' : `${pesos(montoTarjeta)} por mes`}</div>
               <div className="sus-pago-titulo">¿Cómo querés pagar?</div>
 
               {ciclo === 'mensual' && (
@@ -390,6 +408,12 @@ export default function SuscripcionPage() {
               </button>
 
               {/* TARJETA */}
+              {metodo === 'tarjeta' && promoSel && !esPlanActual(planSel) && (
+                <div className="sus-ok" role="note"><strong>{textoPromo(promoSel.promo, promoSel.normal)}.</strong> El descuento es solo para el primer cobro; desde el segundo se cobra el precio normal y podés cancelar cuando quieras. <a href="/promo-diciembre" style={{ color: 'inherit' }}>Términos</a></div>
+              )}
+              {(metodo === 'mercadopago' || metodo === 'transferencia') && ciclo === 'mensual' && promoSel && (
+                <div className="sus-detalle">La promo de diciembre es solo con tarjeta (cobro automático). Por este medio se paga el precio normal.</div>
+              )}
               {metodo === 'tarjeta' && (
                 esPlanActual(planSel) ? <div className="sus-ok">Ya tenés este plan con cobro automático. No hace falta hacer nada.</div>
                 : hayTarjetaEnLuma() ? (<>

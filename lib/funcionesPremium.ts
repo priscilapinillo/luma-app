@@ -9,9 +9,10 @@ export const F_PIZARRA = 'Pizarra libre sin límite para tus ideas, con todos lo
 export const F_AUDIOS = '15 testimonios en audio en tu página'
 export const F_ZOOM = 'Encuentros por Zoom con tus alumnas'
 export const F_CUPONES = 'Cupones de descuento sin límite'
+export const F_CUADERNO_CURSO = 'Cuaderno para crear tu curso: de las ideas sueltas al curso armado'
 
-export const NUEVAS = new Set<string>([F_EBOOKS, F_DOCUMENTOS, F_PLANNER, F_PIZARRA, F_AUDIOS])
+export const NUEVAS = new Set<string>([F_EBOOKS, F_DOCUMENTOS, F_PLANNER, F_PIZARRA, F_AUDIOS, F_CUADERNO_CURSO])
 export const esNueva = (f: string) => NUEVAS.has(f)
 
 // Lista para las tarjetas del plan Premium (checkout y pase desde Links)
-export const PREMIUM_TARJETA = ['Todo lo del plan Básico', F_CURSOS, F_EBOOKS, F_DOCUMENTOS, F_PLANNER, F_PIZARRA, F_AUDIOS, F_ZOOM, F_CUPONES, 'Soporte prioritario']
+export const PREMIUM_TARJETA = ['Todo lo del plan Básico', F_CURSOS, F_CUADERNO_CURSO, F_EBOOKS, F_DOCUMENTOS, F_PLANNER, F_PIZARRA, F_AUDIOS, F_ZOOM, F_CUPONES, 'Soporte prioritario']

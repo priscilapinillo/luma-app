@@ -63,6 +63,23 @@ export async function POST(req: NextRequest) {
     if (quedaTiempo(6500)) resultado.pagosUnicosAplicados = await revisarIntentosPendientes(inicio + 7000)
   } catch (e) { console.error('tareas-hora: pagos únicos', e) }
 
+  // ── 1c) promo: reintentar volver al precio normal, subir el precio de links viejos al vencer, avisar antes del 2.º cobro
+  try {
+    if (quedaTiempo(6800)) {
+      const { revisarPromosHora } = await import('@/lib/promoServidor')
+      resultado.promo = await revisarPromosHora(inicio + 7300)
+    }
+  } catch (e) { console.error('tareas-hora: promo', e) }
+
+  // ── 1d) cápsula del tiempo: avisos antes del 15/01, cierre automático, aviso del 1/12, fotos de cuentas borradas
+  //        (antes del 1/01/2027 no hace nada)
+  try {
+    if (quedaTiempo(7200)) {
+      const { revisarCapsulasHora } = await import('@/lib/capsulaServidor')
+      resultado.capsula = await revisarCapsulasHora(inicio + 7600)
+    }
+  } catch (e) { console.error('tareas-hora: cápsula', e) }
+
   // ── 2) avisos de vencimiento (solo de 9 a 21 hs de Argentina, para no despertar a nadie)
   try {
     const horaAR = Number(new Intl.DateTimeFormat('en-US', { timeZone: 'America/Argentina/Buenos_Aires', hour: 'numeric', hour12: false }).format(new Date()))
@@ -148,6 +165,9 @@ export async function POST(req: NextRequest) {
       if (error) console.error('tareas-hora: papelera del Altar', error)
       else if (viejas?.length) resultado.pizarrasBorradas = viejas.length
       await s.from('altar_links_log').delete().lt('created_at', new Date(Date.now() - 2 * 86400000).toISOString())
+      // cuadernos para crear un curso: misma papelera de 30 días (si la tabla todavía no existe, no pasa nada)
+      const { data: cuadernosViejos } = await s.from('luma_cursos_cuaderno').delete().not('borrada_en', 'is', null).lt('borrada_en', hace30).select('id')
+      if (cuadernosViejos?.length) resultado.cuadernosBorrados = cuadernosViejos.length
     }
   } catch (e) { console.error('tareas-hora: Altar', e) }
 

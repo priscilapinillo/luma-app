@@ -8,8 +8,9 @@ import { mensajeAltar, type PizarraFila } from '@/lib/altar'
 export type EstadoGuardado = 'guardado' | 'pendiente' | 'guardando' | 'sinred' | 'error'
 
 type FilaGuardable = { id: string; nombre: string; datos: any; version: number }
-// tabla: 'pizarras' (siempre) o 'documentos' (Documento del Altar). mensaje: cómo explicar los errores de esa tabla.
-export function useGuardado(fila: FilaGuardable, opciones: { tabla?: 'pizarras' | 'documentos'; mensaje?: (e: any) => { texto: string; tipo: string } } = {}) {
+// tabla: 'pizarras' (siempre), 'documentos' (Documento del Altar) o 'luma_cursos_cuaderno' (cuaderno para crear un curso).
+// mensaje: cómo explicar los errores de esa tabla.
+export function useGuardado(fila: FilaGuardable, opciones: { tabla?: 'pizarras' | 'documentos' | 'luma_cursos_cuaderno'; mensaje?: (e: any) => { texto: string; tipo: string } } = {}) {
   const tabla = opciones.tabla || 'pizarras'
   const explicar = opciones.mensaje || mensajeAltar
   const [datos, setDatos] = useState<any>(fila.datos || {})
@@ -54,7 +55,7 @@ export function useGuardado(fila: FilaGuardable, opciones: { tabla?: 'pizarras' 
       if (!data) {
         // otro dispositivo guardó antes (o la pizarra ya no está): no se pisa nada, se pregunta
         const { data: remota } = await s.from(tabla).select('*').eq('id', fila.id).maybeSingle()
-        if (!remota) { setAviso({ texto: tabla === 'documentos' ? 'No se pudo guardar: este documento ya no está disponible (se borró en otro dispositivo o tu plan ya no es Premium). Copiá lo que escribiste antes de salir.' : 'Esta pizarra ya no existe (puede que se haya borrado desde otro dispositivo).', tipo: 'otro' }); setEstado('error'); return }
+        if (!remota) { setAviso({ texto: tabla === 'documentos' ? 'No se pudo guardar: este documento ya no está disponible (se borró en otro dispositivo o tu plan ya no es Premium). Copiá lo que escribiste antes de salir.' : tabla === 'luma_cursos_cuaderno' ? 'No se pudo guardar: este cuaderno ya no está disponible (se mandó a la papelera en otro dispositivo o tu plan ya no es Premium).' : 'Esta pizarra ya no existe (puede que se haya borrado desde otro dispositivo).', tipo: 'otro' }); setEstado('error'); return }
         setConflicto(remota as any); setEstado('error'); return
       }
       version.current = (data as any).version

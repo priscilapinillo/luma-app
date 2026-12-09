@@ -12,6 +12,7 @@ import LatidoActividad from '@/components/LatidoActividad'
 import AvisoBlueHour from '@/components/AvisoBlueHour'
 import AvisoGoogle from '@/components/AvisoGoogle'
 import AvisoPlantillas from '@/components/AvisoPlantillas'
+import AvisoPromo from '@/components/promo/AvisoPromo'
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter()
@@ -89,6 +90,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         <AvisoBlueHour />
         <AvisoGoogle />
         <AvisoPlantillas />
+        <AvisoPromo />
       </div>
     </AppProvider>
   )

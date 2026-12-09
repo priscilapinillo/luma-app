@@ -19,6 +19,7 @@ import { useArchivosFirmados } from '@/lib/archivosPrivados'
 import VideoBienvenida from '@/components/VideoBienvenida'
 import TarjetaAltarInicio from '@/components/altar/TarjetaAltarInicio'
 import WrappedInicio from '@/components/wrapped/WrappedInicio'
+import TarjetaTemporada from '@/components/TarjetaTemporada'
 
 const MESES = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre']
 const DIAS_SEMANA = ['dom','lun','mar','mié','jue','vie','sáb']
@@ -1438,6 +1439,9 @@ metodo_pago: s.metodo_pago || 'mercadopago',
 
           {/* Wrapped Brujil: pop-up la primera vez y widget después. Solo existe dentro de la ventana configurada. */}
           <WrappedInicio />
+
+          {/* tarjeta de temporada: solo aparece si el servidor dice que hay algo (hoy: la cápsula del tiempo, desde el 1/01/2027) */}
+          <TarjetaTemporada />
 
           {/* 2. CUADROS CHICOS */}
           <div className="in-widgets">

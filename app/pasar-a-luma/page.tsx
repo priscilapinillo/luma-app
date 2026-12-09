@@ -5,6 +5,8 @@ import { PREMIUM_TARJETA, esNueva } from '@/lib/funcionesPremium'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase'
 import { Check } from 'lucide-react'
+import { usePromo } from '@/components/promo/usePromo'
+import BannerPromo, { PrecioConPromo } from '@/components/promo/BannerPromo'
 
 // Desde Luma Links → Luma completo, con la MISMA cuenta y el mismo email (sin registrarse de nuevo).
 const PLANES = [
@@ -30,6 +32,9 @@ export default function PasarALumaPage() {
   const [slugLinks, setSlugLinks] = useState<string | null>(null)
   const [activando, setActivando] = useState(false)
   const [error, setError] = useState('')
+  // promo de planes: solo si esta cuenta puede usarla. Acá no se cobra (empieza la prueba): es para que sepa el precio.
+  const { promo, desfase, terminar } = usePromo(true)
+  const promoDe = (id: string) => (promo?.elegible === true ? promo.planes[id] || null : null)
 
   useEffect(() => { cargar() }, [])
 
@@ -108,13 +113,20 @@ export default function PasarALumaPage() {
             Empezá con <strong>7 días gratis, sin tarjeta</strong>, con tu misma cuenta y tu mismo email. No tenés que registrarte de nuevo.
           </p>
 
+          {promo?.elegible === true && <BannerPromo promo={promo} desfase={desfase} onTermino={terminar} tema="noche" titulo="Mitad de precio en tu primer mes pago" />}
           <div className="pl-grid">
             {PLANES.map(p => (
               <div key={p.id} className={`pl-card${p.destacado ? ' dest' : ''}`}>
                 {p.destacado && <div className="pl-badge">Más elegido</div>}
                 <div className="pl-nombre">{p.nombre}</div>
-                <div className="pl-precio">${p.precio.toLocaleString('es-AR')}</div>
-                <div className="pl-per">ARS por mes · después de la prueba gratis</div>
+                {promoDe(p.id) ? (
+                  <div style={{ marginBottom: 16 }}>
+                    <PrecioConPromo normal={promoDe(p.id)!.normal} promo={promoDe(p.id)!.promo} descuento={promo!.descuento} claseNum="pl-precio" clasePer="pl-per" />
+                  </div>
+                ) : (<>
+                  <div className="pl-precio">${p.precio.toLocaleString('es-AR')}</div>
+                  <div className="pl-per">ARS por mes · después de la prueba gratis</div>
+                </>)}
                 {p.features.map((f, i) => (
                   <div key={i} className="pl-feat"><div className="pl-check"><Check size={9} color="white"/></div><span>{f}{esNueva(f) && <b style={{ marginLeft: 6, fontSize: 10, fontWeight: 800, letterSpacing: 0.6, padding: '2px 7px', borderRadius: 99, background: '#F4E3B0', color: '#6B4E12', verticalAlign: 'middle' }}>NUEVO</b>}</span></div>
                 ))}

@@ -6,7 +6,10 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "test:promo": "node --test lib/promo.test.mjs",
+    "test:cuaderno": "node --test lib/cuaderno.test.mjs",
+    "test:capsula": "node --test lib/capsula.test.mjs"
   },
   "dependencies": {
     "@breezystack/lamejs": "1.2.7",

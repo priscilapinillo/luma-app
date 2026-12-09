@@ -9,10 +9,12 @@ import MenuEntradas from '@/components/MenuEntradas'
 import InstagramFlotante from '@/components/InstagramFlotante'
 import VideoPresentacion from '@/components/VideoPresentacion'
 import MetaPixel from '@/components/MetaPixel'
-import { F_CURSOS, F_EBOOKS, F_DOCUMENTOS, F_PLANNER, F_PIZARRA, F_AUDIOS, F_ZOOM, F_CUPONES, esNueva } from '@/lib/funcionesPremium'
+import { F_CURSOS, F_EBOOKS, F_DOCUMENTOS, F_PLANNER, F_PIZARRA, F_AUDIOS, F_ZOOM, F_CUPONES, F_CUADERNO_CURSO, esNueva } from '@/lib/funcionesPremium'
 import { BloqueDiagnostico, LinkDiagnosticoPlanes, PopupDiagnostico } from '@/components/landing/AvisosDiagnostico'
 import TelefonoLuma, { ESTILOS_TELEFONO } from '@/components/landing/TelefonoLuma'
 import { PLANTILLAS, temaPublico, type IdPlantilla } from '@/lib/plantillas'
+import { usePromo } from '@/components/promo/usePromo'
+import BannerPromo, { PrecioConPromo } from '@/components/promo/BannerPromo'
 
 // Testimonios reales: cuando tengas, agregalos acá ({ texto, nombre, rol }). Mientras esté vacío, la sección no aparece.
 const TESTIMONIOS: { texto: string; nombre: string; rol: string }[] = []
@@ -54,13 +56,13 @@ const PLANES = [
   { id: 'basico', n: 'Básico', d: 'Para la terapeuta que quiere organizarse de una vez.', precio: '$9.900', per: '/mes', cta: 'Empezar gratis', href: '/auth/register',
     f: ['Agenda y página donde reservan tus sesiones, con las 6 plantillas', 'Historial de cada consultante', 'Cobros con Mercado Pago y finanzas', 'Video de presentación y «Cómo funciona»', '3 testimonios en audio y 1 cupón', 'Una pizarra libre para tus ideas, con 6 stickers', 'Todo lo de Luma Links'] },
   { id: 'premium', n: 'Premium', d: 'Para la terapeuta que además quiere vender lo que sabe.', precio: '$28.000', per: '/mes', cta: 'Empezar gratis', href: '/auth/register',
-    f: ['Todo lo del Básico', F_CURSOS, F_EBOOKS, F_DOCUMENTOS, F_PLANNER, F_PIZARRA, F_AUDIOS, F_ZOOM, F_CUPONES] },
+    f: ['Todo lo del Básico', F_CURSOS, F_CUADERNO_CURSO, F_EBOOKS, F_DOCUMENTOS, F_PLANNER, F_PIZARRA, F_AUDIOS, F_ZOOM, F_CUPONES] },
 ]
 
 const TABLA: [string, string, string, string][] = [
   ['Página de links con las 6 plantillas', '✓', '✓', '✓'], ['Agenda y página de reservas de sesiones', '—', '✓', '✓'], ['Historial de cada consultante', '—', '✓', '✓'],
   ['Cobros con Mercado Pago y finanzas', '—', '✓', '✓'], ['Testimonios en audio', '—', '3', '15'], ['Cupones', '—', '1 para sesiones', 'Todos los que quieras'],
-  ['Pizarra libre para brainstorming', '—', '1 pizarra', 'Sin límite'], ['Stickers', '—', '6', 'Todos'],
+  ['Pizarra libre para brainstorming', '—', '1 pizarra', 'Sin límite'], ['Cuaderno para crear tu curso', '—', '—', '✓'], ['Stickers', '—', '6', 'Todos'],
   ['Planificador de contenido para redes: ideas y publicaciones', '—', 'Hasta 40', 'Hasta 1.500'],
   ['Documentos y guiones en A4, con descarga en PDF', '—', '—', '✓'], ['Venta de ebooks y archivos descargables', '—', '—', '✓'],
   ['Cursos a la venta en tu página, aula y certificados', '—', '—', '✓'], ['Exámenes con corrección automática', '—', '—', '✓'], ['Encuentros por Zoom', '—', '—', '✓'],
@@ -143,6 +145,9 @@ export default function LandingPage() {
   const cardRefs = useRef<(HTMLDivElement | null)[]>([])
   const [faq, setFaq] = useState(0)
   const [tabla, setTabla] = useState(false)
+  // promo de planes (p. ej. diciembre): en la landing se muestra siempre que esté vigente (no sabemos quién mira);
+  // el precio real lo decide el servidor cuando la persona arma el pago.
+  const { promo, desfase, terminar } = usePromo(false)
 
   // cartas apiladas (igual que antes): cada carta se fija y se achica mientras pasa la siguiente
   useEffect(() => {
@@ -385,6 +390,7 @@ export default function LandingPage() {
         .ln-plan-n{font-family:'Avigea','Cormorant Garamond',serif;font-size:40px;line-height:.9}
         .ln-plan-d{font-size:14.5px;line-height:1.35;opacity:.8}
         .ln-plan-precio{display:flex;align-items:baseline;gap:4px}.ln-plan-precio b{font:800 44px 'Inter',sans-serif;letter-spacing:-.04em}.ln-plan-precio span{font-size:14px;opacity:.7}
+        .ln-promo-num{font:800 44px 'Inter',sans-serif;letter-spacing:-.04em;line-height:1}.ln-promo-per{font-size:13.5px;line-height:1.35;opacity:.8}
         .ln-plan ul{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:10px}
         .ln-plan li{display:flex;gap:10px;align-items:flex-start;font-size:14.5px;line-height:1.3}
         .ln-plan li i{width:20px;height:20px;border-radius:50%;flex-shrink:0;display:flex;align-items:center;justify-content:center;background:#E6E9F2;color:var(--azul)}
@@ -682,13 +688,16 @@ export default function LandingPage() {
           <h2 className="ln-h2">Elegí tu plan</h2>
           <p className="ln-p">Sin contratos. Sin sorpresas. Nunca se cobra dos veces el mismo mes.</p>
         </div>
+        {promo && <BannerPromo promo={promo} desfase={desfase} onTermino={terminar} tema="dia" />}
         <div className="ln-planes-grid">
           {PLANES.map(p => (
             <article key={p.id} className={`ln-plan ${p.id}`}>
               {p.id === 'premium' && <span className="ln-plan-badge">Más completo</span>}
               <span className="ln-plan-n">{p.n}</span>
               <span className="ln-plan-d">{p.d}</span>
-              <span className="ln-plan-precio"><b>{p.precio}</b>{p.per && <span>{p.per}</span>}</span>
+              {promo?.planes[p.id]
+                ? <PrecioConPromo normal={promo.planes[p.id].normal} promo={promo.planes[p.id].promo} descuento={promo.descuento} claseNum="ln-promo-num" clasePer="ln-promo-per" />
+                : <span className="ln-plan-precio"><b>{p.precio}</b>{p.per && <span>{p.per}</span>}</span>}
               <ul>{p.f.map(f => <li key={f}><i aria-hidden="true"><Check /></i><span>{f}{p.id === 'premium' && esNueva(f) && <b style={{ marginLeft: 6, fontSize: 10, fontWeight: 800, letterSpacing: 0.6, padding: '2px 7px', borderRadius: 99, background: '#F4E3B0', color: '#6B4E12', verticalAlign: 'middle' }}>NUEVO</b>}</span></li>)}</ul>
               <Link href={p.href} className="ln-plan-btn">{p.cta}</Link>
               {p.id === 'links' && <a href="/l/priscila-43898a" target="_blank" rel="noopener noreferrer" className="ln-plan-ej">Ver página de ejemplo</a>}

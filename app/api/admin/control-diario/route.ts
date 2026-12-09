@@ -29,7 +29,7 @@ export async function POST(req: NextRequest) {
     'push_subscriptions', 'persons', 'lesson_progress', 'exam_options', 'exam_results', 'suscripcion_eventos', 'controles_diarios',
     'session_notes', 'payments', 'files', 'tasks', 'quick_notes', 'public_bookings',
     'luma_pagos', 'luma_avisos', 'loops_contactos', 'luma_planes_mp', 'links_eventos',
-    'luma_intentos', 'luma_alertas', 'luma_actividad']
+    'luma_intentos', 'luma_alertas', 'luma_actividad', 'luma_promos', 'luma_promos_usos']
   for (const tabla of lecturasProhibidas) {
     try {
       const { data, error } = await anon.from(tabla).select('*').limit(1)
@@ -171,6 +171,12 @@ export async function POST(req: NextRequest) {
       }
     }
   } catch {}
+
+  // promo: suscripciones que siguen (o podrían seguir) cobrando menos que su plan
+  try {
+    const { hallazgosPromo } = await import('@/lib/promoServidor')
+    for (const h of await hallazgosPromo()) hallazgos.push({ tipo: 'revisar', ...h })
+  } catch (e) { console.error('control-diario: promo', e) }
 
   // espacio de archivos de Luma (giga gratis de Supabase): avisa con tiempo
   try {

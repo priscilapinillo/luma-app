@@ -227,6 +227,12 @@ async function anotarCobros(userId: string, preId: string, plan: string) {
       if (!anotado || yaContado) continue // ya estaba anotado (otra revisión al mismo tiempo) o era un cobro viejo
       rechazado = null
       await evento(userId, 'pago_aprobado', { plan: planValido(plan), monto: Number(pago.data?.transaction_amount) || 0, hasta: hasta.toISOString() })
+      // promo: primer cobro con descuento → el cobro automático vuelve al precio normal (y cualquier cobro barato
+      // sin promo que lo explique se corrige y se avisa). Nunca frena el anotado del cobro si algo falla.
+      try {
+        const { promoTrasCobro } = await import('@/lib/promoServidor')
+        await promoTrasCobro(userId, preId, planValido(plan), Number(pago.data?.transaction_amount) || 0, clave)
+      } catch (e) { console.error('planLuma: promo tras cobro', e) }
     } else if ((st === 'refunded' || st === 'charged_back') && yaEstaba === 'aprobado') {
       // devolución o contracargo: se quita ese mes de acceso y se le avisa a Priscila
       // marcar el cobro y descontar el mes van juntos (una sola operación en la base), y una sola vez
@@ -349,10 +355,9 @@ export async function cancelarCobroAutomatico(userId: string): Promise<{ ok: boo
 }
 
 // Crea (o reutiliza) el plan de Mercado Pago de esta terapeuta y devuelve el link para pagar.
-export async function crearPlanLuma(userId: string, plan: string): Promise<{ link?: string; error?: string; planId?: string }> {
+export async function crearPlanLuma(userId: string, plan: string): Promise<{ link?: string; error?: string; planId?: string; promo?: { monto: number; normal: number } }> {
   if (!PRECIOS[plan]) return { error: 'Plan inválido' }
   const s = db()
-  const monto = PRECIOS[plan]
 
   // primero se fija si ya pagó y Mercado Pago todavía no avisó (así no se le cobra dos veces)
   await revisarPlanLuma(userId).catch(() => null)
@@ -375,6 +380,14 @@ export async function crearPlanLuma(userId: string, plan: string): Promise<{ lin
   // pero ese cobro suma el mes desde su vencimiento: no pierde días ni paga dos veces el mismo mes.
   if (hastaISO) diasGratis = Math.min(30, Math.max(0, Math.ceil((new Date(hastaISO).getTime() - Date.now()) / DIA)))
 
+  // Promo (p. ej. diciembre): el monto lo decide SOLO el servidor. Si hay promo vigente y la cuenta nunca pagó un plan,
+  // se anota un uso "pendiente" ANTES de armar el pago y el primer cobro sale con descuento; después del primer cobro
+  // aprobado, promoTrasCobro vuelve el cobro automático al precio normal. Ante cualquier duda: precio normal.
+  const { prepararPromo, anotarPlanEnUso } = await import('@/lib/promoServidor')
+  const promo = await prepararPromo(userId, plan)
+  const monto = promo ? promo.monto : PRECIOS[plan]
+  const infoPromo = promo ? { monto: promo.monto, normal: PRECIOS[plan] } : undefined
+
   // si tocó pagar hace poco con el mismo plan, precio y días, se reutiliza el mismo link (así no se duplica)
   const hace12h = new Date(Date.now() - 12 * 3600 * 1000).toISOString()
   const { data: recientes } = await s.from('luma_planes_mp').select('mp_plan_id, created_at').eq('user_id', userId)
@@ -384,7 +397,8 @@ export async function crearPlanLuma(userId: string, plan: string): Promise<{ lin
     // solo si los días gratis siguen siendo los mismos (si no, el primer cobro caería en otra fecha)
     const diasEntonces = hastaISO ? Math.min(30, Math.max(0, Math.ceil((new Date(hastaISO).getTime() - new Date(reciente.created_at).getTime()) / DIA))) : 0
     if (diasEntonces === diasGratis) {
-      return { link: `https://www.mercadopago.com.ar/subscriptions/checkout?preapproval_plan_id=${reciente.mp_plan_id}`, planId: String(reciente.mp_plan_id) }
+      if (promo) await anotarPlanEnUso(promo.usoId, String(reciente.mp_plan_id))
+      return { link: `https://www.mercadopago.com.ar/subscriptions/checkout?preapproval_plan_id=${reciente.mp_plan_id}`, planId: String(reciente.mp_plan_id), promo: infoPromo }
     }
   }
 
@@ -413,5 +427,6 @@ export async function crearPlanLuma(userId: string, plan: string): Promise<{ lin
     console.error('planLuma: no se pudo anotar el plan', error)
     return { error: 'No pudimos preparar el pago. Probá de nuevo en unos minutos.' }
   }
-  return { link, planId: id }
+  if (promo) await anotarPlanEnUso(promo.usoId, id)
+  return { link, planId: id, promo: infoPromo }
 }

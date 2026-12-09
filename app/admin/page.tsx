@@ -6,9 +6,10 @@ import { useEffect, useMemo, useState } from 'react'
 import type React from 'react'
 import { createClient } from '@/lib/supabase'
 import { toast } from '@/components/ToastProvider'
+import AdminPromo from '@/components/promo/AdminPromo'
 
 const ADMIN_EMAIL = 'priscilapinillo78@gmail.com'
-type Pestana = 'resumen' | 'pagos' | 'clientas' | 'errores' | 'guardia'
+type Pestana = 'resumen' | 'pagos' | 'clientas' | 'errores' | 'guardia' | 'promo'
 
 const TIPO: Record<string, { txt: string; color: string; fondo: string }> = {
   prueba: { txt: 'En prueba', color: '#5B21B6', fondo: '#EDE8FF' },
@@ -95,7 +96,7 @@ export default function AdminPanel() {
   const pendientes = d?.transferencias?.length || 0
   const errores = d?.errores?.length || 0
   const guardia = d?.guardia?.[0]
-  const tabs: [Pestana, string, number?][] = [['resumen', 'Resumen'], ['pagos', 'Pagos', pendientes], ['clientas', 'Clientas'], ['errores', 'Errores', errores], ['guardia', 'Guardia', guardia?.alarmas_seguridad || 0]]
+  const tabs: [Pestana, string, number?][] = [['resumen', 'Resumen'], ['pagos', 'Pagos', pendientes], ['clientas', 'Clientas'], ['errores', 'Errores', errores], ['guardia', 'Guardia', guardia?.alarmas_seguridad || 0], ['promo', 'Promo']]
 
   return (
     <div style={{ minHeight: '100vh', background: '#F0EEFF', fontFamily: 'Inter, sans-serif', color: '#1A1035' }}>
@@ -309,6 +310,8 @@ export default function AdminPanel() {
           </>)}
 
           {/* ── GUARDIA */}
+          {pestana === 'promo' && <AdminPromo />}
+
           {pestana === 'guardia' && (<>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
               <div className="ad-ayuda" style={{ margin: 0 }}>La revisión de seguridad y datos que te llega todas las mañanas.</div>
