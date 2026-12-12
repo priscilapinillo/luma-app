@@ -21,6 +21,9 @@ export async function comprimirImagen(file: File, tamanoObjetivoKB: number = TAM
   canvas.height = alto
   const ctx = canvas.getContext('2d')
   if (!ctx) return file
+  // JPEG no tiene transparencia: sin esto, lo transparente sale negro
+  ctx.fillStyle = '#FFFCF7'
+  ctx.fillRect(0, 0, ancho, alto)
   ctx.drawImage(bitmap, 0, 0, ancho, alto)
 
   let calidad = 0.9

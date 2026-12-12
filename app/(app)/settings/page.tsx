@@ -14,6 +14,11 @@ import AsociarGoogle from '@/components/AsociarGoogle'
 import { calcularAcceso } from '@/lib/acceso'
 import FondoPortada from '@/components/publica/FondoPortada'
 import { columnaFaltante } from '@/lib/columnasNuevas'
+import SeccionCard, { CSS_SECCIONES } from '@/components/ajustes/SeccionCard'
+import LogoMini from '@/components/ajustes/LogoMini'
+import GaleriaSobreMi from '@/components/ajustes/GaleriaSobreMi'
+import { fotosValidas, medioValido, urlImagen, type FotoSobreMi, type MedioSobreMi } from '@/lib/galeria'
+import { borrarImagenesPerfil } from '@/lib/imagenesPerfil'
 import { PLANTILLAS, MODO_ANTERIOR, ESTILOS_FONDO, temaPagina, nombrePlantilla, estiloFondoValido, plantillaValida, modoValido, idYouTube, comoFuncionaValido, COMO_FUNCIONA_DEFAULT, type ComoFunciona } from '@/lib/plantillas'
 
 type Destacado = {
@@ -44,6 +49,9 @@ type Anuncio = {
 }
 const ANUNCIO_VACIO: Anuncio = { activa: false, etiqueta: 'Próximamente', titulo: '', descripcion: '', fecha: '', texto_boton: 'Quiero mi lugar', accion: 'ninguno', url: '', curso_slug: '', mensaje_whatsapp: '' }
 
+// logo y fotos de "Sobre mí" que está usando un perfil
+const imagenesDe = (p: Perfil) => [p.logo_url, ...p.sobre_mi_fotos.map(f => f.url)].filter(Boolean)
+
 function isoAInputLocal(iso: string) {
   if (!iso) return ''
   const d = new Date(iso)
@@ -63,6 +71,7 @@ type Perfil = {
   fondo_estilo: string
   como_funciona: ComoFunciona
   video_presentacion: string
+  logo_url: string; sobre_mi_medio: MedioSobreMi; sobre_mi_fotos: FotoSobreMi[]
   secciones: { sobre_mi: boolean; testimonios: boolean; faq: boolean; disponibilidad: boolean }
   faq: { pregunta: string; respuesta: string }[]
   mp_access_token: string
@@ -277,6 +286,7 @@ export default function AjustesPage() {
   const [suscripcion, setSuscripcion] = useState<any>(null)
   const [confirmEliminar, setConfirmEliminar] = useState(false)
   const [msgExito, setMsgExito] = useState('')
+  const imagenesVistasRef = useRef<Set<string>>(new Set())
   const perfilGuardadoRef = useRef<string>(''); const tokenGuardadoRef = useRef<string>('')
   // ── autoguardado: refs para leer siempre lo último y no pisar guardados en curso
   const perfilActualRef = useRef<any>(null)
@@ -296,6 +306,7 @@ export default function AjustesPage() {
     fondo_estilo: 'constelaciones',
     como_funciona: COMO_FUNCIONA_DEFAULT,
     video_presentacion: '',
+    logo_url: '', sobre_mi_medio: 'video', sobre_mi_fotos: [],
     secciones: { sobre_mi: true, testimonios: true, faq: false, disponibilidad: true },
     faq: [],
     mp_access_token: '',
@@ -393,6 +404,7 @@ export default function AjustesPage() {
         fondo_estilo: estiloFondoValido(prof.fondo_estilo),
         como_funciona: comoFuncionaValido(prof.como_funciona),
         video_presentacion: prof.video_presentacion || '',
+        logo_url: urlImagen(prof.logo_url), sobre_mi_medio: medioValido(prof.sobre_mi_medio), sobre_mi_fotos: fotosValidas(prof.sobre_mi_fotos),
         secciones: prof.secciones || { sobre_mi: true, testimonios: true, faq: false, disponibilidad: true },
         faq: prof.faq || [],
         mp_access_token: cred?.access_token || prof.mp_access_token || '',
@@ -529,6 +541,7 @@ export default function AjustesPage() {
         fondo_estilo: estiloFondoValido(perfil.fondo_estilo),
         como_funciona: perfil.como_funciona,
         video_presentacion: (perfil.video_presentacion || '').trim(),
+        logo_url: urlImagen(perfil.logo_url), sobre_mi_medio: medioValido(perfil.sobre_mi_medio), sobre_mi_fotos: fotosValidas(perfil.sobre_mi_fotos),
         secciones: perfil.secciones,
         faq: perfil.faq,
         mp_access_token: null,
@@ -575,6 +588,14 @@ export default function AjustesPage() {
         return
       }
 
+      // logo y fotos que ya no se usan: se borran del depósito recién ahora, cuando el cambio quedó guardado
+      if ('logo_url' in aGuardar && 'sobre_mi_fotos' in aGuardar) {
+        const enUso = [...imagenesDe(perfil), ...imagenesDe(perfilActualRef.current as Perfil)]
+        const sobran = [...imagenesVistasRef.current].filter(u => !enUso.includes(u))
+        imagenesVistasRef.current = new Set(enUso)
+        void borrarImagenesPerfil(sobran, user.id)
+      }
+
       // perfil nuevo: guardamos su id; dirección: dejamos en pantalla la que quedó guardada
       slugGuardadoRef.current = slugFijo
       setSlugPublicado(slugFijo)
@@ -617,6 +638,7 @@ export default function AjustesPage() {
   // cada cambio que NO es escribir en un campo (interruptores, plantillas, agregar o borrar, imágenes) se guarda solo
   useEffect(() => {
     if (!cargadoRef.current) return
+    imagenesDe(perfil).forEach(u => imagenesVistasRef.current.add(u))
     if (JSON.stringify(perfil) === perfilGuardadoRef.current) return
     const el = typeof document !== 'undefined' ? document.activeElement as HTMLElement | null : null
     const tipoInput = el && el.tagName === 'INPUT' ? (el as HTMLInputElement).type : ''
@@ -988,6 +1010,7 @@ export default function AjustesPage() {
   html.dark .pr-aviso{background:#2A2108;border-color:#713F12;color:#FDE68A}
   .pr-aviso button{background:none;border:none;color:inherit;font-weight:800;text-decoration:underline;cursor:pointer;font-family:inherit;font-size:12px;padding:0}
   .pr-info{font-size:12px;line-height:1.55;padding:10px 12px;border-radius:10px;background:var(--bg-input);color:var(--text-secondary);margin:8px 0}
+  ${CSS_SECCIONES}
   .pr-sec{border-bottom:0.5px solid var(--border-light)}
   .pr-sec:last-child{border-bottom:none}
   .pr-sec-form{padding:2px 0 14px}
@@ -1102,12 +1125,10 @@ export default function AjustesPage() {
 
             {/* 1. PERFIL */}
             {bloque('perfil', (<>
-              <div className="avatar-wrap">
-                {perfil.avatar_url
-                  ? <img src={perfil.avatar_url} className="avatar-img" alt="avatar"/>
-                  : <div className="avatar-placeholder">{iniciales}</div>
-                }
-                <div>
+              <LogoMini logo={perfil.logo_url} alCambiar={url => setPerfil(prev => ({ ...prev, logo_url: url }))}
+                foto={perfil.avatar_url
+                  ? <img src={perfil.avatar_url} className="avatar-img" style={{display:'block'}} alt="Tu foto de perfil"/>
+                  : <div className="avatar-placeholder">{iniciales}</div>}>
                   <div className="avatar-name">{perfil.nombre_profesional || 'Tu nombre'}</div>
                   <div className="avatar-spec">{perfil.especialidad || 'Especialidad'}</div>
                   <button className="avatar-btn" onClick={() => fileInputRef.current?.click()} disabled={subiendoAvatar}>
@@ -1116,8 +1137,7 @@ export default function AjustesPage() {
                   <div style={{fontSize:'10px',color:'var(--text-muted)',marginTop:'6px',lineHeight:'1.5'}}>
                     Es la foto que ven tus consultantes en tu página y cuando compartís tu link.
                   </div>
-                </div>
-              </div>
+              </LogoMini>
               <div className="field-grid">
                 <div className="field">
                   <label>Nombre profesional</label>
@@ -1259,13 +1279,7 @@ export default function AjustesPage() {
             {/* 5. SECCIONES */}
             {bloque('secciones', (<>
               {/* Cómo funciona */}
-              <div className="pr-sec">
-                <div className="pref-row">
-                  <div><div className="pref-label">Cómo funciona</div><div className="pref-sub">3 pasos cortos debajo de tu portada</div></div>
-                  {interruptor(perfil.como_funciona.mostrar, v => setPerfil({...perfil, como_funciona: {...perfil.como_funciona, mostrar: v}}))}
-                </div>
-                {perfil.como_funciona.mostrar && (
-                  <div className="pr-sec-form">
+              <SeccionCard id="como_funciona" activa={perfil.como_funciona.mostrar} alCambiar={v => setPerfil({...perfil, como_funciona: {...perfil.como_funciona, mostrar: v}})}>
                     <div className="cf-pasos">
                       {perfil.como_funciona.pasos.map((p, i) => (
                         <label key={i} className="cf-paso">
@@ -1279,22 +1293,17 @@ export default function AjustesPage() {
                     {perfil.como_funciona.pasos.every(p => !p.trim()) && (
                       <div className="pr-aviso">Los tres pasos están vacíos: la sección no se va a ver. <button onClick={() => setPerfil({...perfil, como_funciona: COMO_FUNCIONA_DEFAULT})}>Poner los de ejemplo</button></div>
                     )}
-                  </div>
-                )}
-              </div>
+              </SeccionCard>
 
               {/* Sobre mí */}
-              <div className="pr-sec">
-                <div className="pref-row">
-                  <div><div className="pref-label">Sobre mí</div><div className="pref-sub">Tu bio, tus valores y tu video</div></div>
-                  {interruptor(perfil.secciones.sobre_mi, v => setPerfil({...perfil, secciones: {...perfil.secciones, sobre_mi: v}}))}
-                </div>
-                {perfil.secciones.sobre_mi && (
-                  <div className="pr-sec-form">
+              <SeccionCard id="sobre_mi" activa={perfil.secciones.sobre_mi} alCambiar={v => setPerfil({...perfil, secciones: {...perfil.secciones, sobre_mi: v}})}>
                     {!perfil.bio.trim() && (
                       <div className="pr-aviso">Activaste Sobre mí pero todavía no escribiste tu bio. <button onClick={() => irABloque('perfil')}>Escribila en el bloque 1</button></div>
                     )}
-                    <div className="field" style={{marginBottom:'12px'}}>
+                    <GaleriaSobreMi medio={perfil.sobre_mi_medio} fotos={perfil.sobre_mi_fotos}
+                      alCambiarMedio={m => setPerfil(prev => ({ ...prev, sobre_mi_medio: m }))}
+                      alCambiarFotos={f => setPerfil(prev => ({ ...prev, sobre_mi_fotos: f(prev.sobre_mi_fotos) }))}>
+                    <div className="field" style={{marginBottom:0}}>
                       <label>Video de presentación (YouTube)</label>
                       <input placeholder="Pegá el link de YouTube, por ejemplo https://youtu.be/..." value={perfil.video_presentacion}
                         onChange={e => setPerfil({...perfil, video_presentacion: e.target.value})}/>
@@ -1309,6 +1318,7 @@ export default function AjustesPage() {
                         </div>
                       )}
                     </div>
+                    </GaleriaSobreMi>
                     <div style={{fontSize:'11px',fontWeight:700,color:'var(--text-muted)',textTransform:'uppercase',letterSpacing:'0.5px',margin:'8px 0 10px'}}>Tus valores</div>
     {perfil.valores.map((v, i) => (
       <div key={i} style={{background:'var(--bg-input)',borderRadius:'14px',padding:'14px',border:'0.5px solid var(--border-light)',marginBottom:'12px',display:'flex',flexDirection:'column',gap:'10px'}}>
@@ -1354,31 +1364,17 @@ export default function AjustesPage() {
                    </div>
       </div>
     ))}
-                  </div>
-                )}
-              </div>
+              </SeccionCard>
 
               {/* Disponibilidad */}
-              <div className="pr-sec">
-                <div className="pref-row">
-                  <div><div className="pref-label">Disponibilidad</div><div className="pref-sub">Calendario con tus horarios libres (los del bloque 3)</div></div>
-                  {interruptor(perfil.secciones.disponibilidad, v => setPerfil({...perfil, secciones: {...perfil.secciones, disponibilidad: v}}))}
-                </div>
-                {perfil.secciones.disponibilidad && franjas.length === 0 && (
-                  <div className="pr-sec-form">
+              <SeccionCard id="disponibilidad" activa={perfil.secciones.disponibilidad} alCambiar={v => setPerfil({...perfil, secciones: {...perfil.secciones, disponibilidad: v}})}>
+                {franjas.length === 0 && (
                     <div className="pr-aviso">Activaste Disponibilidad pero no cargaste horarios. <button onClick={() => irABloque('horarios')}>Ir al bloque 3</button></div>
-                  </div>
                 )}
-              </div>
+              </SeccionCard>
 
               {/* Testimonios */}
-              <div className="pr-sec">
-                <div className="pref-row">
-                  <div><div className="pref-label">Testimonios</div><div className="pref-sub">Opiniones de tus consultantes</div></div>
-                  {interruptor(perfil.secciones.testimonios, v => setPerfil({...perfil, secciones: {...perfil.secciones, testimonios: v}}))}
-                </div>
-                {perfil.secciones.testimonios && (
-                  <div className="pr-sec-form">
+              <SeccionCard id="testimonios" activa={perfil.secciones.testimonios} alCambiar={v => setPerfil({...perfil, secciones: {...perfil.secciones, testimonios: v}})}>
                     <TestimoniosAudio nivel={suscripcion ? calcularAcceso(suscripcion) : null} servicios={serviciosActivos}/>
                     <div style={{fontSize:'11px',fontWeight:700,color:'var(--text-muted)',textTransform:'uppercase',letterSpacing:'0.5px',margin:'4px 0 10px'}}>Testimonios escritos</div>
                     {!perfil.testimonios.some(t => (t.texto || '').trim()) && (
@@ -1417,18 +1413,10 @@ export default function AjustesPage() {
       style={{width:'100%',padding:'9px',borderRadius:'10px',border:'1.5px dashed var(--border)',background:'transparent',fontSize:'12px',color:'var(--text-muted)',cursor:'pointer',fontFamily:'inherit',marginTop:'4px'}}>
       + Agregar testimonio
     </button>
-                  </div>
-                )}
-              </div>
+              </SeccionCard>
 
               {/* Preguntas frecuentes */}
-              <div className="pr-sec">
-                <div className="pref-row">
-                  <div><div className="pref-label">Preguntas frecuentes</div><div className="pref-sub">Respondé dudas antes de que pregunten</div></div>
-                  {interruptor(perfil.secciones.faq, v => setPerfil({...perfil, secciones: {...perfil.secciones, faq: v}}))}
-                </div>
-                {perfil.secciones.faq && (
-                  <div className="pr-sec-form">
+              <SeccionCard id="faq" activa={perfil.secciones.faq} alCambiar={v => setPerfil({...perfil, secciones: {...perfil.secciones, faq: v}})}>
                     {!perfil.faq.some(f => (f.pregunta || '').trim()) && (
                       <div className="pr-aviso">Activaste Preguntas frecuentes pero no cargaste ninguna.</div>
                     )}
@@ -1465,18 +1453,10 @@ export default function AjustesPage() {
         style={{width:'100%',padding:'9px',borderRadius:'10px',border:'1.5px dashed var(--border)',background:'transparent',fontSize:'12px',color:'var(--text-muted)',cursor:'pointer',fontFamily:'inherit',marginTop:'4px'}}>
         + Agregar pregunta
       </button>
-                  </div>
-                )}
-              </div>
+              </SeccionCard>
 
               {/* Servicio destacado */}
-              <div className="pr-sec">
-                <div className="pref-row">
-                  <div><div className="pref-label">✦ Servicio destacado</div><div className="pref-sub">Arriba de todo en tu página: tu puerta de entrada</div></div>
-                  {interruptor(perfil.destacado.activa, v => setPerfil({...perfil, destacado: {...perfil.destacado, activa: v}}), '#059669')}
-                </div>
-                {perfil.destacado.activa && (
-                  <div className="pr-sec-form">
+              <SeccionCard id="destacado" activa={perfil.destacado.activa} alCambiar={v => setPerfil({...perfil, destacado: {...perfil.destacado, activa: v}})}>
                     <div style={{fontSize:'11px',color:'var(--text-muted)',marginBottom:'4px',lineHeight:1.5}}>
                       Usalo para una sesión diagnóstico, una mentoría, un evento, un taller o tu curso estrella. Ideal cuando antes de reservar necesitás conocer a la persona.
                     </div>
@@ -1566,18 +1546,10 @@ export default function AjustesPage() {
         )}
       </div>
     )}
-                  </div>
-                )}
-              </div>
+              </SeccionCard>
 
               {/* Anuncio con cuenta regresiva */}
-              <div className="pr-sec">
-                <div className="pref-row">
-                  <div><div className="pref-label">⏳ Anuncio con cuenta regresiva</div><div className="pref-sub">Para algo que se viene. Se oculta solo cuando llega la fecha</div></div>
-                  {interruptor(perfil.anuncio.activa, v => setPerfil({...perfil, anuncio: {...perfil.anuncio, activa: v}}), '#059669')}
-                </div>
-                {perfil.anuncio.activa && (
-                  <div className="pr-sec-form">
+              <SeccionCard id="anuncio" activa={perfil.anuncio.activa} alCambiar={v => setPerfil({...perfil, anuncio: {...perfil.anuncio, activa: v}})}>
                     <div style={{fontSize:'11px',color:'var(--text-muted)',marginBottom:'4px',lineHeight:1.5}}>
                       El inicio de un curso, un taller, un evento o la apertura de cupos. En tu página aparece con un contador de días, horas, minutos y segundos.
                     </div>
@@ -1655,9 +1627,7 @@ export default function AjustesPage() {
         )}
       </div>
     )}
-                  </div>
-                )}
-              </div>
+              </SeccionCard>
               <div className="field-hint" style={{marginTop:'6px'}}>Si apagás una sección, lo que escribiste no se borra: al volver a activarla está todo.</div>
             </>))}
 

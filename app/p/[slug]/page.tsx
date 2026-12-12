@@ -7,6 +7,9 @@ import { ChevronLeft, ChevronRight, Check, Clock, Shield, ChevronDown, Music2, C
 import { toast } from '@/components/ToastProvider'
 import FondoPortada from '@/components/publica/FondoPortada'
 import { temaPublico, temaPagina, degradePie, degradeLateral, idYouTube, comoFuncionaValido, alfa } from '@/lib/plantillas'
+import { fotosValidas, medioValido, urlImagen } from '@/lib/galeria'
+import GaleriaFotos from '@/components/publica/GaleriaFotos'
+import LogoBarra from '@/components/publica/LogoBarra'
 import AudioTestimonio, { type TestimonioAudio } from '@/components/AudioTestimonio'
 import CarruselDeslizable from '@/components/CarruselDeslizable'
 
@@ -19,6 +22,7 @@ type Terapeuta = {
   template_modo?: string | null; fondo_estilo?: string | null
   como_funciona?: { mostrar: boolean; pasos: string[] } | null
   video_presentacion?: string | null
+  logo_url?: string | null; sobre_mi_medio?: string | null; sobre_mi_fotos?: unknown
   secciones?: { sobre_mi: boolean; testimonios: boolean; faq: boolean; disponibilidad: boolean }
   faq?: { pregunta: string; respuesta: string }[]
   valores?: { icon: string; name: string; desc: string }[]
@@ -801,7 +805,11 @@ export default function PaginaPublica({ params }: { params: Promise<{ slug: stri
   const valoresReales = (terapeuta.valores || []).filter(v => (v?.name || '').trim())
   const bioReal = (terapeuta.bio || '').trim()
   const testiReales = (terapeuta.testimonios || []).filter((x: any) => (x?.texto || '').trim())
-  const videoId = idYouTube(terapeuta.video_presentacion)
+  // "Sobre mí" muestra una cosa a la vez: el video o las fotos, lo que haya elegido en Ajustes
+  const conFotos = medioValido(terapeuta.sobre_mi_medio) === 'fotos'
+  const videoId = conFotos ? null : idYouTube(terapeuta.video_presentacion)
+  const fotosSobreMi = conFotos ? fotosValidas(terapeuta.sobre_mi_fotos) : []
+  const logoUrl = urlImagen(terapeuta.logo_url)
   const comoFunciona = comoFuncionaValido(terapeuta.como_funciona)
   const pasosComo = comoFunciona.pasos.map(p => (p || '').trim()).filter(Boolean)
   const etiquetaFoto = (terapeuta.especialidad || '').split('·')[0].trim()
@@ -855,6 +863,10 @@ export default function PaginaPublica({ params }: { params: Promise<{ slug: stri
 
         .nav{position:fixed;top:0;left:0;right:0;width:100%;z-index:100;padding:calc(16px + env(safe-area-inset-top)) 24px 16px;display:flex;justify-content:space-between;align-items:center;background:${pd ? pd.barra : t.navBg};${!t.dark?'border-bottom:0.5px solid var(--border);backdrop-filter:blur(12px);':''}}
         .nav-logo{font-family:var(--font-title);font-size:clamp(11px,2.5vw,20px);font-weight:600;color:var(--primary);letter-spacing:1px;overflow:hidden;max-width:55vw;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.2}
+        .nav-logo-img{width:32px;height:32px;border-radius:50%;object-fit:cover;background:#FFFCF7;flex-shrink:0;box-shadow:0 2px 8px rgba(0,0,0,.18);margin-right:10px}
+        .nav.con-logo .nav-logo{font-size:clamp(14px,2.5vw + 3px,23px);margin-right:auto;min-width:0;overflow-wrap:anywhere}
+        .nav.con-logo .nav-logo.larga{font-size:clamp(11.5px,2.5vw + 2.5px,23px);letter-spacing:0}
+        .nav.con-logo .nav-cta{flex-shrink:0;margin-left:12px}
         .nav-cta{padding:8px 20px;background:var(--btn-bg);color:var(--btn-color);border:0.5px solid var(--primary-dim);border-radius:50px;font-size:12px;font-weight:500;cursor:pointer;font-family:var(--font-body);letter-spacing:1px;text-transform:uppercase;transition:all 0.3s}
 
         .hero{position:relative;min-height:100vh;width:100%;max-width:100vw;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:80px 20px 60px;text-align:center;z-index:1;
@@ -1277,8 +1289,9 @@ export default function PaginaPublica({ params }: { params: Promise<{ slug: stri
         </div>
       )}
 
-      <nav className="nav">
-        <div className="nav-logo">{isLuna ? '✦ ' : ''}{terapeuta.nombre_profesional?.split(' ')[0]?.toUpperCase() || 'LUMA'}</div>
+      <nav className={`nav${logoUrl ? ' con-logo' : ''}`}>
+        {logoUrl && <LogoBarra key={logoUrl} url={logoUrl}/>}
+        <div className={`nav-logo${(terapeuta.nombre_profesional?.split(' ')[0]?.length || 0) > 8 ? ' larga' : ''}`}>{isLuna && !logoUrl ? '✦ ' : ''}{terapeuta.nombre_profesional?.split(' ')[0]?.toUpperCase() || 'LUMA'}</div>
         <button className="nav-cta" onClick={() => reservaRef.current?.scrollIntoView({behavior:'smooth'})}>
           Reservar sesión
         </button>
@@ -1796,7 +1809,7 @@ export default function PaginaPublica({ params }: { params: Promise<{ slug: stri
       </section>
       </div>
 
-      {secciones.sobre_mi && (bioReal || valoresReales.length > 0 || videoId) && (
+      {secciones.sobre_mi && (bioReal || valoresReales.length > 0 || videoId || fotosSobreMi.length > 0) && (
         <div className={franja()}>
         <section className="section">
           <div className="section-label">Sobre mí</div>
@@ -1823,6 +1836,10 @@ export default function PaginaPublica({ params }: { params: Promise<{ slug: stri
                   allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
                   referrerPolicy="strict-origin-when-cross-origin" allowFullScreen/>
               </div>
+            )}
+            {fotosSobreMi.length > 0 && (
+              <GaleriaFotos fotos={fotosSobreMi} nombre={terapeuta.nombre_profesional || 'la terapeuta'}
+                colores={{ fondo: t.bg, superficie: t.superficie, texto: t.cream, acento: t.acento, sobreAcento: t.sobreAcento, foto: t.foto }}/>
             )}
           </div>
         </section>
