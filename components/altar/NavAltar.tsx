@@ -60,6 +60,13 @@ export function EstilosAltar() {
     .al-tabs{display:flex;flex-wrap:wrap;gap:6px;background:var(--al-suave);border-radius:999px;padding:5px;align-self:flex-start;max-width:100%}
     .al-tab{min-height:44px;padding:0 18px;border-radius:999px;border:none;background:transparent;color:var(--al-texto);font:900 14.5px Nunito,sans-serif;cursor:pointer}
     .al-tab[aria-selected="true"],.al-tab[aria-pressed="true"]{background:var(--al-tarjeta);box-shadow:0 2px 8px rgba(39,52,74,.12)}
+    @media(max-width:620px){
+      .al-selector,.al-tabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;gap:2px;padding:4px}
+      .al-selector::-webkit-scrollbar,.al-tabs::-webkit-scrollbar{display:none}
+      .al-selector>*,.al-tab{white-space:nowrap;flex-shrink:0}
+      .al-tab{padding:0 13px;font-size:13.5px}
+      .al-crear{height:44px;padding:0 16px;font-size:15px}
+    }
     .al-tab-oscuro[aria-pressed="true"]{background:#27344A;color:#F0E6D8;box-shadow:none}
     html.dark .al-tab-oscuro[aria-pressed="true"]{background:#F0E6D8;color:#1A2232}
     .al-boton{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:44px;padding:0 16px;border-radius:999px;border:1.5px solid var(--al-borde);background:transparent;color:var(--al-texto);font:900 13.5px Nunito,sans-serif;cursor:pointer}

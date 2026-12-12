@@ -29,6 +29,7 @@ import { ChevronLeft, ChevronRight, Plus, Copy, Trash2, Check, X, FileText, Star
 import { createClient } from '@/lib/supabase'
 import { toast } from '@/components/ToastProvider'
 import { PlanAltar } from './PlanAltar'
+import HojaInferior from '@/components/HojaInferior'
 import Pista from './Pista'
 import { SelectorAltar, MenuCrear, EstilosAltar } from './NavAltar'
 import { ESTADOS, COLOR_VENCIDA, nuevoId, fechaLocal, lunesDe, sumarDias, vencida, type EstadoPieza, type ItemPlanner } from '@/lib/altar'
@@ -133,7 +134,7 @@ export default function Contenido({ datos, cambiar, soloLectura, limitePiezas, o
         </div>}
 
         {pestana !== 'ganchos' && (
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }} role="group" aria-label="Filtros">
+          <div className="co-filtros" role="group" aria-label="Filtros">
             <span className="co-mini-titulo">Filtrar</span>
             <select className="al-campo co-chico" value={extra.embudo || ''} onChange={e => setExtra({ ...extra, embudo: (e.target.value || null) as Embudo | null })} aria-label="Filtrar por embudo">
               <option value="">Todo el embudo</option>{EMBUDO.map(x => <option key={x.id} value={x.id}>{x.nombre}</option>)}</select>
@@ -230,6 +231,10 @@ function Calendario({ d, visibles, hoy, soloLectura, eligiendo, setEligiendo, ab
   const titulo = vista === 'semana'
     ? (() => { const a = deFecha(dias[0]), b = deFecha(dias[6]); return a.getMonth() === b.getMonth() ? `${a.getDate()} al ${b.getDate()} de ${MESES[b.getMonth()]}` : `${a.getDate()} de ${MESES[a.getMonth()]} al ${b.getDate()} de ${MESES[b.getMonth()]}` })()
     : `${MESES[mes.m][0].toUpperCase() + MESES[mes.m].slice(1)} ${mes.a}`
+  // versión corta para celular: "7–13 dic" / "29 dic–4 ene" / "Dic 2026"
+  const tituloCorto = vista === 'semana'
+    ? (() => { const a = deFecha(dias[0]), b = deFecha(dias[6]), c = (m: number) => MESES[m].slice(0, 3); return a.getMonth() === b.getMonth() ? `${a.getDate()}–${b.getDate()} ${c(b.getMonth())}` : `${a.getDate()} ${c(a.getMonth())}–${b.getDate()} ${c(b.getMonth())}` })()
+    : titulo
   const mover = (n: number) => {
     setDiaAbierto(null)
     if (vista === 'semana') setLunes(l => sumarDias(l, 7 * n))
@@ -239,13 +244,13 @@ function Calendario({ d, visibles, hoy, soloLectura, eligiendo, setEligiendo, ab
   const volverHoy = () => { setLunes(lunesDe(new Date())); const x = new Date(); setMes({ a: x.getFullYear(), m: x.getMonth() }); setDiaAbierto(null) }
 
   return (
-    <section className="al-tarjeta-g" aria-label="Calendario de contenido" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center', justifyContent: 'space-between' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+    <section className="al-tarjeta-g co-cal" aria-label="Calendario de contenido" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+      <div className="co-cal-cabeza">
+        <div className="co-cal-nav">
           <button className="co-redondo" onClick={() => mover(-1)} aria-label={vista === 'semana' ? 'Semana anterior' : 'Mes anterior'}><ChevronLeft size={20}/></button>
-          <h2 className="al-f" style={{ margin: 0, fontSize: 26, lineHeight: 1.15, minWidth: 0 }}>{titulo}</h2>
+          <h2 className="al-f co-cal-titulo" aria-label={titulo}><span className="co-largo" aria-hidden="true">{titulo}</span><span className="co-corto" aria-hidden="true">{tituloCorto}</span></h2>
           <button className="co-redondo" onClick={() => mover(1)} aria-label={vista === 'semana' ? 'Semana siguiente' : 'Mes siguiente'}><ChevronRight size={20}/></button>
-          {!esActual && <button className="al-boton" onClick={volverHoy}>Volver a hoy</button>}
+          {!esActual && <button className="co-texto-link" onClick={volverHoy}>volver a hoy</button>}
         </div>
         <div className="al-tabs" role="group" aria-label="Vista del calendario">
           <button className="al-tab al-tab-oscuro" aria-pressed={vista === 'semana'} onClick={() => setVista('semana')}>Semana</button>
@@ -573,20 +578,7 @@ function Ficha({ pieza: p, d, set, editar, soloLectura, hoy, cerrar, duplicar }:
   const [creandoDoc, setCreandoDoc] = useState(false)
   const [borrar, setBorrar] = useState(false)
   const [elegirGancho, setElegirGancho] = useState(false)
-  const caja = useRef<HTMLDivElement | null>(null)
   const area = useRef<HTMLTextAreaElement | null>(null)
-  const volverA = useRef<HTMLElement | null>(null)
-  // al abrir: foco adentro; al cerrar: el foco vuelve a la tarjeta que la abrió
-  useEffect(() => {
-    const antes = document.activeElement as HTMLElement | null
-    volverA.current = antes
-    caja.current?.querySelector<HTMLElement>('input,textarea,button')?.focus()
-    return () => { antes?.focus?.() }
-  }, [])
-  useEffect(() => {
-    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') cerrar() }
-    document.addEventListener('keydown', esc); return () => document.removeEventListener('keydown', esc)
-  }, [cerrar])
   // la caja de texto crece sola mientras se escribe (mínimo 8 renglones)
   useEffect(() => { const a = area.current; if (!a) return; a.style.height = 'auto'; a.style.height = Math.min(a.scrollHeight + 2, 560) + 'px' }, [p.nota])
 
@@ -621,14 +613,18 @@ function Ficha({ pieza: p, d, set, editar, soloLectura, hoy, cerrar, duplicar }:
   }
 
   return (
-    <div className="co-hoja-fondo" onPointerDown={e => { if (e.target === e.currentTarget) cerrar() }}>
-      <div ref={caja} role="dialog" aria-modal="true" aria-label={`Ficha de ${p.titulo || 'la pieza'}`} className="co-hoja luma-desplegable">
-        <div style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}>
-          <input value={p.titulo} disabled={soloLectura} maxLength={TOPES.titulo} onChange={e => editar(p.id, { titulo: e.target.value }, 'pt:' + p.id)} aria-label="Título"
-            className="al-f" style={{ flex: 1, minWidth: 0, fontSize: 22, border: 'none', borderBottom: '2px solid var(--al-borde)', background: 'transparent', color: 'var(--al-texto)', padding: '6px 0', outline: 'none' }}/>
-          <button className="co-redondo" onClick={cerrar} aria-label="Cerrar la ficha"><X size={19}/></button>
-        </div>
-
+    <HojaInferior onCerrar={cerrar} titulo={
+        <input value={p.titulo} disabled={soloLectura} maxLength={TOPES.titulo} onChange={e => editar(p.id, { titulo: e.target.value }, 'pt:' + p.id)} aria-label="Título" placeholder="Título"
+          className="al-f co-titulo-ficha"/>
+      }
+      pie={cerrarH => <>
+        {!soloLectura ? (borrar
+          ? <span style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}><span style={{ fontWeight: 800, fontSize: 13 }}>¿Borrar?</span>
+              <button className="co-mini-boton" style={{ background: 'var(--al-peligro)', color: '#fff', borderColor: 'transparent' }} onClick={() => { set({ ...d, items: d.items.filter(x => x.id !== p.id) }); cerrarH(); toast('Borrada. Si fue sin querer, tocá deshacer arriba.', 'info') }}>Sí, borrar</button>
+              <button className="co-mini-boton" onClick={() => setBorrar(false)}>No</button></span>
+          : <button className="co-mini-boton" style={{ color: 'var(--al-peligro)' }} onClick={() => setBorrar(true)}><Trash2 size={14}/> Borrar</button>) : <span/>}
+        <button className="al-boton al-boton-lleno" style={{ marginLeft: 'auto' }} onClick={cerrarH}><Check size={15}/> Listo</button>
+      </>}>
         {/* etiquetas: una fila de píldoras chiquitas (fecha, hora y 6 selectores). Vacías se ven punteadas y con el nombre del campo. */}
         <div className="co-pildoras">
           <input type="date" value={p.fecha || ''} disabled={soloLectura} aria-label="Fecha" title="Fecha" onChange={e => { editar(p.id, { fecha: e.target.value || null }); if (!e.target.value) toast('Volvió a Ideas sin fecha.') }} className={'co-pildora' + (p.fecha ? '' : ' co-vacia')}/>
@@ -655,13 +651,13 @@ function Ficha({ pieza: p, d, set, editar, soloLectura, hoy, cerrar, duplicar }:
           onChange={e => editar(p.id, { nota: e.target.value }, 'pn:' + p.id)} className="co-guion"/>
 
 
-        {!soloLectura && (
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-            {d.ganchos.length > 0 && <button className="al-boton" onClick={() => setElegirGancho(v => !v)} aria-expanded={elegirGancho}><Quote size={15}/> Usar un gancho</button>}
-            <button className="al-boton" onClick={guardarComoGancho}><Star size={15}/> Guardar como gancho</button>
-            <button className="al-boton" onClick={duplicar}><Copy size={15}/> Duplicar</button>
-          </div>
-        )}
+        {/* acciones secundarias: píldoras chicas en una sola fila */}
+        <div className="co-pildoras">
+          {!soloLectura && d.ganchos.length > 0 && <button className="co-mini-boton" onClick={() => setElegirGancho(v => !v)} aria-expanded={elegirGancho}><Quote size={13}/> Usar gancho</button>}
+          {!soloLectura && <button className="co-mini-boton" onClick={guardarComoGancho}><Star size={13}/> Guardar como gancho</button>}
+          {!soloLectura && <button className="co-mini-boton" onClick={duplicar}><Copy size={13}/> Duplicar</button>}
+          {(p.doc || !soloLectura) && <button className="co-mini-boton" onClick={abrirDoc} disabled={creandoDoc}><FileText size={13}/> {p.doc ? 'Abrir guion completo' : 'Guion completo'}</button>}
+        </div>
         {elegirGancho && (
           <div className="luma-desplegable luma-desplegable-izq" style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 220, overflowY: 'auto', background: 'var(--al-bg)', borderRadius: 16, padding: 8 }}>
             {filtrarGanchos(d.ganchos, {}).sort((a, b) => Number(!!b.fav) - Number(!!a.fav) || a.usos - b.usos).map(g => (
@@ -672,30 +668,13 @@ function Ficha({ pieza: p, d, set, editar, soloLectura, hoy, cerrar, duplicar }:
             ))}
           </div>
         )}
-        {(p.doc || !soloLectura) && <button className="al-boton" onClick={abrirDoc} disabled={creandoDoc} style={{ width: '100%' }}><FileText size={15}/> {p.doc ? 'Abrir el Documento (guion completo)' : 'Escribir el guion completo'}</button>}
-
-        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
-          {!soloLectura ? (borrar
-            ? <span style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}><span style={{ fontWeight: 800, fontSize: 13.5 }}>¿Borrar la pieza?</span>
-                <button className="al-boton" style={{ background: 'var(--al-peligro)', color: '#fff', borderColor: 'transparent' }} onClick={() => { set({ ...d, items: d.items.filter(x => x.id !== p.id) }); cerrar(); toast('Borrada. Si fue sin querer, tocá deshacer arriba.', 'info') }}>Sí, borrar</button>
-                <button className="al-boton" onClick={() => setBorrar(false)}>No</button></span>
-            : <button className="al-boton" style={{ color: 'var(--al-peligro)' }} onClick={() => setBorrar(true)}><Trash2 size={15}/> Borrar</button>) : <span/>}
-          <button className="al-boton al-boton-lleno" onClick={cerrar}><Check size={15}/> Listo</button>
-        </div>
-      </div>
-    </div>
+    </HojaInferior>
   )
 }
 
 // ───────────────────────── Editar pilares (nombre, color, meta del mes; archivar en vez de borrar si tiene piezas)
 function EditorPilares({ d, set, cerrar }: { d: DatosContenido; set: (nd: DatosContenido, g?: string) => void; cerrar: () => void }) {
   const [nuevo, setNuevo] = useState('')
-  const caja = useRef<HTMLDivElement | null>(null)
-  useEffect(() => { caja.current?.querySelector<HTMLElement>('input,button')?.focus() }, [])
-  useEffect(() => {
-    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') cerrar() }
-    document.addEventListener('keydown', esc); return () => document.removeEventListener('keydown', esc)
-  }, [cerrar])
   const activos = pilaresActivos(d), archivados = d.pilares.filter(p => p.archivado)
   const editarP = (id: string, c: Partial<DatosContenido['pilares'][number]>, g?: string) => set({ ...d, pilares: d.pilares.map(p => p.id === id ? { ...p, ...c } : p) }, g)
   function sumar() {
@@ -704,12 +683,8 @@ function EditorPilares({ d, set, cerrar }: { d: DatosContenido; set: (nd: DatosC
     set(nd); setNuevo('')
   }
   return (
-    <div className="co-hoja-fondo" onPointerDown={e => { if (e.target === e.currentTarget) cerrar() }}>
-      <div ref={caja} role="dialog" aria-modal="true" aria-label="Tus pilares" className="co-hoja luma-desplegable">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <h2 className="al-f" style={{ margin: 0, fontSize: 24, flex: 1 }}>Tus pilares</h2>
-          <button className="co-redondo" onClick={cerrar} aria-label="Cerrar"><X size={19}/></button>
-        </div>
+    <HojaInferior onCerrar={cerrar} alto="alta" titulo={<h2 className="al-f" style={{ margin: 0, fontSize: 22 }}>Tus pilares</h2>}
+      pie={cerrarH => <button className="al-boton al-boton-lleno" style={{ marginLeft: 'auto' }} onClick={cerrarH}><Check size={15}/> Listo</button>}>
         <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--al-texto2)', lineHeight: 1.5 }}>Los temas de los que hablás siempre (3 a 5 está bien). La meta es cuántas piezas querés de ese pilar por mes.</div>
         {activos.map(p => {
           const n = piezasDePilar(d, p.id)
@@ -746,9 +721,7 @@ function EditorPilares({ d, set, cerrar }: { d: DatosContenido; set: (nd: DatosC
             ))}
           </div>
         )}
-        <button className="al-boton al-boton-lleno" onClick={cerrar} style={{ alignSelf: 'flex-end' }}><Check size={15}/> Listo</button>
-      </div>
-    </div>
+    </HojaInferior>
   )
 }
 
@@ -793,9 +766,11 @@ const CSS = `
 .co-gancho{display:flex;flex-direction:column;gap:10px;padding:12px;border-radius:18px;background:var(--al-bg)}
 .co-gancho-texto{flex:1;min-width:0;border:none;background:transparent;color:var(--al-texto);font:800 15px/1.45 Nunito,sans-serif;resize:vertical;padding:8px 2px}
 .co-chico{min-height:40px;font-size:13px;padding:0 10px;border-radius:12px}
-.co-hoja-fondo{position:fixed;inset:0;z-index:300;background:rgba(26,34,50,.38);display:flex;align-items:center;justify-content:center;padding:16px}
-.co-hoja{width:100%;max-width:620px;max-height:calc(100dvh - 32px);overflow-y:auto;box-sizing:border-box;background:var(--al-tarjeta);color:var(--al-texto);border-radius:26px;padding:20px;display:flex;flex-direction:column;gap:12px;box-shadow:0 24px 60px rgba(26,34,50,.3)}
-@media(max-width:620px){.co-hoja-fondo{align-items:flex-end;padding:0}.co-hoja{border-radius:24px 24px 0 0;max-height:92dvh;padding:18px 16px calc(18px + env(safe-area-inset-bottom))}}
+.co-titulo-ficha{width:100%;font-size:20px;border:none;border-bottom:1.5px solid var(--al-borde);background:transparent;color:var(--al-texto);padding:4px 0;outline:none;min-width:0}
+.co-titulo-ficha:focus{border-bottom-color:var(--al-acento)}
+.co-mini-boton{display:inline-flex;align-items:center;gap:5px;height:30px;padding:0 11px;border-radius:999px;border:1px solid var(--al-borde);background:transparent;color:var(--al-texto);font:800 12px Nunito,sans-serif;cursor:pointer;white-space:nowrap}
+.co-mini-boton:disabled{opacity:.6;cursor:default}
+.co-mini-boton:focus-visible{outline:2.5px solid var(--al-acento);outline-offset:2px}
 .co-pildoras{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
 .co-pildora{height:26px;box-sizing:border-box;padding:0 9px;border-radius:999px;border:1px solid var(--al-borde);background:var(--al-bg);color:var(--al-texto);font:800 11.5px Nunito,sans-serif;max-width:150px;min-width:0;text-overflow:ellipsis;cursor:pointer;field-sizing:content}
 select.co-pildora{appearance:none;-webkit-appearance:none;padding-right:20px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='5'%3E%3Cpath d='M0 0l4 5 4-5z' fill='%236E7388'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 8px center}
@@ -805,4 +780,31 @@ input.co-pildora[type=date]{min-width:118px}input.co-pildora[type=time]{min-widt
 .co-texto-link{border:none;background:none;padding:2px 0;font:700 11.5px Nunito,sans-serif;color:var(--al-texto2);text-decoration:underline;cursor:pointer}
 .co-guion{width:100%;box-sizing:border-box;min-height:190px;padding:12px 14px;border-radius:16px;border:1.5px solid var(--al-borde);background:var(--al-bg);color:var(--al-texto);font:600 14.5px/1.55 Nunito,sans-serif;resize:vertical}
 .co-pilar-edit{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px;border-radius:16px;background:var(--al-bg)}
+/* celular: todo más junto, filas que se deslizan de costado en vez de apilarse */
+@media(max-width:620px){.co-pagina{padding:12px 12px 110px;gap:12px}
+  .co-franja{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding:8px 10px;gap:6px;border-radius:18px}
+  .co-franja::-webkit-scrollbar{display:none}
+  .co-franja>*{flex-shrink:0;white-space:nowrap}
+  .co-chip-pilar{min-height:38px;padding:0 12px;font-size:13px}}
+@media(max-width:620px){
+  .co-filtros{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+  .co-filtros::-webkit-scrollbar{display:none}
+  .co-filtros>*{flex-shrink:0}
+  .co-filtros .al-campo{height:34px;font-size:12.5px;padding:0 10px}
+}
+.co-filtros{display:flex;gap:8px;align-items:center}@media(min-width:621px){.co-filtros{flex-wrap:wrap}}
+.co-cal-cabeza{display:flex;flex-wrap:wrap;gap:10px 12px;align-items:center;justify-content:space-between}
+.co-cal-nav{display:flex;align-items:center;gap:8px;min-width:0}
+.co-cal-titulo{margin:0;font-size:26px;line-height:1.15;min-width:0}
+@media(max-width:620px){
+  .co-cal{padding:14px !important;border-radius:22px !important;gap:12px !important}
+  .co-cal-cabeza{flex-wrap:nowrap}
+  .co-cal-nav{flex:1;gap:2px;flex-wrap:nowrap}
+  .co-cal-nav .co-redondo{width:36px;height:36px;min-width:36px}
+  .co-cal-titulo{font-size:16.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .co-cal-cabeza .al-tabs{flex-shrink:0}
+  .co-cal-cabeza .al-tab{min-height:36px;padding:0 10px;font-size:12.5px}
+}
+.co-corto{display:none}
+@media(max-width:620px){.co-largo{display:none}.co-corto{display:inline}}
 `
