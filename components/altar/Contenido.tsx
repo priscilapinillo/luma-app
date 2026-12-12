@@ -56,7 +56,12 @@ export default function Contenido({ datos, cambiar, soloLectura, limitePiezas, o
 
   const [pestana, setPestanaE] = useState<Pestana>(() => { const p = leer('luma-contenido-pestana'); return p === 'banco' || p === 'ganchos' ? p : 'calendario' })
   const setPestana = (p: Pestana) => { setPestanaE(p); try { localStorage.setItem('luma-contenido-pestana', p) } catch {} }
-  const [pilarFiltro, setPilarFiltro] = useState<string | null>(null)
+  // Pilares = parte de la estrategia, solo Premium (plan maestro 3.5). En Básico no se muestran ni se eligen;
+  // si una cuenta bajó de Premium, los pilares guardados NO se borran: quedan en los datos y vuelven si sube.
+  const { nivel } = useContext(PlanAltar)
+  const premium = nivel === 'premium'
+  const [pilarFiltroE, setPilarFiltro] = useState<string | null>(null)
+  const pilarFiltro = premium ? pilarFiltroE : null
   const [extra, setExtra] = useState<Pick<Filtro, 'embudo' | 'tipo' | 'canal'>>({})
   const hayExtra = !!(extra.embudo || extra.tipo || extra.canal)
   const [abierta, setAbierta] = useState<string | null>(null)
@@ -110,8 +115,8 @@ export default function Contenido({ datos, cambiar, soloLectura, limitePiezas, o
           ))}
         </div>
 
-        {/* franja de pilares: chips que filtran + editar */}
-        <div className="co-franja">
+        {/* franja de pilares: chips que filtran + editar (solo Premium) */}
+        {premium && <div className="co-franja">
           <span className="co-mini-titulo">Tus pilares</span>
           {activos.length === 0 && <span style={{ fontWeight: 700, fontSize: 14, color: 'var(--al-texto2)' }}>Todavía no tenés pilares: son los 3 a 5 temas de los que hablás siempre.</span>}
           {activos.map(p => {
@@ -125,7 +130,7 @@ export default function Contenido({ datos, cambiar, soloLectura, limitePiezas, o
           })}
           {pilarFiltro && <button className="al-boton" onClick={() => setPilarFiltro(null)}><X size={14}/> Ver todos</button>}
           <button className="al-boton" style={{ marginLeft: 'auto' }} onClick={() => setVerPilares(true)} disabled={soloLectura}><Settings2 size={15}/> {activos.length ? 'Editar pilares' : 'Crear mis pilares'}</button>
-        </div>
+        </div>}
 
         {pestana !== 'ganchos' && (
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }} role="group" aria-label="Filtros">
@@ -145,17 +150,17 @@ export default function Contenido({ datos, cambiar, soloLectura, limitePiezas, o
           <Calendario d={d} visibles={visibles} hoy={hoy} soloLectura={soloLectura} eligiendo={eligiendo} setEligiendo={setEligiendo}
             abrir={setAbierta} ponerEnDia={ponerEnDia} nuevaPieza={nuevaPieza}/>
           <IdeasSinFecha piezas={sinFecha} d={d} soloLectura={soloLectura} eligiendo={eligiendo} setEligiendo={setEligiendo} abrir={setAbierta} duplicar={duplicar} nuevaPieza={nuevaPieza} ponerEnDia={ponerEnDia}/>
-          <PilaresDelMes d={d} hoy={hoy} onEditar={() => setVerPilares(true)} soloLectura={soloLectura}/>
+          {premium && <PilaresDelMes d={d} hoy={hoy} onEditar={() => setVerPilares(true)} soloLectura={soloLectura}/>}
         </>}
         {pestana === 'banco' && <Banco visibles={visibles} d={d} soloLectura={soloLectura} abrir={setAbierta} duplicar={duplicar} nuevaPieza={nuevaPieza}/>}
-        {pestana === 'ganchos' && <Ganchos d={d} set={set} soloLectura={soloLectura} pilarFiltro={pilarFiltro}/>}
+        {pestana === 'ganchos' && <Ganchos d={d} set={set} soloLectura={soloLectura} pilarFiltro={pilarFiltro} premium={premium}/>}
       </div>
 
       {abierta && d.items.some(i => i.id === abierta) && (
         <Ficha key={abierta} pieza={d.items.find(i => i.id === abierta)!} d={d} set={set} editar={editar} soloLectura={soloLectura} hoy={hoy}
           cerrar={() => setAbierta(null)} duplicar={() => { duplicar(abierta); setAbierta(null) }}/>
       )}
-      {verPilares && <EditorPilares d={d} set={set} cerrar={() => setVerPilares(false)}/>}
+      {premium && verPilares && <EditorPilares d={d} set={set} cerrar={() => setVerPilares(false)}/>}
     </div>
   )
 }
@@ -461,14 +466,14 @@ function Banco({ visibles, d, soloLectura, abrir, duplicar, nuevaPieza }: {
 }
 
 // ───────────────────────── Ganchos
-function Ganchos({ d, set, soloLectura, pilarFiltro }: { d: DatosContenido; set: (nd: DatosContenido, g?: string) => void; soloLectura: boolean; pilarFiltro: string | null }) {
+function Ganchos({ d, set, soloLectura, pilarFiltro, premium }: { d: DatosContenido; set: (nd: DatosContenido, g?: string) => void; soloLectura: boolean; pilarFiltro: string | null; premium: boolean }) {
   const [texto, setTexto] = useState('')
   const [f, setF] = useState<FiltroGancho>({})
   const [usando, setUsando] = useState<string | null>(null)
   const [pieza, setPieza] = useState('')
   const [notaAbierta, setNotaAbierta] = useState<string | null>(null)
-  const lista = filtrarGanchos(d.ganchos, { ...f, pilar: pilarFiltro || f.pilar })
-  const activos = pilaresActivos(d)
+  const lista = filtrarGanchos(d.ganchos, { ...f, pilar: premium ? (pilarFiltro || f.pilar) : null })
+  const activos = premium ? pilaresActivos(d) : []
   const editarG = (id: string, c: Partial<Gancho>, grupo?: string) => set({ ...d, ganchos: d.ganchos.map(g => g.id === id ? { ...g, ...c } : g) }, grupo)
   const candidatas = d.items.filter(i => i.estado !== 'publicado')
 
@@ -526,9 +531,9 @@ function Ganchos({ d, set, soloLectura, pilarFiltro }: { d: DatosContenido; set:
                   className="co-gancho-texto"/>
               </div>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
-                <select className="al-campo co-chico" value={g.pilar || ''} disabled={soloLectura} onChange={e => editarG(g.id, { pilar: e.target.value || undefined })} aria-label="Pilar del gancho">
+                {premium && <select className="al-campo co-chico" value={g.pilar || ''} disabled={soloLectura} onChange={e => editarG(g.id, { pilar: e.target.value || undefined })} aria-label="Pilar del gancho">
                   <option value="">Sin pilar</option>{activos.map(p => <option key={p.id} value={p.id}>{p.nombre}</option>)}
-                </select>
+                </select>}
                 <select className="al-campo co-chico" value={g.formato || ''} disabled={soloLectura} onChange={e => editarG(g.id, { formato: (e.target.value || undefined) as Formato | undefined })} aria-label="Formato del gancho">
                   <option value="">Cualquier formato</option>{FORMATOS.map(x => <option key={x.id} value={x.id}>{x.nombre}</option>)}
                 </select>
@@ -633,8 +638,8 @@ function Ficha({ pieza: p, d, set, editar, soloLectura, hoy, cerrar, duplicar }:
             <option value="">Canal</option>{CANALES.map(x => <option key={x.id} value={x.id}>{x.nombre}</option>)}</select>
           <select className={'co-pildora' + (p.tipo ? '' : ' co-vacia')} title="Tipo de contenido" aria-label="Tipo de contenido" value={p.tipo || ''} disabled={soloLectura} onChange={e => editar(p.id, { tipo: (e.target.value || undefined) as TipoContenido | undefined })}>
             <option value="">Tipo</option>{TIPOS.map(x => <option key={x.id} value={x.id}>{x.nombre}</option>)}</select>
-          <select className={'co-pildora' + (p.pilar ? '' : ' co-vacia')} title="Pilar" aria-label="Pilar" value={p.pilar || ''} disabled={soloLectura} onChange={e => editar(p.id, { pilar: e.target.value || undefined })}>
-            <option value="">Pilar</option>{archivadoActual && <option value={archivadoActual.id}>{archivadoActual.nombre} (archivado)</option>}{activos.map(x => <option key={x.id} value={x.id}>{x.nombre}</option>)}</select>
+          {nivel === 'premium' && <select className={'co-pildora' + (p.pilar ? '' : ' co-vacia')} title="Pilar" aria-label="Pilar" value={p.pilar || ''} disabled={soloLectura} onChange={e => editar(p.id, { pilar: e.target.value || undefined })}>
+            <option value="">Pilar</option>{archivadoActual && <option value={archivadoActual.id}>{archivadoActual.nombre} (archivado)</option>}{activos.map(x => <option key={x.id} value={x.id}>{x.nombre}</option>)}</select>}
           <select className={'co-pildora' + (p.embudo ? '' : ' co-vacia')} title="Embudo" aria-label="Embudo" value={p.embudo || ''} disabled={soloLectura} onChange={e => editar(p.id, { embudo: (e.target.value || undefined) as Embudo | undefined })}>
             <option value="">Embudo</option>{EMBUDO.map(x => <option key={x.id} value={x.id}>{x.nombre}</option>)}</select>
           <select className={'co-pildora' + (true ? '' : ' co-vacia')} title="Etapa" aria-label="Etapa" value={p.estado} disabled={soloLectura} onChange={e => { editar(p.id, { estado: e.target.value as EstadoPieza }); if (e.target.value === 'publicado') toast('Publicada. Bien ahí.') }}>{ESTADOS.map(x => <option key={x.id} value={x.id}>{x.nombre}</option>)}</select>
