@@ -75,16 +75,6 @@ const TESTIMONIOS_DEFAULT = [
   { texto: 'Las lecturas escritas son increíbles, siempre súper detalladas y amorosas.', nombre: 'Julieta A.' },
 ]
 
-const ZODIACOS_HERO = [
-  { simbolo: '♈', top: '6%', left: '4%', size: '20px', rot: '-8deg' },
-  { simbolo: '♌', top: '10%', left: '92%', size: '17px', rot: '10deg' },
-  { simbolo: '♎', top: '66%', left: '6%', size: '18px', rot: '6deg' },
-  { simbolo: '♓', top: '4%', left: '62%', size: '15px', rot: '-4deg' },
-  { simbolo: '♊', top: '70%', left: '93%', size: '16px', rot: '12deg' },
-  { simbolo: '♑', top: '24%', left: '3%', size: '14px', rot: '9deg' },
-  { simbolo: '♐', top: '30%', left: '95%', size: '15px', rot: '-11deg' },
-  { simbolo: '♋', top: '46%', left: '4%', size: '13px', rot: '5deg' },
-]
 const DESTELLOS_HERO = [
   { simbolo: '✦', top: '20%', left: '8%', size: '12px', delay: '0s' },
   { simbolo: '✧', top: '58%', left: '15%', size: '9px', delay: '0.9s' },
@@ -881,8 +871,6 @@ export default function PaginaPublica({ params }: { params: Promise<{ slug: stri
           background-position:center;
           background-repeat:no-repeat;
         }
-        .hero-zodiaco{position:absolute;z-index:0;color:var(--primary-light);opacity:.28;font-family:serif;pointer-events:none;user-select:none;text-shadow:0 0 10px var(--primary-dim);animation:zodiflotar 7s ease-in-out infinite}
-        @keyframes zodiflotar{0%,100%{transform:translateY(0) rotate(var(--rot,0deg))}50%{transform:translateY(-8px) rotate(var(--rot,0deg))}}
         .hero-destello{position:absolute;z-index:0;color:var(--accent-light);opacity:0;pointer-events:none;animation:destellar 2.8s ease-in-out infinite}
         @keyframes destellar{0%,100%{opacity:0;transform:scale(.6) rotate(0deg)}50%{opacity:.8;transform:scale(1) rotate(90deg)}}
         .carta-wrap{position:relative;margin-bottom:32px;animation:float 6s ease-in-out infinite}
@@ -1274,9 +1262,6 @@ export default function PaginaPublica({ params }: { params: Promise<{ slug: stri
 
       <section className="hero hero-grano">
       <div className="hero-mandala"/>
-        {ZODIACOS_HERO.map((z, i) => (
-          <div key={i} className="hero-zodiaco" style={{top:z.top,left:z.left,fontSize:z.size,'--rot':z.rot} as React.CSSProperties}>{z.simbolo}</div>
-        ))}
         {DESTELLOS_HERO.map((d, i) => (
           <div key={i} className="hero-destello" style={{top:d.top,left:d.left,fontSize:d.size,animationDelay:d.delay}}>{d.simbolo}</div>
         ))}

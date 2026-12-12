@@ -53,22 +53,6 @@ const ESTRELLAS_CTA = [
   { top: '18%', left: '85%' }, { top: '75%', left: '12%' },
 ]
 
-const ZODIACOS_HERO = [
-  { simbolo: '♈', top: '6%', left: '4%', size: '20px', rot: '-8deg' },
-  { simbolo: '♌', top: '10%', left: '92%', size: '17px', rot: '10deg' },
-  { simbolo: '♎', top: '66%', left: '6%', size: '18px', rot: '6deg' },
-  { simbolo: '♓', top: '4%', left: '62%', size: '15px', rot: '-4deg' },
-  { simbolo: '♊', top: '70%', left: '93%', size: '16px', rot: '12deg' },
-  { simbolo: '♑', top: '24%', left: '3%', size: '14px', rot: '9deg' },
-  { simbolo: '♐', top: '30%', left: '95%', size: '15px', rot: '-11deg' },
-  { simbolo: '♋', top: '46%', left: '4%', size: '13px', rot: '5deg' },
-]
-const ZODIACOS_CTA = [
-  { simbolo: '♍', top: '8%', left: '6%', size: '16px', rot: '-6deg' },
-  { simbolo: '♏', top: '85%', left: '90%', size: '18px', rot: '8deg' },
-  { simbolo: '♒', top: '40%', left: '4%', size: '14px', rot: '7deg' },
-  { simbolo: '♉', top: '55%', left: '93%', size: '15px', rot: '-9deg' },
-]
 const DESTELLOS_HERO = [
   { top: '20%', left: '8%', size: 12, delay: '0s' },
   { top: '58%', left: '15%', size: 9, delay: '0.9s' },
