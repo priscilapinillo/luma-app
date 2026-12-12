@@ -64,16 +64,13 @@ export const colorPilar = (id?: string) => COLORES_PILAR.find(c => c.id === id) 
 
 export type Pilar = { id: string; nombre: string; color: string; meta?: number; archivado?: boolean }
 export type Gancho = { id: string; texto: string; pilar?: string; formato?: Formato; fav?: boolean; usos: number; usadoEn?: string[]; nota?: string; creado: string }
-export type PiezaContenido = Omit<ItemPlanner, 'formato'> & { formato: Formato; pilar?: string; embudo?: Embudo; tipo?: TipoContenido; canal?: Canal; recurso?: string }
+export type PiezaContenido = Omit<ItemPlanner, 'formato'> & { formato: Formato; pilar?: string; embudo?: Embudo; tipo?: TipoContenido; canal?: Canal }
 export type DatosContenido = Omit<DatosPlanner, 'items'> & { items: PiezaContenido[]; pilares: Pilar[]; ganchos: Gancho[] }
 
-export const TOPES = { pilares: 8, nombrePilar: 40, meta: 60, ganchos: 300, textoGancho: 280, notaGancho: 600, titulo: 140, nota: 4000, recurso: 500 }
+export const TOPES = { pilares: 8, nombrePilar: 40, meta: 60, ganchos: 300, textoGancho: 280, notaGancho: 600, titulo: 140, nota: 4000 }
 const FORMATOS_OK: string[] = FORMATOS.map(f => f.id)
 const TIPOS_OK: string[] = TIPOS.map(t => t.id)
 const CANALES_OK: string[] = CANALES.map(c => c.id)
-// un link solo se guarda si es http(s): nada de javascript: ni cosas raras
-export const recursoValido = (s: unknown): string | undefined => { if (typeof s !== 'string') return undefined; const t = s.trim().slice(0, TOPES.recurso); return t ? t : undefined }
-export const esLink = (s?: string) => !!s && /^https?:\/\/[^\s]+$/i.test(s)
 const ESTADOS_OK: EstadoPieza[] = ['idea', 'guion', 'grabado', 'listo', 'publicado']
 const EMBUDO_OK: Embudo[] = ['atraer', 'cultivar', 'convertir']
 
@@ -113,7 +110,6 @@ export function normalizarContenido(d: unknown): DatosContenido {
       embudo: EMBUDO_OK.includes(i.embudo) ? i.embudo : undefined,
       tipo: TIPOS_OK.includes(i.tipo) ? i.tipo : undefined,
       canal: CANALES_OK.includes(i.canal) ? i.canal : undefined,
-      recurso: recursoValido(i.recurso),
     })
   }
 

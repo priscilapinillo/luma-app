@@ -35,7 +35,7 @@ import { ESTADOS, COLOR_VENCIDA, nuevoId, fechaLocal, lunesDe, sumarDias, vencid
 import {
   normalizarContenido, colorPilar, COLORES_PILAR, EMBUDO, pilaresActivos, agregarPilar, quitarPilar, piezasDePilar, duplicarPieza, filtrarPiezas,
   celdasDelMes, ordenarDelDia, pilaresDelMes, avisoPilares, agregarGancho, usarGancho, filtrarGanchos, TOPES,
-  FORMATOS, formatoDe, TIPOS, CANALES, esLink,
+  FORMATOS, formatoDe, TIPOS, CANALES,
   type DatosContenido, type PiezaContenido, type Embudo, type Gancho, type FiltroGancho, type Formato, type TipoContenido, type Canal, type Filtro,
 } from '@/lib/contenidoAltar'
 
@@ -624,36 +624,31 @@ function Ficha({ pieza: p, d, set, editar, soloLectura, hoy, cerrar, duplicar }:
           <button className="co-redondo" onClick={cerrar} aria-label="Cerrar la ficha"><X size={19}/></button>
         </div>
 
-        {/* fecha y hora: una sola línea compacta */}
-        <div className="co-fila-compacta">
-          <input type="date" value={p.fecha || ''} disabled={soloLectura} aria-label="Fecha" onChange={e => { editar(p.id, { fecha: e.target.value || null }); if (!e.target.value) toast('Volvió a Ideas sin fecha.') }} className="al-campo co-chico"/>
-          <input type="time" value={p.hora || ''} disabled={soloLectura || !p.fecha} aria-label="Hora" onChange={e => editar(p.id, { hora: e.target.value || undefined })} className="al-campo co-chico" style={{ width: 112 }}/>
-          {p.fecha && !soloLectura && <button className="al-boton" style={{ minHeight: 40 }} onClick={() => { editar(p.id, { fecha: null, hora: undefined }); toast('Volvió a Ideas sin fecha.') }}>Sin fecha</button>}
-          {vencida(p as unknown as ItemPlanner, hoy) && <span style={{ fontSize: 12.5, fontWeight: 900, color: COLOR_VENCIDA }}>Se pasó la fecha</span>}
+        {/* etiquetas: una fila de píldoras chiquitas (fecha, hora y 6 selectores). Vacías se ven punteadas y con el nombre del campo. */}
+        <div className="co-pildoras">
+          <input type="date" value={p.fecha || ''} disabled={soloLectura} aria-label="Fecha" title="Fecha" onChange={e => { editar(p.id, { fecha: e.target.value || null }); if (!e.target.value) toast('Volvió a Ideas sin fecha.') }} className={'co-pildora' + (p.fecha ? '' : ' co-vacia')}/>
+          {p.fecha && <input type="time" value={p.hora || ''} disabled={soloLectura} aria-label="Hora" title="Hora" onChange={e => editar(p.id, { hora: e.target.value || undefined })} className={'co-pildora' + (p.hora ? '' : ' co-vacia')}/>}
+          <select className={'co-pildora' + (true ? '' : ' co-vacia')} title="Formato" aria-label="Formato" value={p.formato} disabled={soloLectura} onChange={e => editar(p.id, { formato: e.target.value as Formato })}>{FORMATOS.map(x => <option key={x.id} value={x.id}>{x.nombre}</option>)}</select>
+          <select className={'co-pildora' + (p.canal ? '' : ' co-vacia')} title="Canal" aria-label="Canal" value={p.canal || ''} disabled={soloLectura} onChange={e => editar(p.id, { canal: (e.target.value || undefined) as Canal | undefined })}>
+            <option value="">Canal</option>{CANALES.map(x => <option key={x.id} value={x.id}>{x.nombre}</option>)}</select>
+          <select className={'co-pildora' + (p.tipo ? '' : ' co-vacia')} title="Tipo de contenido" aria-label="Tipo de contenido" value={p.tipo || ''} disabled={soloLectura} onChange={e => editar(p.id, { tipo: (e.target.value || undefined) as TipoContenido | undefined })}>
+            <option value="">Tipo</option>{TIPOS.map(x => <option key={x.id} value={x.id}>{x.nombre}</option>)}</select>
+          <select className={'co-pildora' + (p.pilar ? '' : ' co-vacia')} title="Pilar" aria-label="Pilar" value={p.pilar || ''} disabled={soloLectura} onChange={e => editar(p.id, { pilar: e.target.value || undefined })}>
+            <option value="">Pilar</option>{archivadoActual && <option value={archivadoActual.id}>{archivadoActual.nombre} (archivado)</option>}{activos.map(x => <option key={x.id} value={x.id}>{x.nombre}</option>)}</select>
+          <select className={'co-pildora' + (p.embudo ? '' : ' co-vacia')} title="Embudo" aria-label="Embudo" value={p.embudo || ''} disabled={soloLectura} onChange={e => editar(p.id, { embudo: (e.target.value || undefined) as Embudo | undefined })}>
+            <option value="">Embudo</option>{EMBUDO.map(x => <option key={x.id} value={x.id}>{x.nombre}</option>)}</select>
+          <select className={'co-pildora' + (true ? '' : ' co-vacia')} title="Etapa" aria-label="Etapa" value={p.estado} disabled={soloLectura} onChange={e => { editar(p.id, { estado: e.target.value as EstadoPieza }); if (e.target.value === 'publicado') toast('Publicada. Bien ahí.') }}>{ESTADOS.map(x => <option key={x.id} value={x.id}>{x.nombre}</option>)}</select>
         </div>
-
-        {/* etiquetas: 4 selectores chicos en vez de 9 botones */}
-        <div className="co-etiquetas">
-          <label><span>Formato</span><select className="al-campo co-chico" value={p.formato} disabled={soloLectura} onChange={e => editar(p.id, { formato: e.target.value as Formato })}>{FORMATOS.map(x => <option key={x.id} value={x.id}>{x.nombre}</option>)}</select></label>
-          <label><span>Canal</span><select className="al-campo co-chico" value={p.canal || ''} disabled={soloLectura} onChange={e => editar(p.id, { canal: (e.target.value || undefined) as Canal | undefined })}>
-            <option value="">Sin canal</option>{CANALES.map(x => <option key={x.id} value={x.id}>{x.nombre}</option>)}</select></label>
-          <label><span>Tipo</span><select className="al-campo co-chico" value={p.tipo || ''} disabled={soloLectura} onChange={e => editar(p.id, { tipo: (e.target.value || undefined) as TipoContenido | undefined })}>
-            <option value="">Sin tipo</option>{TIPOS.map(x => <option key={x.id} value={x.id}>{x.nombre}</option>)}</select></label>
-          <label><span>Pilar</span><select className="al-campo co-chico" value={p.pilar || ''} disabled={soloLectura} onChange={e => editar(p.id, { pilar: e.target.value || undefined })}>
-            <option value="">Sin pilar</option>{archivadoActual && <option value={archivadoActual.id}>{archivadoActual.nombre} (archivado)</option>}{activos.map(x => <option key={x.id} value={x.id}>{x.nombre}</option>)}</select></label>
-          <label><span>Embudo</span><select className="al-campo co-chico" value={p.embudo || ''} disabled={soloLectura} onChange={e => editar(p.id, { embudo: (e.target.value || undefined) as Embudo | undefined })}>
-            <option value="">Sin etapa</option>{EMBUDO.map(x => <option key={x.id} value={x.id}>{x.nombre} · {x.ayuda}</option>)}</select></label>
-          <label><span>Etapa</span><select className="al-campo co-chico" value={p.estado} disabled={soloLectura} onChange={e => { editar(p.id, { estado: e.target.value as EstadoPieza }); if (e.target.value === 'publicado') toast('Publicada. Bien ahí.') }}>{ESTADOS.map(x => <option key={x.id} value={x.id}>{x.nombre}</option>)}</select></label>
-        </div>
+        {(p.fecha && !soloLectura) || vencida(p as unknown as ItemPlanner, hoy) ? (
+          <div style={{ display: 'flex', gap: 10, alignItems: 'center', marginTop: -6 }}>
+            {p.fecha && !soloLectura && <button className="co-texto-link" onClick={() => { editar(p.id, { fecha: null, hora: undefined }); toast('Volvió a Ideas sin fecha.') }}>sacar la fecha</button>}
+            {vencida(p as unknown as ItemPlanner, hoy) && <span style={{ fontSize: 11.5, fontWeight: 800, color: COLOR_VENCIDA }}>se pasó la fecha</span>}
+          </div>
+        ) : null}
 
         <textarea ref={area} value={p.nota || ''} disabled={soloLectura} maxLength={TOPES.nota} rows={8} placeholder="Guion corto, gancho, lo que se te ocurra…" aria-label="Guion corto"
           onChange={e => editar(p.id, { nota: e.target.value }, 'pn:' + p.id)} className="co-guion"/>
 
-        <div className="co-fila-compacta">
-          <input value={p.recurso || ''} disabled={soloLectura} maxLength={TOPES.recurso} onChange={e => editar(p.id, { recurso: e.target.value || undefined }, 'pr:' + p.id)}
-            placeholder="Recurso o link (foto, canción, referencia…)" aria-label="Recurso o link" className="al-campo co-chico" style={{ flex: '1 1 240px' }}/>
-          {esLink(p.recurso) && <a href={p.recurso} target="_blank" rel="noopener noreferrer" className="al-boton" style={{ minHeight: 40, textDecoration: 'none' }}>Abrir</a>}
-        </div>
 
         {!soloLectura && (
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
@@ -796,12 +791,13 @@ const CSS = `
 .co-hoja-fondo{position:fixed;inset:0;z-index:300;background:rgba(26,34,50,.38);display:flex;align-items:center;justify-content:center;padding:16px}
 .co-hoja{width:100%;max-width:620px;max-height:calc(100dvh - 32px);overflow-y:auto;box-sizing:border-box;background:var(--al-tarjeta);color:var(--al-texto);border-radius:26px;padding:20px;display:flex;flex-direction:column;gap:12px;box-shadow:0 24px 60px rgba(26,34,50,.3)}
 @media(max-width:620px){.co-hoja-fondo{align-items:flex-end;padding:0}.co-hoja{border-radius:24px 24px 0 0;max-height:92dvh;padding:18px 16px calc(18px + env(safe-area-inset-bottom))}}
-.co-fila-compacta{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.co-etiquetas{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-.co-etiquetas label{display:flex;flex-direction:column;gap:3px;min-width:0}
-.co-etiquetas span{font:900 11px Nunito,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--al-texto2)}
-.co-etiquetas select{width:100%}
-@media(max-width:620px){.co-etiquetas{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.co-pildoras{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
+.co-pildora{height:26px;box-sizing:border-box;padding:0 9px;border-radius:999px;border:1px solid var(--al-borde);background:var(--al-bg);color:var(--al-texto);font:800 11.5px Nunito,sans-serif;max-width:150px;min-width:0;text-overflow:ellipsis;cursor:pointer;field-sizing:content}
+select.co-pildora{appearance:none;-webkit-appearance:none;padding-right:20px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='5'%3E%3Cpath d='M0 0l4 5 4-5z' fill='%236E7388'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 8px center}
+.co-pildora.co-vacia{border-style:dashed;color:var(--al-texto2);background-color:transparent}
+.co-pildora:disabled{cursor:default;opacity:.7}
+input.co-pildora[type=date]{min-width:118px}input.co-pildora[type=time]{min-width:78px}
+.co-texto-link{border:none;background:none;padding:2px 0;font:700 11.5px Nunito,sans-serif;color:var(--al-texto2);text-decoration:underline;cursor:pointer}
 .co-guion{width:100%;box-sizing:border-box;min-height:190px;padding:12px 14px;border-radius:16px;border:1.5px solid var(--al-borde);background:var(--al-bg);color:var(--al-texto);font:600 14.5px/1.55 Nunito,sans-serif;resize:vertical}
 .co-pilar-edit{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px;border-radius:16px;background:var(--al-bg)}
 `
