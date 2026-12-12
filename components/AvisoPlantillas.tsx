@@ -7,9 +7,9 @@ import { Palette, X } from 'lucide-react'
 import { createClient } from '@/lib/supabase'
 import { temaPublico } from '@/lib/plantillas'
 
-const CLAVE = 'luma-aviso-plantillas'
+export const CLAVE = 'luma-aviso-plantillas'
 const CLAVE_BLUE_HOUR = 'luma-aviso-blue-hour'
-const FECHA_RENOVACION = new Date('2026-10-30T23:59:59-03:00').getTime()
+export const FECHA_RENOVACION = new Date('2026-10-30T23:59:59-03:00').getTime()
 
 export default function AvisoPlantillas() {
   const [datos, setDatos] = useState<{ nombre: string; slug: string } | null>(null)

@@ -5,7 +5,8 @@ import { createClient } from '@/lib/supabase'
 import { horaAMin, slotConflictsWithBlock } from '@/lib/datetime'
 import { ChevronLeft, ChevronRight, Check, Clock, Shield, ChevronDown, Music2, Camera, Mic, PlayCircle, FileDown, Link as LinkIcon } from 'lucide-react'
 import { toast } from '@/components/ToastProvider'
-import { temaPublico, idYouTube, comoFuncionaValido, alfa } from '@/lib/plantillas'
+import FondoPortada from '@/components/publica/FondoPortada'
+import { temaPublico, temaPagina, degradePie, degradeLateral, idYouTube, comoFuncionaValido, alfa } from '@/lib/plantillas'
 import AudioTestimonio, { type TestimonioAudio } from '@/components/AudioTestimonio'
 import CarruselDeslizable from '@/components/CarruselDeslizable'
 
@@ -15,7 +16,7 @@ type Terapeuta = {
   bio: string; avatar_url: string; mensaje_bienvenida: string
   tipo_pago: string; pagina_activa: boolean
   template?: string; slug?: string
-  template_modo?: string | null
+  template_modo?: string | null; fondo_estilo?: string | null
   como_funciona?: { mostrar: boolean; pasos: string[] } | null
   video_presentacion?: string | null
   secciones?: { sobre_mi: boolean; testimonios: boolean; faq: boolean; disponibilidad: boolean }
@@ -696,7 +697,10 @@ export default function PaginaPublica({ params }: { params: Promise<{ slug: stri
 
   // ── derivados ─────────────────────────────────────────────────────────────
 
-  const t = temaPublico(terapeuta?.template, terapeuta?.template_modo)
+  const t = temaPagina(terapeuta?.template, terapeuta?.template_modo, terapeuta?.fondo_estilo)
+  // portada nueva (idea 2). Emprende no la tiene: pd es null y se dibuja como siempre
+  const pd = t.portada
+  const velo = pd?.velo && (t.estilo === 'aura' || pd.fondo !== t.bg) ? pd.velo : null
   const fotoUrl = terapeuta?.avatar_url || '' // sin foto: se muestra la inicial (nunca una foto de ejemplo)
   const secciones = terapeuta?.secciones || { sobre_mi: true, testimonios: true, faq: false, disponibilidad: true }
   const faqItems = (terapeuta?.faq || []).filter(f => (f?.pregunta || '').trim())
@@ -849,16 +853,16 @@ export default function PaginaPublica({ params }: { params: Promise<{ slug: stri
         body{background:${t.bg} !important;color:${t.text} !important;font-family:var(--font-body);overflow-x:hidden;width:100%}
         html.dark body{background:${t.bg} !important;color:${t.text} !important}
 
-        .nav{position:fixed;top:0;left:0;right:0;width:100%;z-index:100;padding:calc(16px + env(safe-area-inset-top)) 24px 16px;display:flex;justify-content:space-between;align-items:center;background:${t.navBg};${!t.dark?'border-bottom:0.5px solid var(--border);backdrop-filter:blur(12px);':''}}
+        .nav{position:fixed;top:0;left:0;right:0;width:100%;z-index:100;padding:calc(16px + env(safe-area-inset-top)) 24px 16px;display:flex;justify-content:space-between;align-items:center;background:${pd ? pd.barra : t.navBg};${!t.dark?'border-bottom:0.5px solid var(--border);backdrop-filter:blur(12px);':''}}
         .nav-logo{font-family:var(--font-title);font-size:clamp(11px,2.5vw,20px);font-weight:600;color:var(--primary);letter-spacing:1px;overflow:hidden;max-width:55vw;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.2}
         .nav-cta{padding:8px 20px;background:var(--btn-bg);color:var(--btn-color);border:0.5px solid var(--primary-dim);border-radius:50px;font-size:12px;font-weight:500;cursor:pointer;font-family:var(--font-body);letter-spacing:1px;text-transform:uppercase;transition:all 0.3s}
 
         .hero{position:relative;min-height:100vh;width:100%;max-width:100vw;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:80px 20px 60px;text-align:center;z-index:1;
-          background:
+          background:${pd ? pd.fondo : `
             radial-gradient(circle at 14% 18%, var(--accent-dim) 0%, transparent 42%),
             radial-gradient(circle at 88% 8%, var(--primary-dim) 0%, transparent 38%),
             radial-gradient(circle at 78% 92%, var(--accent-dim) 0%, transparent 46%),
-            ${t.heroBg};
+            ${t.heroBg}`};
         }
         .hero-grano::before{content:'';position:absolute;inset:0;z-index:0;pointer-events:none;
           opacity:${t.dark ? 0.14 : 0.09};
@@ -1208,6 +1212,26 @@ export default function PaginaPublica({ params }: { params: Promise<{ slug: stri
         .cta-final .hero-cta{background:var(--cta-final-fondo);color:var(--cta-final-txt);border:none;box-shadow:none}
         @media(max-width:420px){.sobre-values{gap:8px}.sobre-val{padding:12px 6px}.sobre-val-name{font-size:15px}.como-txt{font-size:12px}}
         @media(max-width:340px){.sobre-values{grid-template-columns:1fr}}
+        ${pd ? `
+        /* ── portada por roles (idea 2) ──
+           Los textos y el botón de la portada tienen sus propios colores, sin tocar los del resto de la página.
+           .hero-text::before es el degradé fijo (claras) o el velo (oscuras): nace del bloque de texto, así lo acompaña
+           con nombres o bienvenidas largas, en cualquier alto de pantalla y cuando se mueve la barra del celular. */
+        .nav .nav-cta{background:${pd.barraBoton};color:${pd.barraBotonTxt}}
+        .hero-destello{color:${pd.dibujo}}
+        .hero-text{position:relative;
+          --cream:${pd.nombre};--text:${pd.bio};--text-dim:${pd.bio};--primary:${pd.especialidad};--primary-dim:${alfa(pd.especialidad, 0.4)};
+          --acento:${pd.boton};--sobre-acento:${pd.botonTxt};--accent:${pd.boton};--accent-light:${pd.boton};--accent-dim:${alfa(pd.boton, 0.2)};--btn-color:${pd.botonTxt}}
+        .hero-text::before{content:'';position:absolute;z-index:-1;pointer-events:none;
+          ${pd.pie ? `left:-100vw;right:-100vw;top:-150px;bottom:-1200px;background:${degradePie(pd.pie)}`
+            : velo ? `left:-30%;right:-30%;top:-22%;bottom:-22%;background:radial-gradient(closest-side,${alfa(velo.color, velo.fuerza + 0.1)} 0%,${alfa(velo.color, velo.fuerza)} 62%,${alfa(velo.color, 0)} 100%)` : 'display:none'}}
+        .hero-scroll{color:${alfa(pd.nombre, 0.6)}}
+        .marco .carta{border-color:${pd.dibujo}}
+        .marco-linea{background:linear-gradient(to bottom,${pd.dibujo} 70%,${pd.marcoPie} 86%)}
+        @media(min-width:768px){.marco-linea{background:${pd.dibujo}}
+          ${pd.pie ? `.hero-text::before{top:-100vh;bottom:-100vh;left:-500px;right:-100vw;background:${degradeLateral(pd.pie)}}
+          .hero-esp,.hero-nombre,.hero-bio,.hero-trust{text-shadow:0 0 3px ${alfa(pd.pie.color, 0.45)},0 0 18px ${alfa(pd.pie.color, 0.6)}}
+          ` : ''}}` : ''}
         .pago-fallido-cerrar{margin-top:14px;background:none;border:none;color:var(--text-dim);font-size:13px;cursor:pointer;font-family:var(--font-subtitle);text-decoration:underline}
       `}</style>
 
@@ -1260,8 +1284,8 @@ export default function PaginaPublica({ params }: { params: Promise<{ slug: stri
         </button>
       </nav>
 
-      <section className="hero hero-grano">
-      <div className="hero-mandala"/>
+      <section className={`hero${pd && t.estilo === 'aura' ? '' : ' hero-grano'}`}>
+      {pd ? <FondoPortada portada={pd} estilo={t.estilo}/> : <div className="hero-mandala"/>}
         {DESTELLOS_HERO.map((d, i) => (
           <div key={i} className="hero-destello" style={{top:d.top,left:d.left,fontSize:d.size,animationDelay:d.delay}}>{d.simbolo}</div>
         ))}

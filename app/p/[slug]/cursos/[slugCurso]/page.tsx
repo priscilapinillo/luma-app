@@ -5,11 +5,12 @@ import { createClient } from '@/lib/supabase'
 import { useParams, useRouter } from 'next/navigation'
 import { ChevronDown, ChevronUp, ChevronLeft, ChevronRight, Check, Shield, Play, Sparkles, Star, Moon, Clock, BarChart3, Globe, BookOpen, Infinity as InfinityIcon, FileText, Music, StickyNote, Tag, MessageCircle, Gift, Download, Video, Users, Package } from 'lucide-react'
 import { IconoArchivo, tipoLegible, pesoLegible } from '@/components/ArchivosDescargable'
-import { temaPublico } from '@/lib/plantillas'
+import { temaPagina } from '@/lib/plantillas'
+import FondoPortada from '@/components/publica/FondoPortada'
 
 type Terapeuta = {
   user_id: string; nombre_profesional: string; especialidad: string
-  bio: string; avatar_url: string; slug: string; template?: string; template_modo?: string | null
+  bio: string; avatar_url: string; slug: string; template?: string; template_modo?: string | null; fondo_estilo?: string | null
   whatsapp?: string; mp_activo?: boolean; acepta_transferencia?: boolean; alias_pago?: string
   usd_link?: string | null; usd_cuenta?: string | null; usd_usdt?: string | null
 }
@@ -207,7 +208,7 @@ export default function CursoPublicoPage() {
     } finally { setLoading(false) }
   }
 
-  const t = temaPublico(terapeuta?.template, terapeuta?.template_modo)
+  const t = temaPagina(terapeuta?.template, terapeuta?.template_modo, terapeuta?.fondo_estilo)
   const totalLecciones = modulos.reduce((acc, m) => acc + (m.lecciones?.length || 0), 0)
   const esOferta = curso?.precio_original && curso.precio_original > curso.precio
   const tieneMP = !!terapeuta?.mp_activo
@@ -334,7 +335,7 @@ export default function CursoPublicoPage() {
         .etiqueta{font-size:10.5px;font-weight:700;letter-spacing:0.22em;text-transform:uppercase;color:var(--primary);text-align:center;margin-bottom:8px}
         .seccion-titulo{font-family:var(--font-title);font-weight:600;font-size:clamp(28px,5vw,38px);line-height:1.08;color:var(--cream);text-align:center;margin-bottom:26px}
 
-        .hero{position:relative;overflow:hidden;padding:44px 20px 56px;background:var(--bg)}
+        .hero{position:relative;isolation:isolate;overflow:hidden;padding:44px 20px 56px;background:var(--bg)}
         .hero-grid{position:relative;z-index:2;max-width:1040px;margin:0 auto;display:grid;grid-template-areas:"etiqueta" "titulo" "foto" "subtitulo" "chips" "precio" "boton";gap:18px;justify-items:center;text-align:center}
         @media(min-width:860px){
           .hero-grid{grid-template-columns:1fr 1fr;grid-template-areas:"etiqueta foto" "titulo foto" "subtitulo foto" "chips foto" "precio foto" "boton foto";align-items:center;justify-items:start;text-align:left;gap:16px 56px;min-height:64vh}
@@ -446,7 +447,7 @@ export default function CursoPublicoPage() {
 
       {/* 1. PORTADA (con lunitas) */}
       <div className="hero">
-        <div className="mandala"/>
+        {t.portada ? <FondoPortada portada={t.portada} estilo={t.estilo} enCurso/> : <div className="mandala"/>}
         <div className="hero-grid">
           <div className="etiqueta ga-etiqueta">{esDescargable ? 'DESCARGABLE' : 'CURSO ONLINE'}</div>
           <h1 className="hero-titulo ga-titulo">{curso.titulo}</h1>

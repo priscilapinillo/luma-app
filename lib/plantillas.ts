@@ -111,7 +111,10 @@ const FUENTES_EMPRENDE = 'Bricolage+Grotesque:opsz,wght@12..96,500;12..96,800&fa
 export function temaPublico(template?: string | null, modo?: string | null) {
   const id = plantillaValida(template)
   const m = modoValido(modo, id)
-  const c = COLORES[id][m]
+  return armarTema(id, m, COLORES[id][m])
+}
+
+function armarTema(id: IdPlantilla, m: ModoPlantilla, c: Colores) {
   const claro = luminosidad(c.fondo) > 0.5
   const info = PLANTILLAS.find(p => p.id === id) || INFO_OCULTA[id]
   const emprende = id === 'emprende'
@@ -138,6 +141,148 @@ export function temaPublico(template?: string | null, modo?: string | null) {
   }
 }
 export type TemaPublico = ReturnType<typeof temaPublico>
+
+// ── Página de reservas y cursos (idea 2, diciembre) ─────────────────────────────────────────────────
+// temaPublico() queda EXACTAMENTE igual: lo siguen usando Luma Links, la landing y Emprende.
+// temaPagina() es para /p/[slug], sus cursos y las miniaturas de Ajustes. Reparte los colores en 3 roles:
+//   Principal (portada y fondo) · Franjas (banda) · Acento (botones, líneas y títulos).
+// QUÉ HACE: 1) toma la plantilla y el modo; 2) si es Verde, Aura o Carmesí pisa los colores de la página;
+// 3) suma "portada": fondo, color del dibujo, textos, botón, y el degradé o velo que asegura la lectura.
+// CÓMO SE PUEDE ROMPER Y CÓMO SE EVITA: plantilla, modo o estilo vacío, null, número o que ya no existe → cae a
+// Luna / modo anterior / Constelaciones · Emprende → portada null y la página se dibuja como siempre · fondo en
+// degradé → la luminosidad, la barra y el largo de la página usan "fondo", que es el color medio · texto ilegible →
+// la fuerza del degradé está medida por plantilla y la cuida lib/plantillas.test.mjs · imagen que no carga → queda
+// el fondo de color debajo · no se guarda ningún color en la cuenta: cambiar de plantilla nunca pisa nada.
+
+export type EstiloFondo = 'constelaciones' | 'herbal' | 'aura'
+export const ESTILOS_FONDO: { id: EstiloFondo; nombre: string; desc: string }[] = [
+  { id: 'constelaciones', nombre: 'Constelaciones', desc: 'Lunas y estrellas' },
+  { id: 'herbal', nombre: 'Herbal', desc: 'Flores en línea fina' },
+  { id: 'aura', nombre: 'Aura', desc: 'Luces y formas con grano' },
+]
+export function estiloFondoValido(v: unknown): EstiloFondo {
+  return ESTILOS_FONDO.some(e => e.id === v) ? (v as EstiloFondo) : 'constelaciones'
+}
+
+export type Portada = {
+  clave: string                 // nombre de los archivos en /public/fondos
+  fondo: string                 // color o degradé de la portada (rol Principal)
+  barra: string                 // fondo de la barra de arriba
+  dibujo: string                // color del patrón, del marco y de los destellos
+  nombre: string; bio: string; especialidad: string
+  boton: string; botonTxt: string        // botón de la portada
+  barraBoton: string; barraBotonTxt: string
+  // claras: degradé fijo de un solo color (el más oscuro de la paleta) que sube desde abajo. fuerza = opacidad al llegar al texto
+  pie: { color: string; fuerza: number } | null
+  // oscuras con estilo Aura: velo suave detrás del texto
+  velo: { color: string; fuerza: number } | null
+  auraCurso: number             // en la página de un curso el texto va directo sobre el dibujo: el Aura se suaviza
+  marcoPie: string              // color de la parte de abajo del marco, que queda sobre el degradé
+}
+
+// Solo las plantillas que cambian de color en la página. Las demás quedan como estaban.
+const COLORES_PAGINA: Partial<Record<IdPlantilla, Partial<Record<ModoPlantilla, Partial<Colores>>>>> = {
+  verde: {
+    claro: { fondo: '#C2DE9B', superficie: '#FBF6DF', banda: '#F5ECBF', texto: '#33262A', suave: '#453539', label: '#5A3D35', sobreAcento: '#F5ECBF', chip: '#E3EFCF', linea: '#DDD6AE', icono: '#6B5238', finalSuave: '#C2DE9B' },
+    oscuro: { fondo: '#2C3F23', superficie: '#3A5030', banda: '#4B3B40', texto: '#FBF6DC', suave: '#E2E3C2', label: '#D0EBAC', sobreAcento: '#2F2528', chip: '#4A6240', linea: '#557049', ondaOff: '#6E8560', final: '#C2DE9B', finalTxt: '#2F2528', finalSuave: '#4B3B40' },
+  },
+  aura: {
+    claro: { fondo: '#F7D088', superficie: '#FFFDF2', banda: '#FBF8E0', texto: '#3F2010', suave: '#532D17', label: '#73300C', acento: '#A5430F', sobreAcento: '#FFFBE6', chip: '#FFE3CE', chipTxt: '#5E2A0C', foto: 'linear-gradient(165deg, #FF8A5C, #F06A4E 55%, #D0542A)', fotoTxt: '#FFFBD6', linea: '#F0E0B4', icono: '#B8501A', finalTxt: '#243010', finalSuave: '#2E3B12' },
+    oscuro: { fondo: '#7B2F1B', superficie: '#5E2416', banda: '#4C1A1C', texto: '#FFF9E2', suave: '#FBE3C8', label: '#FFE08A', acento: '#EEE47D', sobreAcento: '#4A1E10', chip: '#8A3D22', chipTxt: '#FFF1B8', foto: 'linear-gradient(165deg, #F2702E, #F23F5E 55%, #7A1F2A)', fotoTxt: '#FFF6B8', linea: '#93492E', icono: '#EEE47D', ondaOff: '#A65A3C', finalTxt: '#4A1E10', finalSuave: '#6E3410', ctaFinalFondo: '#4A1E10', ctaFinalTxt: '#FFF9E2' },
+  },
+  // Rosa oscuro = Carmesí. "fondo" es el punto medio del degradé de la portada
+  rosa: {
+    oscuro: { fondo: '#683043', superficie: '#4A2030', banda: '#2A121D', texto: '#FAFAE4', suave: '#F0E2DC', label: '#F0CFE4', acento: '#E4C4DA', sobreAcento: '#5A1F38', chip: '#7A3D52', chipTxt: '#FAFAE4', foto: 'linear-gradient(165deg, #E0489A, #A82273 55%, #0E090E)', fotoTxt: '#FFE4F6', linea: '#86495E', icono: '#E4C4DA', ondaOff: '#9A6478', final: '#C8A9C0', finalTxt: '#2A121D', finalSuave: '#4A1A30', ctaFinalFondo: '#2A121D', ctaFinalTxt: '#FAFAE4' },
+  },
+}
+
+// Degradé de la portada: [desde, hasta, ángulo]
+const DEGRADES: Record<string, [string, string, number]> = {
+  'aura-claro': ['#FFBC92', '#EEE47D', 160],
+  'aura-oscuro': ['#A9431A', '#4C1A1C', 160],
+  'rosa-oscuro': ['#C25777', '#0E090E', 90],
+}
+
+// Claras: color más oscuro de la paleta + textos y botón claros para esa zona. Fuerza aprobada en la lámina (−10%)
+const PIES: Record<string, { color: string; fuerza: number; nombre: string; bio: string; boton: string; botonTxt: string; marco: string }> = {
+  luna: { color: '#191020', fuerza: 0.6, nombre: '#FFFFFF', bio: '#EEF2F5', boton: '#D8E2E8', botonTxt: '#191020', marco: '#E0A9CB' },
+  violeta: { color: '#2E3550', fuerza: 0.72, nombre: '#FFFFFF', bio: '#F3F1FD', boton: '#CBC3F8', botonTxt: '#2E3550', marco: '#E5C4FF' },
+  tierra: { color: '#371E13', fuerza: 0.67, nombre: '#FFF6E8', bio: '#F3EBD6', boton: '#E1D3A9', botonTxt: '#371E13', marco: '#F0A57C' },
+  verde: { color: '#33262A', fuerza: 0.65, nombre: '#FBF6DF', bio: '#F5ECBF', boton: '#C2DE9B', botonTxt: '#33262A', marco: '#D0EBAC' },
+  aura: { color: '#4A2412', fuerza: 0.64, nombre: '#FFFBE6', bio: '#FBF8E0', boton: '#FBF8E0', botonTxt: '#6E2F0C', marco: '#FFE08A' },
+  rosa: { color: '#4E2E22', fuerza: 0.72, nombre: '#FFFFFF', bio: '#FFF4F0', boton: '#FF9FC2', botonTxt: '#4E2E22', marco: '#FAFAE4' },
+}
+
+// Oscuras con estilo Aura: velo medido sobre cada imagen para que el texto llegue a 4.5:1
+const VELOS: Record<string, { color: string; fuerza: number }> = {
+  luna: { color: '#09050C', fuerza: 0.36 }, violeta: { color: '#1C2235', fuerza: 0.5 }, tierra: { color: '#190D08', fuerza: 0.51 },
+  verde: { color: '#1A2714', fuerza: 0.44 }, aura: { color: '#461715', fuerza: 0.46 }, rosa: { color: '#2E1720', fuerza: 0.34 },
+}
+// Opacidad del Aura en los cursos [claro, oscuro], medida para que el texto se lea sobre cada imagen
+const AURA_CURSO: Partial<Record<IdPlantilla, [number, number]>> = {
+  luna: [0.5, 0.4], violeta: [0.36, 0.26], tierra: [0.5, 0.24], verde: [0.9, 0.45], aura: [0.9, 0.4], rosa: [0.28, 0.35],
+}
+// Textos de la portada en las oscuras que no cambian de colores (un poco más claros que los del resto de la página)
+const TEXTO_OSCURAS: Partial<Record<IdPlantilla, { nombre: string; bio: string; especialidad: string }>> = {
+  luna: { nombre: '#F3EDF9', bio: '#D3C6E2', especialidad: '#E0A9CB' },
+  violeta: { nombre: '#F6F4FF', bio: '#DAD7EE', especialidad: '#E5C4FF' },
+  tierra: { nombre: '#F8EED4', bio: '#DECDAC', especialidad: '#F0A57C' },
+}
+
+// En compu el texto va al costado de la foto: el degradé viene de la derecha y se deshace hacia la izquierda.
+// Ocupa "subida" px antes del texto y frena de a poco (curva en S): si llegara al máximo de golpe se vería una línea.
+// Va un poco más suave que en celular; la sombra del texto compensa lo que falta de contraste.
+export function degradeLateral(pie: { color: string; fuerza: number }, subida = 500): string {
+  const f = pie.fuerza - 0.06
+  const pasos = Array.from({ length: 13 }, (_, k) => k / 12).map(t => `${alfa(pie.color, +(f * t * t * t * (t * (6 * t - 15) + 10)).toFixed(3))} ${Math.round(subida * 1.12 * t)}px`)
+  return `linear-gradient(to right, ${pasos.join(', ')})`
+}
+
+export function nombrePlantilla(id: IdPlantilla, m: ModoPlantilla): string {
+  if (id === 'rosa' && m === 'oscuro') return 'Carmesí'
+  return PLANTILLAS.find(p => p.id === id)?.nombre || INFO_OCULTA[id]?.nombre || 'Luna'
+}
+
+export function temaPagina(template?: string | null, modo?: string | null, estilo?: string | null) {
+  const id = plantillaValida(template)
+  const m = modoValido(modo, id)
+  const c: Colores = { ...COLORES[id][m], ...COLORES_PAGINA[id]?.[m] }
+  const tema = armarTema(id, m, c)
+  const nombre = nombrePlantilla(id, m)
+  return { ...tema, nombre: nombre === 'Carmesí' ? nombre : tema.nombre, estilo: estiloFondoValido(estilo), portada: armarPortada(id, m, c) }
+}
+export type TemaPagina = ReturnType<typeof temaPagina>
+
+function armarPortada(id: IdPlantilla, m: ModoPlantilla, c: Colores): Portada | null {
+  if (id === 'emprende') return null
+  const d = DEGRADES[`${id}-${m}`]
+  const pie = m === 'claro' ? PIES[id] : null
+  const t = TEXTO_OSCURAS[id]
+  const crema = id === 'aura' && m === 'claro' // en Aura clara el botón de la barra también es crema, como en la lámina
+  const horizontal = d?.[2] === 90
+  return {
+    clave: id === 'rosa' && m === 'oscuro' ? 'carmesi-oscuro' : `${id}-${m}`,
+    fondo: d ? `linear-gradient(${d[2]}deg, ${d[0]}, ${d[1]})` : c.fondo,
+    barra: d ? (horizontal ? `linear-gradient(90deg, ${alfa(d[0], 0.94)}, ${alfa(d[1], 0.94)})` : alfa(d[0], 0.94)) : alfa(c.fondo, 0.94),
+    dibujo: m === 'oscuro' ? t?.especialidad ?? c.label : c.label,
+    nombre: pie?.nombre ?? t?.nombre ?? c.texto,
+    bio: pie?.bio ?? t?.bio ?? c.suave,
+    especialidad: pie?.nombre ?? t?.especialidad ?? c.label,
+    boton: pie?.boton ?? c.acento, botonTxt: pie?.botonTxt ?? c.sobreAcento,
+    barraBoton: crema ? pie!.boton : c.acento, barraBotonTxt: crema ? pie!.botonTxt : c.sobreAcento,
+    pie: pie ? { color: pie.color, fuerza: pie.fuerza } : null,
+    velo: m === 'oscuro' ? VELOS[id] : null,
+    auraCurso: AURA_CURSO[id]?.[m === 'claro' ? 0 : 1] ?? 0.35,
+    marcoPie: pie?.marco ?? t?.especialidad ?? c.label,
+  }
+}
+
+// El degradé del pie, de transparente a pleno, en px desde que empieza (así acompaña al texto, sea corto o largo).
+// Sube suave (curva 1.9), está en su fuerza justa al llegar a la especialidad y termina en 90% abajo de todo.
+export function degradePie(pie: { color: string; fuerza: number }, subida = 150): string {
+  const pasos = [0, 0.15, 0.3, 0.45, 0.6, 0.75, 0.9, 1].map(t => `${alfa(pie.color, +(pie.fuerza * Math.pow(t, 1.9)).toFixed(3))} ${Math.round(subida * t)}px`)
+  return `linear-gradient(to bottom, ${pasos.join(', ')}, ${alfa(pie.color, +(pie.fuerza + (0.9 - pie.fuerza) * 0.7).toFixed(3))} ${subida + 110}px, ${alfa(pie.color, 0.9)} ${subida + 260}px)`
+}
 
 // Video de presentación: solo YouTube. Devuelve el id o '' si el link no sirve.
 export function idYouTube(url?: string | null): string {

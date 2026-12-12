@@ -3,7 +3,7 @@
 import { useEffect, useState, useRef } from 'react'
 import { toast } from '@/components/ToastProvider'
 import { createClient } from '@/lib/supabase'
-import { temaPublico } from '@/lib/plantillas'
+import { temaPagina } from '@/lib/plantillas'
 import { useParams, useRouter } from 'next/navigation'
 import { Check, Shield } from 'lucide-react'
 import { tieneAccesoCurso } from '@/lib/acceso'
@@ -191,7 +191,7 @@ export default function CheckoutCursoPage() {
     finally { setLoading(false) }
   }
 
-  const t = temaPublico(terapeuta?.template, terapeuta?.template_modo)
+  const t = temaPagina(terapeuta?.template, terapeuta?.template_modo)
   // piel de Luma Emprende: solo cambia el aspecto, nunca la lógica de pago
   const esEmprende = t.id === 'emprende'
   const tieneMP = !!terapeuta?.mp_activo

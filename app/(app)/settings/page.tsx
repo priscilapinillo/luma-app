@@ -12,7 +12,9 @@ import CobrosDolares from '@/components/CobrosDolares'
 import TestimoniosAudio from '@/components/TestimoniosAudio'
 import AsociarGoogle from '@/components/AsociarGoogle'
 import { calcularAcceso } from '@/lib/acceso'
-import { PLANTILLAS, MODO_ANTERIOR, temaPublico, plantillaValida, modoValido, idYouTube, comoFuncionaValido, COMO_FUNCIONA_DEFAULT, type ComoFunciona } from '@/lib/plantillas'
+import FondoPortada from '@/components/publica/FondoPortada'
+import { columnaFaltante } from '@/lib/columnasNuevas'
+import { PLANTILLAS, MODO_ANTERIOR, ESTILOS_FONDO, temaPagina, nombrePlantilla, estiloFondoValido, plantillaValida, modoValido, idYouTube, comoFuncionaValido, COMO_FUNCIONA_DEFAULT, type ComoFunciona } from '@/lib/plantillas'
 
 type Destacado = {
   activa: boolean
@@ -58,6 +60,7 @@ type Perfil = {
   tipo_pago: string; slug: string
   template: string
   template_modo: string | null
+  fondo_estilo: string
   como_funciona: ComoFunciona
   video_presentacion: string
   secciones: { sobre_mi: boolean; testimonios: boolean; faq: boolean; disponibilidad: boolean }
@@ -290,6 +293,7 @@ export default function AjustesPage() {
     pagina_activa: false, mensaje_bienvenida: '', tipo_pago: 'libre', slug: '',
     template: 'luna',
     template_modo: null,
+    fondo_estilo: 'constelaciones',
     como_funciona: COMO_FUNCIONA_DEFAULT,
     video_presentacion: '',
     secciones: { sobre_mi: true, testimonios: true, faq: false, disponibilidad: true },
@@ -386,6 +390,7 @@ export default function AjustesPage() {
         slug: prof.slug || '',
         template: plantillaValida(prof.template),
         template_modo: prof.template_modo ?? null,
+        fondo_estilo: estiloFondoValido(prof.fondo_estilo),
         como_funciona: comoFuncionaValido(prof.como_funciona),
         video_presentacion: prof.video_presentacion || '',
         secciones: prof.secciones || { sobre_mi: true, testimonios: true, faq: false, disponibilidad: true },
@@ -521,6 +526,7 @@ export default function AjustesPage() {
         slug: slugFijo,
         template: perfil.template,
         template_modo: modoValido(perfil.template_modo, plantillaValida(perfil.template)),
+        fondo_estilo: estiloFondoValido(perfil.fondo_estilo),
         como_funciona: perfil.como_funciona,
         video_presentacion: (perfil.video_presentacion || '').trim(),
         secciones: perfil.secciones,
@@ -544,13 +550,13 @@ export default function AjustesPage() {
       let { data: filas, error: errGuardar } = perfil.id
         ? await supabase.from('therapist_profiles').update(datos).eq('user_id', user.id).select('id')
         : await supabase.from('therapist_profiles').insert(datos).select('id')
-      // si la base todavía no tiene las columnas nuevas (SQL de la etapa 7 sin correr), se guarda todo lo demás igual
-      if (errGuardar && /template_modo|como_funciona|video_presentacion/.test(`${errGuardar.message || ''} ${errGuardar.details || ''}`)) {
-        const { template_modo: _a, como_funciona: _b, video_presentacion: _c, ...sinNuevas } = datos
-        void _a; void _b; void _c
+      // si a la base le falta alguna columna nueva (SQL sin correr), se saca SOLO esa y se guarda todo lo demás igual
+      const aGuardar: Record<string, unknown> = { ...datos }
+      for (let falta = columnaFaltante(errGuardar, aGuardar); falta; falta = columnaFaltante(errGuardar, aGuardar)) {
+        delete aGuardar[falta]
         const r2 = perfil.id
-          ? await supabase.from('therapist_profiles').update(sinNuevas).eq('user_id', user.id).select('id')
-          : await supabase.from('therapist_profiles').insert(sinNuevas).select('id')
+          ? await supabase.from('therapist_profiles').update(aGuardar).eq('user_id', user.id).select('id')
+          : await supabase.from('therapist_profiles').insert(aGuardar).select('id')
         filas = r2.data; errGuardar = r2.error
       }
       if (errGuardar || !filas || filas.length === 0) {
@@ -1021,6 +1027,16 @@ export default function AjustesPage() {
   .pl-desc{font-size:10.5px;line-height:1.3}
   .pl-tilde{position:absolute;top:-7px;right:-7px;width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;box-shadow:0 3px 8px rgba(0,0,0,.25);animation:plAparece .2s ease}
   @keyframes plAparece{from{transform:scale(.5);opacity:0}to{transform:scale(1);opacity:1}}
+  .fe-opciones{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+  .fe-op{display:flex;flex-direction:column;gap:2px;padding:5px 5px 9px;border-radius:18px;border:2px solid var(--border-light);background:var(--bg-card);cursor:pointer;text-align:left;font-family:inherit;min-width:0;transition:border-color .2s,transform .12s}
+  .fe-op:active{transform:scale(.97)}
+  .fe-op.on{border-color:var(--accent)}
+  .fe-op:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  .fe-mini{position:relative;display:block;width:100%;aspect-ratio:4/5;max-height:170px;border-radius:13px;overflow:hidden;margin-bottom:6px;isolation:isolate}
+  .fe-tilde{position:absolute;top:6px;right:6px;width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;box-shadow:0 3px 8px rgba(0,0,0,.25);animation:plAparece .2s ease}
+  .fe-nombre{font-size:12.5px;font-weight:800;color:var(--text-primary);padding:0 4px;overflow-wrap:anywhere}
+  .fe-desc{font-size:10.5px;line-height:1.3;color:var(--text-muted);padding:0 4px}
+  @media(max-width:360px){.fe-opciones{gap:6px}.fe-nombre{font-size:11px}.fe-desc{display:none}}
   .pl-modo{display:inline-flex;gap:4px;padding:4px;border-radius:14px;background:var(--bg-input);border:0.5px solid var(--border-light)}
   .pl-modo button{display:inline-flex;align-items:center;gap:6px;padding:9px 16px;border-radius:11px;border:none;background:transparent;color:var(--text-muted);font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;transition:background .2s,color .2s}
   .pl-modo button.on{background:var(--bg-card);color:var(--text-primary);box-shadow:0 2px 8px rgba(0,0,0,.12)}
@@ -1174,19 +1190,22 @@ export default function AjustesPage() {
             {bloque('diseno', (<>
               <div className="pr-plantillas">
                 {PLANTILLAS.map(p => {
-                  const tm = temaPublico(p.id, perfil.template_modo || MODO_ANTERIOR[p.id])
+                  const modoP = modoValido(perfil.template_modo || MODO_ANTERIOR[p.id], p.id)
+                  const tm = temaPagina(p.id, modoP)
+                  const nombreP = nombrePlantilla(p.id, modoP) // Rosa en oscuro se llama Carmesí
+                  const muestras = [tm.banda, tm.acento, tm.label, tm.chip, tm.final]
                   const elegida = plantillaValida(perfil.template) === p.id
                   return (
                     <button type="button" key={p.id} className={`pl-op${elegida ? ' elegida' : ''}`} aria-pressed={elegida}
-                      onClick={() => { if (!elegida) { setPerfil({...perfil, template: p.id}); toast(`Elegiste ${p.nombre}. Se guarda solo.`, 'success') } }}
-                      style={{background: tm.bg, color: tm.cream, borderColor: elegida ? tm.acento : 'transparent'}}>
+                      onClick={() => { if (!elegida) { setPerfil({...perfil, template: p.id}); toast(`Elegiste ${nombreP}. Se guarda solo.`, 'success') } }}
+                      style={{background: tm.portada?.fondo || tm.bg, color: tm.cream, borderColor: elegida ? tm.acento : 'transparent'}}>
                       {elegida && <span className="pl-tilde" style={{background: tm.acento, color: tm.sobreAcento}}><Check size={12}/></span>}
                       <span className="pl-franja" style={{background: tm.banda}}>
                         <span className="pl-boton" style={{background: tm.acento}}/>
                       </span>
-                      <span className="pl-muestras">{p.muestra.slice(0, 5).map(c => <span key={c} style={{background: c}}/>)}</span>
-                      <span className="pl-nombre" style={{fontFamily: "'Cormorant Garamond', serif"}}>{p.nombre}</span>
-                      <span className="pl-desc" style={{color: tm.textDim}}>{p.desc}</span>
+                      <span className="pl-muestras">{muestras.map((c, i) => <span key={i} style={{background: c}}/>)}</span>
+                      <span className="pl-nombre" style={{fontFamily: "'Cormorant Garamond', serif"}}>{nombreP}</span>
+                      <span className="pl-desc" style={{color: tm.text}}>{nombreP === 'Carmesí' ? 'Intensa · Magnética' : p.desc}</span>
                     </button>
                   )
                 })}
@@ -1203,6 +1222,34 @@ export default function AjustesPage() {
                   )
                 })}
               </div>
+              {/* ESTILO DE FONDO (idea 2B). QUÉ HACE: 3 miniaturas con los colores de la plantilla elegida; tocar una la marca y
+                  se guarda sola con el resto. CÓMO SE ROMPE Y CÓMO SE EVITA: doble toque o 100 toques → si ya está elegida no hace
+                  nada y el autoguardado junta los cambios · valor guardado raro → Constelaciones · cambia la plantilla o el modo →
+                  las miniaturas se repintan al instante · imagen que no carga → queda el color de la plantilla · sin internet o sin
+                  columna → avisa el guardado de siempre y nada se pierde · celular chico → 3 columnas que se achican · teclado y
+                  lector → grupo de opciones con nombre · cuenta Emprende → no se muestra, su página no usa estos fondos. */}
+              {(() => {
+                const tm = temaPagina(perfil.template, perfil.template_modo, perfil.fondo_estilo)
+                if (!tm.portada) return null
+                return (<>
+                  <div className="pr-sub">Estilo de fondo</div>
+                  <div className="fe-opciones" role="radiogroup" aria-label="Estilo de fondo de tu página">
+                    {ESTILOS_FONDO.map(e => {
+                      const elegido = tm.estilo === e.id
+                      return (
+                        <button type="button" key={e.id} role="radio" aria-checked={elegido} className={`fe-op${elegido ? ' on' : ''}`}
+                          onClick={() => { if (!elegido) { setPerfil({...perfil, fondo_estilo: e.id}); toast(`Fondo ${e.nombre}. Se guarda solo.`, 'success') } }}>
+                          <span className="fe-mini" style={{background: tm.portada!.fondo}}><FondoPortada portada={tm.portada!} estilo={e.id} mini/>
+                            {elegido && <span className="fe-tilde" style={{background: tm.portada!.boton, color: tm.portada!.botonTxt}}><Check size={12}/></span>}
+                          </span>
+                          <span className="fe-nombre">{e.nombre}</span>
+                          <span className="fe-desc">{e.desc}</span>
+                        </button>
+                      )
+                    })}
+                  </div>
+                </>)
+              })()}
               {perfil.slug && slugPublicado && (
                 <a className="pr-btn" href={`/p/${slugPublicado}`} target="_blank" rel="noopener noreferrer" style={{marginTop:'12px'}}>Ver cómo queda mi página →</a>
               )}

@@ -12,6 +12,7 @@ import LatidoActividad from '@/components/LatidoActividad'
 import AvisoBlueHour from '@/components/AvisoBlueHour'
 import AvisoGoogle from '@/components/AvisoGoogle'
 import AvisoPlantillas from '@/components/AvisoPlantillas'
+import AvisoPortadas from '@/components/AvisoPortadas'
 import AvisoPromo from '@/components/promo/AvisoPromo'
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
@@ -90,6 +91,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         <AvisoBlueHour />
         <AvisoGoogle />
         <AvisoPlantillas />
+        <AvisoPortadas />
         <AvisoPromo />
       </div>
     </AppProvider>
