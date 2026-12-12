@@ -15,6 +15,8 @@ import { calcularAcceso } from '@/lib/acceso'
 import FondoPortada from '@/components/publica/FondoPortada'
 import { columnaFaltante } from '@/lib/columnasNuevas'
 import SeccionCard, { CSS_SECCIONES } from '@/components/ajustes/SeccionCard'
+import OrdenSecciones from '@/components/ajustes/OrdenSecciones'
+import { ordenValido, ordenParaGuardar, type IdOrdenable } from '@/lib/seccionesPagina'
 import LogoMini from '@/components/ajustes/LogoMini'
 import GaleriaSobreMi from '@/components/ajustes/GaleriaSobreMi'
 import { fotosValidas, medioValido, urlImagen, type FotoSobreMi, type MedioSobreMi } from '@/lib/galeria'
@@ -72,6 +74,7 @@ type Perfil = {
   como_funciona: ComoFunciona
   video_presentacion: string
   logo_url: string; sobre_mi_medio: MedioSobreMi; sobre_mi_fotos: FotoSobreMi[]
+  orden_secciones: IdOrdenable[]
   secciones: { sobre_mi: boolean; testimonios: boolean; faq: boolean; disponibilidad: boolean }
   faq: { pregunta: string; respuesta: string }[]
   mp_access_token: string
@@ -150,6 +153,9 @@ async function registroSW() {
 export default function AjustesPage() {
   const router = useRouter()
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const [abriendoPagina, setAbriendoPagina] = useState(false)
+  const abriendoRef = useRef(false)
+  const [ahoraRef] = useState(() => Date.now())
   const [tab, setTab] = useState<Tab>('pagina')
   const [loading, setLoading] = useState(true)
   const [errorCarga, setErrorCarga] = useState(false)
@@ -307,6 +313,7 @@ export default function AjustesPage() {
     como_funciona: COMO_FUNCIONA_DEFAULT,
     video_presentacion: '',
     logo_url: '', sobre_mi_medio: 'video', sobre_mi_fotos: [],
+    orden_secciones: ordenValido(null),
     secciones: { sobre_mi: true, testimonios: true, faq: false, disponibilidad: true },
     faq: [],
     mp_access_token: '',
@@ -405,6 +412,7 @@ export default function AjustesPage() {
         como_funciona: comoFuncionaValido(prof.como_funciona),
         video_presentacion: prof.video_presentacion || '',
         logo_url: urlImagen(prof.logo_url), sobre_mi_medio: medioValido(prof.sobre_mi_medio), sobre_mi_fotos: fotosValidas(prof.sobre_mi_fotos),
+        orden_secciones: ordenValido(prof.orden_secciones),
         secciones: prof.secciones || { sobre_mi: true, testimonios: true, faq: false, disponibilidad: true },
         faq: prof.faq || [],
         mp_access_token: cred?.access_token || prof.mp_access_token || '',
@@ -542,6 +550,7 @@ export default function AjustesPage() {
         como_funciona: perfil.como_funciona,
         video_presentacion: (perfil.video_presentacion || '').trim(),
         logo_url: urlImagen(perfil.logo_url), sobre_mi_medio: medioValido(perfil.sobre_mi_medio), sobre_mi_fotos: fotosValidas(perfil.sobre_mi_fotos),
+        orden_secciones: ordenParaGuardar(perfil.orden_secciones),
         secciones: perfil.secciones,
         faq: perfil.faq,
         mp_access_token: null,
@@ -816,6 +825,44 @@ export default function AjustesPage() {
     }
     setCopiado(true)
     setTimeout(() => setCopiado(false), 2500)
+  }
+
+  // "Ver mi página" desde el orden: abre la pestaña al toque (para que el navegador no la bloquee), guarda lo pendiente
+  // y recién ahí carga la página. Si no se pudo guardar, la cierra y avisa, así nunca ve una versión vieja sin saberlo.
+  async function verMiPagina() {
+    if (abriendoRef.current) return
+    abriendoRef.current = true // el candado es un ref: frena el segundo toque al instante
+    setTimeout(() => { if (!guardandoRef.current) abriendoRef.current = false }, 1000)
+    const sinGuardar = () => JSON.stringify(perfilActualRef.current) !== perfilGuardadoRef.current
+    const url = `/p/${slugPublicado}`
+    const pestana = window.open(sinGuardar() ? '' : url, '_blank')
+    if (!pestana) { toast('Tu navegador bloqueó la pestaña. Permití las ventanas de Luma y probá de nuevo.', 'error'); return }
+    if (!sinGuardar()) return
+    setAbriendoPagina(true)
+    try {
+      await guardar(true)
+      for (let i = 0; i < 24 && sinGuardar(); i++) await new Promise(ok => setTimeout(ok, 250))
+      if (!sinGuardar()) pestana.location.href = url
+      else { pestana.close(); toast('Todavía no pudimos guardar tus cambios. Revisá tu conexión y probá de nuevo.', 'error') }
+    } finally { abriendoRef.current = false; setAbriendoPagina(false) }
+  }
+
+  // qué secciones están prendidas y con datos (la misma regla que usa la página pública para mostrarlas)
+  const cambiarSeccion = (k: 'sobre_mi' | 'testimonios' | 'faq') => (v: boolean) => setPerfil(prev => ({ ...prev, secciones: { ...prev.secciones, [k]: v } }))
+  const tieneAccion = (b: { accion: string; url: string; curso_slug: string }) => b.accion === 'whatsapp' ? !!perfil.whatsapp : b.accion === 'curso' ? misCursos.some(c => c.slug === b.curso_slug) : !!b.url
+  const estadoSecciones = {
+    como_funciona: { activa: perfil.como_funciona.mostrar, completa: perfil.como_funciona.pasos.some(p => p.trim()), alCambiar: (v: boolean) => setPerfil(prev => ({ ...prev, como_funciona: { ...prev.como_funciona, mostrar: v } })) },
+    destacado: { activa: perfil.destacado.activa, completa: !!perfil.destacado.titulo.trim() && tieneAccion(perfil.destacado), alCambiar: (v: boolean) => setPerfil(prev => ({ ...prev, destacado: { ...prev.destacado, activa: v } })) },
+    reservas: { activa: true, completa: true },
+    sobre_mi: { activa: perfil.secciones.sobre_mi, completa: !!perfil.bio.trim() || perfil.valores.some(v => (v.name || '').trim()) || (perfil.sobre_mi_medio === 'fotos' ? perfil.sobre_mi_fotos.length > 0 : !!idYouTube(perfil.video_presentacion)), alCambiar: cambiarSeccion('sobre_mi') },
+    anuncio: { activa: perfil.anuncio.activa, completa: !!perfil.anuncio.titulo.trim() && new Date(perfil.anuncio.fecha || 0).getTime() > ahoraRef, alCambiar: (v: boolean) => setPerfil(prev => ({ ...prev, anuncio: { ...prev.anuncio, activa: v } })) },
+    // los audios se cargan aparte: acá no se sabe si hay, así que no se marca como incompleta
+    testimonios: { activa: perfil.secciones.testimonios, completa: true, alCambiar: cambiarSeccion('testimonios') },
+    faq: { activa: perfil.secciones.faq, completa: perfil.faq.some(f => (f.pregunta || '').trim()), alCambiar: cambiarSeccion('faq') },
+  }
+  function irASeccion(id: IdOrdenable) {
+    if (id === 'reservas') { irABloque('servicios'); return }
+    document.getElementById(`seccion-${id}`)?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' })
   }
 
   // interruptor reutilizable (mismo diseño que los de antes)
@@ -1278,6 +1325,9 @@ export default function AjustesPage() {
 
             {/* 5. SECCIONES */}
             {bloque('secciones', (<>
+              <OrdenSecciones orden={perfil.orden_secciones} estado={estadoSecciones} viendo={abriendoPagina}
+                alOrdenar={o => setPerfil(prev => ({ ...prev, orden_secciones: o }))} alVer={slugPublicado ? verMiPagina : undefined} irA={irASeccion}/>
+              <div className="pr-sub">Los datos de cada sección</div>
               {/* Cómo funciona */}
               <SeccionCard id="como_funciona" activa={perfil.como_funciona.mostrar} alCambiar={v => setPerfil({...perfil, como_funciona: {...perfil.como_funciona, mostrar: v}})}>
                     <div className="cf-pasos">

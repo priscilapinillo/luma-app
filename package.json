@@ -13,7 +13,8 @@
     "test:contenido-altar": "node --test lib/contenidoAltar.test.mjs",
     "test:estrategia": "node --test lib/estrategia.test.mjs",
     "test:plantillas": "node --test lib/plantillas.test.mjs",
-    "test:galeria": "node --test lib/galeria.test.mjs"
+    "test:galeria": "node --test lib/galeria.test.mjs",
+    "test:secciones": "node --test lib/seccionesPagina.test.mjs"
   },
   "dependencies": {
     "@breezystack/lamejs": "1.2.7",

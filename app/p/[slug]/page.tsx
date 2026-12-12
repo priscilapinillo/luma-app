@@ -10,6 +10,7 @@ import { temaPublico, temaPagina, degradePie, degradeLateral, idYouTube, comoFun
 import { fotosValidas, medioValido, urlImagen } from '@/lib/galeria'
 import GaleriaFotos from '@/components/publica/GaleriaFotos'
 import LogoBarra from '@/components/publica/LogoBarra'
+import { ordenValido, type IdOrdenable } from '@/lib/seccionesPagina'
 import AudioTestimonio, { type TestimonioAudio } from '@/components/AudioTestimonio'
 import CarruselDeslizable from '@/components/CarruselDeslizable'
 
@@ -23,6 +24,7 @@ type Terapeuta = {
   como_funciona?: { mostrar: boolean; pasos: string[] } | null
   video_presentacion?: string | null
   logo_url?: string | null; sobre_mi_medio?: string | null; sobre_mi_fotos?: unknown
+  orden_secciones?: unknown
   secciones?: { sobre_mi: boolean; testimonios: boolean; faq: boolean; disponibilidad: boolean }
   faq?: { pregunta: string; respuesta: string }[]
   valores?: { icon: string; name: string; desc: string }[]
@@ -813,9 +815,6 @@ export default function PaginaPublica({ params }: { params: Promise<{ slug: stri
   const comoFunciona = comoFuncionaValido(terapeuta.como_funciona)
   const pasosComo = comoFunciona.pasos.map(p => (p || '').trim()).filter(Boolean)
   const etiquetaFoto = (terapeuta.especialidad || '').split('·')[0].trim()
-  // franjas: cada sección visible alterna el fondo base con la franja de otro tono (nunca dos iguales seguidas)
-  let nFranja = 0
-  const franja = () => (nFranja++ % 2 === 0 ? 'franja franja-b' : 'franja')
   function armarHref(b: { accion: string; url: string; curso_slug: string; mensaje_whatsapp: string }) {
     if (b.accion === 'whatsapp') return waNumero ? `https://wa.me/${waNumero}${b.mensaje_whatsapp ? `?text=${encodeURIComponent(b.mensaje_whatsapp)}` : ''}` : ''
     if (b.accion === 'curso') return b.curso_slug && cursos.some(c => c.slug === b.curso_slug) ? `/p/${terapeuta!.slug}/cursos/${b.curso_slug}` : ''
@@ -830,6 +829,587 @@ export default function PaginaPublica({ params }: { params: Promise<{ slug: stri
   const mostrarAnuncio = !!(anuncio && anuncio.activa && anuncio.titulo && anuncioFechaOk)
   const anuncioHref = anuncio ? armarHref(anuncio) : ''
   const fechaAnuncioTexto = anuncio?.fecha ? new Date(anuncio.fecha).toLocaleString('es-AR', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) : ''
+
+  // ── secciones que se pueden ordenar (idea 11) ─────────────────────────────
+  // Cada una devuelve su contenido, o algo vacío si está apagada o sin datos. El orden lo decide ordenValido().
+  // Se mueven de verdad en la página (no con CSS), para que el teclado y los lectores de pantalla sigan el mismo orden.
+  const bloques: Record<IdOrdenable, React.ReactNode> = {
+    como_funciona: comoFunciona.mostrar && pasosComo.length > 0 && (
+          <section className="section">
+            <div className="section-label">Cómo funciona</div>
+            <div className="como-grid" style={{gridTemplateColumns:`repeat(${pasosComo.length}, minmax(0, 1fr))`}}>
+              {pasosComo.map((p, i) => (
+                <div key={i} className="como-paso">
+                  <span className="como-num">{i + 1}</span>
+                  <span className="como-txt">{p}</span>
+                </div>
+              ))}
+            </div>
+          </section>
+    ),
+
+    destacado: mostrarDestacado && dest && (
+        <section className="section">
+          <a className="dest-card" href={destHref}
+            {...(dest.accion === 'curso' ? {} : { target: '_blank', rel: 'noopener noreferrer' })}>
+<div className="dest-badge">{t.deco} {dest.etiqueta || 'Destacado'} {t.deco}</div>
+            <div className={dest.imagen_url ? 'dest-img' : 'dest-img dest-img-vacia'}>
+              {dest.imagen_url ? <img src={dest.imagen_url} alt={dest.titulo}/> : <span>{t.deco}</span>}
+            </div>
+            <div className="dest-body">
+            <h2 className="dest-titulo">{dest.titulo}</h2>
+            {dest.descripcion && <p className="dest-desc">{dest.descripcion}</p>}
+            <span className="hero-cta">{t.deco} {dest.texto_boton || 'Quiero saber más'}</span>
+            </div>
+          </a>
+        </section>
+    ),
+
+    // ── SECCIÓN RESERVA ── (siempre está: no se puede apagar)
+    reservas: (
+      <section className="section" ref={reservaRef}>
+        <div className="section-label">Servicios</div>
+        <h2 className="section-title">¿Cómo puedo acompañarte?</h2>
+        <p className="section-sub">Elegí el servicio que resuene con lo que necesitás hoy</p>
+        {(terapeuta.zona_horaria || terapeuta.moneda) && (
+  <div style={{fontSize:'11px',color:'var(--text-dim)',fontFamily:'var(--font-subtitle)',marginBottom:'16px',marginTop:'-8px',letterSpacing:'0.3px'}}>
+    Horarios y precios en zona horaria y moneda de {terapeuta.zona_horaria?.split('/')[1]?.replace(/_/g,' ') || 'Argentina'}
+  </div>
+)}
+
+        <div className="tabs-toggle">
+          <input type="radio" id="tab-servicios" name="tab" checked={tabActiva==='servicios'} onChange={() => setTabActiva('servicios')}/>
+          <label htmlFor="tab-servicios">Servicios</label>
+          <input type="radio" id="tab-cursos" name="tab" checked={tabActiva==='cursos'} onChange={() => setTabActiva('cursos')}/>
+          <label htmlFor="tab-cursos">Cursos</label>
+          <input type="radio" id="tab-links" name="tab" checked={tabActiva==='links'} onChange={() => setTabActiva('links')}/>
+          <label htmlFor="tab-links">Links</label>
+          <div className="tabs-glider"/>
+        </div>
+
+        <div style={{position:'relative',maxWidth:'420px',margin:'0 auto 24px'}}>
+          <input
+            type="text"
+            value={busqueda}
+            onChange={e => setBusqueda(e.target.value)}
+            placeholder="Buscar servicios, cursos o links..."
+            style={{width:'100%',padding:'12px 16px',borderRadius:'50px',border:'0.5px solid var(--border)',background:'var(--card-bg)',color:'var(--cream)',fontSize:'14px',fontFamily:'var(--font-body)',outline:'none'}}
+          />
+        </div>
+
+        {tabActiva === 'links' && (
+          !terapeuta.links || terapeuta.links.length === 0 ? (
+            <div className="links-placeholder">{t.deco} Todavía no hay links cargados {t.deco}</div>
+          ) : linksFiltrados.length === 0 ? (
+            <div className="links-placeholder">{t.deco} No se encontraron resultados {t.deco}</div>
+          ) : (
+            <div>
+              {linksFiltrados.map((link, i) => {
+                const IconComp = link.tipo === 'tiktok' ? Music2
+                : link.tipo === 'instagram' ? Camera
+                : link.tipo === 'podcast' ? Mic
+                : link.tipo === 'youtube' ? PlayCircle
+                : link.tipo === 'descargable' ? FileDown
+                : LinkIcon
+                return (
+                  <a key={i} className="link-card" href={link.url} target="_blank" rel="noopener noreferrer">
+                    <div className="link-icono-wrap"><div className="link-icono"><IconComp size={30} color="color-mix(in srgb, var(--accent) 85%, black)"/></div></div>
+                    <div className="link-body">
+                      <div className="link-tipo">{link.tipo}</div>
+                      <div className="link-titulo">{link.titulo}</div>
+                      {link.descripcion && <div className="link-desc">{link.descripcion}</div>}
+                      <div className="link-btn">{t.deco} Ir</div>
+                    </div>
+                  </a>
+                )
+              })}
+            </div>
+          )
+        )}
+
+{tabActiva === 'cursos' && (
+          cursos.length === 0 ? (
+            <div style={{textAlign:'center',color:'var(--text-dim)',padding:'40px',fontFamily:'var(--font-subtitle)',fontSize:'16px'}}>
+              Próximamente disponibles {t.deco}
+            </div>
+          ) : cursosFiltrados.length === 0 ? (
+            <div style={{textAlign:'center',color:'var(--text-dim)',padding:'40px',fontFamily:'var(--font-subtitle)',fontSize:'16px'}}>
+              No se encontraron resultados {t.deco}
+            </div>
+          ) : (<>
+            <div className="cursos-mobile">
+              {cursosFiltrados.map(c => (
+                <a key={c.id} className="curso-card" href={linkCurso(c.slug)} style={{backgroundImage: c.imagen_url ? `url(${c.imagen_url})` : undefined}}>
+                  <div className="curso-overlay"/>
+                  {c.tipo === 'descargable' ? <div className="curso-badge">Descargable</div> : c.nivel && <div className="curso-badge">{c.nivel}</div>}
+                  <div className="curso-h2">{c.titulo}</div>
+                  {c.descripcion_corta && <div className="curso-desc">{c.descripcion_corta}</div>}
+                  <div className="curso-bottom">
+                  <div className="curso-precio">{!ventasAbiertas ? 'No disponible por ahora' : c.precio != null && Number(c.precio) === 0 ? 'Gratis' : `$${c.precio?.toLocaleString()}`}{ventasAbiertas && hayUSD && Number((c as any).precio_usd) > 0 && Number(c.precio) !== 0 && <span className="curso-precio-usd"> · USD {Number((c as any).precio_usd).toLocaleString('es-AR')}</span>}</div>
+                    <div className="curso-btn">{t.deco} Ver detalle</div>
+                  </div>
+                </a>
+              ))}
+            </div>
+
+            <div className="cursos-desktop">
+              {cursosFiltrados.slice(cursoPageIdx*3, cursoPageIdx*3+3).map(c => (
+                <a key={c.id} className="curso-card" href={linkCurso(c.slug)} style={{backgroundImage: c.imagen_url ? `url(${c.imagen_url})` : undefined}}>
+                  <div className="curso-overlay"/>
+                  {c.tipo === 'descargable' ? <div className="curso-badge">Descargable</div> : c.nivel && <div className="curso-badge">{c.nivel}</div>}
+                  <div className="curso-h2">{c.titulo}</div>
+                  {c.descripcion_corta && <div className="curso-desc">{c.descripcion_corta}</div>}
+                  <div className="curso-bottom">
+                  <div className="curso-precio">{!ventasAbiertas ? 'No disponible por ahora' : c.precio != null && Number(c.precio) === 0 ? 'Gratis' : `$${c.precio?.toLocaleString()}`}{ventasAbiertas && hayUSD && Number((c as any).precio_usd) > 0 && Number(c.precio) !== 0 && <span className="curso-precio-usd"> · USD {Number((c as any).precio_usd).toLocaleString('es-AR')}</span>}</div>
+                    <div className="curso-btn">{t.deco} Ver detalle</div>
+                  </div>
+                </a>
+              ))}
+            </div>
+            {cursosFiltrados.length > 3 && (
+              <div className="cursos-dots">
+                {Array.from({length: Math.ceil(cursosFiltrados.length/3)}).map((_,i) => (
+                  <button key={i} className={`cursos-dot${cursoPageIdx===i?' act':''}`} onClick={() => setCursoPageIdx(i)}/>
+                ))}
+              </div>
+            )}
+          </>)
+        )}
+
+{tabActiva === 'servicios' && (
+        servicios.length === 0 ? (
+          <div style={{textAlign:'center',color:'var(--text-dim)',padding:'40px',fontFamily:'var(--font-subtitle)',fontSize:'16px'}}>
+            Próximamente disponibles {t.deco}
+          </div>
+        ) : serviciosFiltrados.length === 0 ? (
+          <div style={{textAlign:'center',color:'var(--text-dim)',padding:'40px',fontFamily:'var(--font-subtitle)',fontSize:'16px'}}>
+            No se encontraron resultados {t.deco}
+          </div>
+        ) : (
+          <div className="serv-list">
+            {serviciosFiltrados.map(s => (
+              <div key={s.id} className={`serv-card${servicioSel?.id===s.id?' sel':''}`} 
+              onClick={() => entregasLlenas && s.tipo_servicio === 'entrega' ? null : abrirModal(s)}
+              style={{cursor: entregasLlenas && s.tipo_servicio === 'entrega' ? 'default' : 'pointer'}}>
+                <div className="serv-tipo">{s.tipo_servicio === 'entrega' ? `⏳ Entrega en ${s.plazo_horas}hs` : '🔴 Sesión en vivo'}</div>
+                <div className="serv-nombre">{s.nombre}</div>
+                <div className="serv-desc">{s.descripcion?.slice(0,120)}{(s.descripcion?.length ?? 0) > 120 ? '...' : ''}</div>
+                <div className="serv-footer">
+                  <div>
+                  <div className="serv-precio">{SIMBOLOS_MONEDA[terapeuta.moneda || 'ARS'] || '$'} {s.precio_base.toLocaleString()}</div>
+                    {s.precio_usd && (
+                      <div style={{fontSize:'12px',color:'var(--text-dim)',fontFamily:'var(--font-subtitle)',marginTop:'2px'}}>
+                        USD {s.precio_usd}
+                      </div>
+                    )}
+                    {s.tipo_servicio === 'entrega'
+                      ? <div className="serv-meta">📦 Recibís en {s.plazo_horas}hs</div>
+                      : <div className="serv-meta"><Clock size={10}/>{s.duracion_estimada} min</div>}
+                  </div>
+                  {entregasLlenas && s.tipo_servicio === 'entrega'
+  ? <span style={{fontSize:'11px',color:'var(--text-dim)',fontFamily:'var(--font-subtitle)',fontWeight:600,letterSpacing:'1px'}}>Sin disponibilidad</span>
+  : <button className="serv-btn">Ver detalles</button>}
+                </div>
+              </div>
+            ))}
+          </div>
+        ))}
+
+        {/* HORARIOS — solo para sesiones en vivo */}
+        {paso >= 1 && paso < 3 && servicioSel && servicioSel.tipo_servicio !== 'entrega' && !enviado && secciones.disponibilidad && (
+          <div ref={horariosRef} style={{marginTop:'32px'}}>
+            <div className="section-label" style={{marginBottom:'16px'}}>Próximos turnos disponibles</div>
+            {!mostrarCalFull ? (<>
+              <div className="dias-scroll">
+                {diasSel.map((d,i) => (
+                  <div key={i} className={`dia-pill${diaActivoIdx===i?' act':''}${diaCompleto(formatDate(d))?' lleno':''}`}
+                    onClick={() => { setDiaActivoIdx(i); setFechaSel(formatDate(d)); setHoraSel('') }}>
+                    <div className="dia-pill-dia">{DIAS_CORTO[d.getDay()]}</div>
+                    <div className="dia-pill-num">{d.getDate()}</div>
+                    {diaCompleto(formatDate(d)) && <div className="dia-pill-lleno">Completo</div>}
+                  </div>
+                ))}
+              </div>
+              {fechaSel && (
+                <div className="horas-grid">
+                  {horariosDisponibles(fechaSel).length === 0
+                    ? (() => {
+                        const lleno = diaCompleto(fechaSel)
+                        const idxProx = diasSel.findIndex(d => formatDate(d) > fechaSel && horariosDisponibles(formatDate(d)).length > 0)
+                        return (
+                          <div style={{gridColumn:'1/-1',textAlign:'center',color:'var(--text-dim)',fontSize:'13px',padding:'16px',fontFamily:'var(--font-subtitle)',lineHeight:1.5}}>
+                            {lleno ? 'Este día ya está completo.' : 'No hay horarios disponibles este día.'} Probá con otra fecha.
+                            {idxProx >= 0 && (
+                              <button onClick={() => { setDiaActivoIdx(idxProx); setFechaSel(formatDate(diasSel[idxProx])); setHoraSel('') }}
+                                style={{display:'block',margin:'12px auto 0',padding:'10px 16px',borderRadius:'10px',border:'0.5px solid var(--border)',background:'var(--card-bg)',color:'var(--cream)',fontSize:'12px',fontWeight:600,cursor:'pointer',fontFamily:'inherit',minHeight:'44px'}}>
+                                Ver el próximo día con lugar: {DIAS_CORTO[diasSel[idxProx].getDay()]} {diasSel[idxProx].getDate()}
+                              </button>
+                            )}
+                          </div>
+                        )
+                      })()
+                    : horariosDisponibles(fechaSel).map(h => (
+                      <button key={h} className={`hora-btn${horaSel===h?' sel':''}`}
+                        onClick={() => { setHoraSel(h); setPaso(3); setTimeout(() => formularioRef.current?.scrollIntoView({behavior:'smooth',block:'nearest'}), 100) }}>{h}</button>
+                    ))}
+                </div>
+              )}
+              <button onClick={() => setMostrarCalFull(true)}
+                style={{marginTop:'16px',width:'100%',padding:'10px',background:'transparent',border:'0.5px solid var(--border)',color:'var(--text-dim)',borderRadius:'10px',fontSize:'12px',letterSpacing:'2px',textTransform:'uppercase',cursor:'pointer',fontFamily:'var(--font-subtitle)',fontWeight:600,minHeight:'44px'}}>
+                Ver calendario completo
+              </button>
+            </>) : (
+              <div className="cal-full">
+                <div className="cal-nav">
+                  <button className="cal-nav-btn" onClick={() => { const d=new Date(mesBase);d.setMonth(d.getMonth()-1);setMesBase(d) }}><ChevronLeft size={12}/></button>
+                  <div className="cal-mes-lbl">{MESES[mesBase.getMonth()]} {mesBase.getFullYear()}</div>
+                  <button className="cal-nav-btn" onClick={() => { const d=new Date(mesBase);d.setMonth(d.getMonth()+1);setMesBase(d) }}><ChevronRight size={12}/></button>
+                </div>
+                <div className="cal-grid">
+                  {DIAS_CORTO.map(d => <div key={d} className="cal-hdr">{d}</div>)}
+                  {diasDelMes().map((dia,i) => {
+                    if (!dia) return <div key={`v${i}`} className="cal-dia"/>
+                    const f = formatDate(dia)
+                    const disp = diaDisponible(dia)
+                    const pas = dia < new Date(new Date().setHours(0,0,0,0))
+                    return (
+                      <div key={i} className={`cal-dia${f===fechaSel?' sel-d':disp&&!pas?' disp':pas?' pasado':''}`}
+                        onClick={() => { if(!disp||pas) return;setFechaSel(f); setHoraSel(''); setMostrarCalFull(false);
+                          const idx = diasSel.findIndex(d => formatDate(d) === f);
+                          if (idx >= 0) setDiaActivoIdx(idx);}}>
+                        {dia.getDate()}
+                      </div>
+                    )
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* FORMULARIO */}
+        {paso >= 3 && fechaSel && horaSel && !enviado && (
+          <div className="form-wrap" ref={formularioRef}>
+            <div style={{height:'1px',background:'var(--border)',margin:'28px 0'}}/>
+            <div className="section-label" style={{marginBottom:'20px'}}>Tus datos</div>
+
+            <div className="field">
+              <label>Nombre completo</label>
+              <input placeholder="Ej: María López" value={form.nombre} onChange={e => setForm({...form,nombre:e.target.value})}/>
+            </div>
+            <div className="field">
+              <label>WhatsApp</label>
+              <input placeholder="Ej: 5492236789012" value={form.whatsapp} onChange={e => setForm({...form,whatsapp:e.target.value})}/>
+              <div className="field-hint">Incluí el código de país sin el + · Ej: 5492236789012 (Argentina)</div>
+            </div>
+            <div className="field">
+              <label>¿Qué querés trabajar? (opcional)</label>
+              <textarea placeholder="Contanos un poco sobre lo que querés consultar..."
+                value={form.mensaje} onChange={e => setForm({...form,mensaje:e.target.value})}/>
+            </div>
+
+            {/* RESUMEN + BOTONES — aparecen cuando nombre y whatsapp están completos */}
+            {formularioListo && (<>
+              <div className="resumen">
+                <div className="resumen-row"><span className="resumen-lbl">Servicio</span><span className="resumen-val">{servicioSel?.nombre}</span></div>
+                {servicioSel?.tipo_servicio !== 'entrega' && <>
+                  <div className="resumen-row"><span className="resumen-lbl">Fecha</span><span className="resumen-val">{new Date(fechaSel+'T12:00:00').toLocaleDateString('es-AR',{weekday:'long',day:'numeric',month:'long'})}</span></div>
+                  <div className="resumen-row"><span className="resumen-lbl">Hora</span><span className="resumen-val">{horaSel} hs</span></div>
+                </>}
+                {servicioSel?.tipo_servicio === 'entrega' && (
+                  <div className="resumen-row"><span className="resumen-lbl">Entrega estimada</span><span className="resumen-val">En {servicioSel.plazo_horas}hs</span></div>
+                )}
+                {cupon && (
+                  <div className="resumen-row"><span className="resumen-lbl">Cupón {cupon.codigo} (−{cupon.porcentaje}%)</span>
+                    <span className="resumen-val" style={{textDecoration:'line-through',opacity:0.6}}>{enUSD ? `USD ${servicioSel?.precio_usd}` : `$${servicioSel?.precio_base.toLocaleString()}`}</span></div>
+                )}
+                <div className="resumen-row"><span className="resumen-lbl">Total</span><span className="resumen-total">{enUSD ? `USD ${precioUSDFinal}` : `$${precioARS.toLocaleString('es-AR')}`}</span></div>
+              </div>
+
+              {Number(servicioSel?.precio_base) > 0 && (
+                <div className="field" style={{marginTop:'-4px'}}>
+                  <label>¿Tenés un cupón?</label>
+                  <div style={{display:'flex',gap:'8px'}}>
+                    <input value={cuponTexto} placeholder="Ej: LUNA20" disabled={!!cupon} style={{flex:1,textTransform:'uppercase',letterSpacing:'1px'}}
+                      onChange={e => { setCuponTexto(e.target.value); setCuponError('') }}
+                      onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); aplicarCupon() } }}/>
+                    {cupon
+                      ? <button type="button" onClick={quitarCupon} style={{padding:'0 14px',borderRadius:'12px',border:'1px solid var(--border)',background:'transparent',color:'var(--cream)',fontSize:'13px',fontWeight:600,cursor:'pointer',fontFamily:'inherit',minHeight:'44px'}}>Quitar</button>
+                      : <button type="button" onClick={() => aplicarCupon()} disabled={!cuponTexto.trim() || validandoCupon} style={{padding:'0 14px',borderRadius:'12px',border:'1px solid var(--border)',background:'transparent',color:'var(--cream)',fontSize:'13px',fontWeight:600,cursor:'pointer',fontFamily:'inherit',minHeight:'44px'}}>{validandoCupon ? '...' : 'Aplicar'}</button>}
+                  </div>
+                  {cupon && <div className="field-hint" style={{color:'#34D399'}}>Cupón aplicado al total: −{cupon.porcentaje}%</div>}
+                  {cuponError && <div className="field-hint" style={{color:'#F87171'}}>{cuponError}</div>}
+                </div>
+              )}
+
+              {errorMsg && <div className="error-msg">{errorMsg}</div>}
+
+              {/* CASO 0: paga en dólares (formas que configuró la terapeuta) */}
+              {enUSD && (<>
+                <div className="section-label" style={{marginBottom:'12px',justifyContent:'flex-start'}}>Pagá en dólares</div>
+                <div className="transferencia-datos">
+                  {terapeuta.usd_link && (
+                    <div style={{marginBottom:'12px'}}>
+                      <div className="transferencia-titulo">Link de pago</div>
+                      <a className="confirmar-btn" style={{display:'flex',alignItems:'center',justifyContent:'center',textDecoration:'none',marginTop:'8px'}}
+                        href={/^https?:\/\//i.test(terapeuta.usd_link) ? terapeuta.usd_link : `https://${terapeuta.usd_link}`} target="_blank" rel="noopener noreferrer">
+                        Pagar USD {precioUSDFinal} ↗
+                      </a>
+                    </div>
+                  )}
+                  {terapeuta.usd_cuenta && (
+                    <div style={{marginBottom:'12px'}}>
+                      <div className="transferencia-titulo">Datos de cuenta</div>
+                      <div className="transferencia-instrucciones" style={{whiteSpace:'pre-line'}}>{terapeuta.usd_cuenta}</div>
+                    </div>
+                  )}
+                  {terapeuta.usd_usdt && (
+                    <div>
+                      <div className="transferencia-titulo">USDT{terapeuta.usd_usdt_red ? ` · red ${terapeuta.usd_usdt_red}` : ''}</div>
+                      <div className="transferencia-val" style={{fontSize:'12px',wordBreak:'break-all',margin:'6px 0'}}>{terapeuta.usd_usdt}</div>
+                      <button type="button" style={{width:'100%',padding:'11px',borderRadius:'12px',border:'1px solid var(--border)',background:'transparent',color:'var(--cream)',fontSize:'13px',fontWeight:600,cursor:'pointer',fontFamily:'inherit',minHeight:'44px'}}
+                        onClick={() => navigator.clipboard?.writeText(terapeuta.usd_usdt || '').then(() => toast('Dirección copiada'), () => toast('No se pudo copiar: copiala a mano', 'error'))}>
+                        Copiar dirección
+                      </button>
+                      {terapeuta.usd_usdt_red && <div className="field-hint" style={{marginTop:'6px'}}>Enviá solo por la red {terapeuta.usd_usdt_red}: si usás otra, el pago se pierde.</div>}
+                    </div>
+                  )}
+                </div>
+                <div className="field-hint" style={{margin:'10px 0 12px',lineHeight:1.5}}>
+                  1. Pagá USD {precioUSDFinal} con alguna de estas formas. 2. Volvé acá y tocá «Ya pagué»: tu turno queda reservado mientras {terapeuta.nombre_profesional} confirma el pago.
+                </div>
+                <button className="confirmar-btn" onClick={confirmarUSD} disabled={enviandoUSD}>
+                  {enviandoUSD ? `${t.deco} Reservando...` : `${t.deco} Ya pagué`}
+                </button>
+                {terapeuta.whatsapp && (
+                  <a className="field-hint" style={{display:'block',textAlign:'center',marginTop:'10px',textDecoration:'underline'}} target="_blank" rel="noopener noreferrer"
+                    href={`https://wa.me/${terapeuta.whatsapp.replace(/\D/g,'').replace(/^0+/,'')}?text=${encodeURIComponent(`Hola! Tengo una duda para pagar ${servicioSel?.nombre} en dólares.`)}`}>
+                    ¿Dudas? Escribile por WhatsApp
+                  </a>
+                )}
+              </>)}
+
+              {/* CASO 1: requiere pago (sena o completo) */}
+              {requierePago && !enUSD && (<>
+                <div className="section-label" style={{marginBottom:'12px',justifyContent:'flex-start'}}>¿Cómo querés pagar?</div>
+                <div className="metodo-pago-wrap">
+                  {mostrarMP && (
+                  <div className={`metodo-pago-opt${metodoPago==='mp'?' sel':''}`}
+                    onClick={() => setMetodoPago('mp')}>
+                    <div className="metodo-radio">{metodoPago==='mp' && <div className="metodo-radio-inner"/>}</div>
+                    <div>
+                      <div className="metodo-label">💳 Mercado Pago</div>
+                      <div className="metodo-sub">Pagá con tarjeta, débito o saldo MP</div>
+                    </div>
+                  </div>
+                  )}
+                  {mostrarTransferencia && (
+                    <div className={`metodo-pago-opt${metodoPago==='transferencia'?' sel':''}`}
+                      onClick={() => setMetodoPago('transferencia')}>
+                      <div className="metodo-radio">{metodoPago==='transferencia' && <div className="metodo-radio-inner"/>}</div>
+                      <div>
+                        <div className="metodo-label">🏦 Transferencia bancaria</div>
+                        <div className="metodo-sub">Transferí y enviá el comprobante por WhatsApp</div>
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* TRANSFERENCIA seleccionada */}
+                {metodoPago === 'transferencia' && (<>
+                  <div className="transferencia-datos">
+                    <div className="transferencia-titulo">Datos para transferir</div>
+                    <div className="transferencia-row"><span className="transferencia-lbl">Monto</span><span className="transferencia-val">${precioARS.toLocaleString('es-AR')}{cupon ? ` (con ${cupon.codigo})` : ''}</span></div>
+                    {terapeuta.alias_pago && <div className="transferencia-row"><span className="transferencia-lbl">Alias</span><span className="transferencia-val">{terapeuta.alias_pago}</span></div>}
+                    {terapeuta.cbu && <div className="transferencia-row"><span className="transferencia-lbl">CBU</span><span className="transferencia-val" style={{fontSize:'12px'}}>{terapeuta.cbu}</span></div>}
+                    {terapeuta.titular_cuenta && <div className="transferencia-row"><span className="transferencia-lbl">Titular</span><span className="transferencia-val">{terapeuta.titular_cuenta}</span></div>}
+                    {terapeuta.banco && <div className="transferencia-row"><span className="transferencia-lbl">Banco</span><span className="transferencia-val">{terapeuta.banco}</span></div>}
+                    {terapeuta.instrucciones_pago && <div className="transferencia-instrucciones">{terapeuta.instrucciones_pago}</div>}
+                  </div>
+                  <button className="confirmar-btn" onClick={confirmarTransferencia} disabled={enviandoTransferencia}>
+                    {enviandoTransferencia ? `${t.deco} Confirmando...` : `${t.deco} Ya realicé el pago`}
+                  </button>
+                </>)}
+
+                {/* MP seleccionado */}
+                {metodoPago === 'mp' && (<>
+                  {mpError && <div className="error-msg">{mpError}</div>}
+                  {mpError && !mostrarTransferencia && terapeuta.whatsapp && (
+                    <a className="wsp-btn" style={{width:'100%',justifyContent:'center',marginBottom:'12px'}} target="_blank" rel="noopener noreferrer"
+                      href={`https://wa.me/${terapeuta.whatsapp.replace(/\D/g,'').replace(/^0+/,'')}?text=${encodeURIComponent(`Hola! Quiero reservar ${servicioSel?.nombre || 'un turno'}${horaSel ? ` el ${fechaSel} a las ${horaSel}hs` : ''} pero no pude pagar con Mercado Pago.`)}`}>
+                      💬 Coordinar por WhatsApp
+                    </a>
+                  )}
+                  <button className="confirmar-btn" onClick={prepararMP} disabled={preparandoMP}>
+                    {preparandoMP ? `${t.deco} Preparando pago...` : `${t.deco} Pagar con Mercado Pago`}
+                  </button>
+                </>)}
+
+                {/* ningún método seleccionado */}
+                {!metodoPago && (
+                  <div style={{fontSize:'13px',color:'var(--text-dim)',textAlign:'center',fontFamily:'var(--font-subtitle)',padding:'8px 0'}}>
+                    Elegí cómo querés pagar para continuar
+                  </div>
+                )}
+              </>)}
+
+              {/* CASO 2: reserva libre (sin pago) */}
+              {!requierePago && !enUSD && (
+                <button className="confirmar-btn" onClick={confirmarReservaLibre} disabled={enviando}>
+                  {enviando ? `${t.deco} Confirmando...` : `${t.deco} Confirmar reserva`}
+                </button>
+              )}
+            </>)}
+          </div>
+        )}
+
+        {/* ÉXITO */}
+        {enviado && (
+          <div className="exito-wrap">
+            <div className="exito-circle"><Check size={36} color="white"/></div>
+            <h2 className="exito-title">
+              {metodoPago === 'transferencia' || enUSD ? '¡Reserva recibida!' : '¡Reserva confirmada!'}
+            </h2>
+            <p className="exito-sub">
+              {enUSD
+                ? <>Tu turno de <em>{servicioSel?.nombre}</em> quedó reservado. {terapeuta.nombre_profesional} confirma tu pago en dólares y te avisa.</>
+                : metodoPago === 'transferencia'
+                ? <>Tu reserva de <em>{servicioSel?.nombre}</em> fue registrada. Una vez que confirmemos tu pago, te vamos a avisar por WhatsApp.</>
+                : <>Tu sesión de <em>{servicioSel?.nombre}</em> quedó agendada. {terapeuta.nombre_profesional} se va a contactar con vos pronto.</>}
+            </p>
+            {metodoPago === 'transferencia' && terapeuta.whatsapp && (
+  <a className="wsp-btn" style={{marginBottom:'12px'}}
+    href={`https://wa.me/${terapeuta.whatsapp.replace(/\D/g,'').replace(/^0+/,'')}?text=${encodeURIComponent(
+      servicioSel?.tipo_servicio === 'entrega'
+        ? `Hola! Te envío el comprobante de pago por mi pedido de ${servicioSel?.nombre}. 🧾`
+        : `Hola! Te envío el comprobante de pago por mi reserva de ${servicioSel?.nombre} el ${fechaSel} a las ${horaSel}hs. 🧾`
+    )}`}
+    target="_blank" rel="noopener noreferrer">
+    📎 Enviar comprobante por WhatsApp
+  </a>
+)}
+            {terapeuta.whatsapp && (
+              <a className="wsp-btn" href={`https://wa.me/${terapeuta.whatsapp.replace(/\D/g,'').replace(/^0+/,'')}`} target="_blank" rel="noopener noreferrer">
+                💬 Escribir por WhatsApp
+              </a>
+            )}
+          </div>
+        )}
+      </section>
+    ),
+
+    sobre_mi: secciones.sobre_mi && (bioReal || valoresReales.length > 0 || videoId || fotosSobreMi.length > 0) && (
+        <section className="section">
+          <div className="section-label">Sobre mí</div>
+          <h2 className="section-title">Mi propósito</h2>
+          <div className="sobre-card">
+            {bioReal && (
+            <p style={{fontSize:'15px',lineHeight:'1.9',color:'var(--text)',fontFamily:'var(--font-subtitle)',fontWeight:400,marginBottom:'8px',whiteSpace:'pre-line'}}>
+              {terapeuta.bio}
+            </p>
+            )}
+            {valoresReales.length > 0 && <div className="sobre-values">
+              {valoresReales.map((v, i) => (
+                <div key={i} className="sobre-val">
+                  <div className="sobre-val-icon">{v.icon}</div>
+                  <div className="sobre-val-name">{v.name}</div>
+                  <div className="sobre-val-desc">{v.desc}</div>
+                </div>
+              ))}
+            </div>}
+            {videoId && (
+              <div className="video-pres">
+                <iframe src={`https://www.youtube-nocookie.com/embed/${videoId}?rel=0&modestbranding=1&playsinline=1`}
+                  title={`Video de presentación de ${terapeuta.nombre_profesional || 'la terapeuta'}`} loading="lazy"
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                  referrerPolicy="strict-origin-when-cross-origin" allowFullScreen/>
+              </div>
+            )}
+            {fotosSobreMi.length > 0 && (
+              <GaleriaFotos fotos={fotosSobreMi} nombre={terapeuta.nombre_profesional || 'la terapeuta'}
+                colores={{ fondo: t.bg, superficie: t.superficie, texto: t.cream, acento: t.acento, sobreAcento: t.sobreAcento, foto: t.foto }}/>
+            )}
+          </div>
+        </section>
+    ),
+
+    anuncio: mostrarAnuncio && anuncio && (
+        <section className="section">
+          <div className="anuncio-card">
+            {anuncio.etiqueta && <div className="dest-etiqueta">{t.deco} {anuncio.etiqueta}</div>}
+            <h2 className="dest-titulo">{anuncio.titulo}</h2>
+            {anuncio.descripcion && <p className="dest-desc" style={{marginBottom:'12px'}}>{anuncio.descripcion}</p>}
+            <div className="anuncio-fecha">{fechaAnuncioTexto} hs</div>
+            <ContadorAnuncio fecha={anuncio.fecha}/>
+            {anuncioHref && (
+              <a className="hero-cta" href={anuncioHref}
+                {...(anuncio.accion === 'curso' ? {} : { target: '_blank', rel: 'noopener noreferrer' })}>
+                {t.deco} {anuncio.texto_boton || 'Quiero mi lugar'}
+              </a>
+            )}
+          </div>
+        </section>
+    ),
+
+    testimonios: secciones.testimonios && (testiReales.length > 0 || audiosTesti.length > 0) && (
+        <section className="section">
+          <div className="section-label">Testimonios</div>
+          <h2 className="section-title">Lo que dicen</h2>
+          {audiosTesti.length > 0 && (
+            <div style={{marginBottom: testiReales.length > 0 ? '20px' : 0}}>
+              <CarruselDeslizable etiqueta="Testimonios en audio">
+                {audiosTesti.slice(0, ventasAbiertas ? 15 : 3).map(a => (
+                  <AudioTestimonio key={a.id} t={a} colores={{ fondo: t.superficie, texto: t.cream, suave: t.text, acento: t.acento, sobreAcento: t.sobreAcento, ondaOff: t.ondaOff, chip: t.chip, chipTxt: t.chipTxt, titulo: t.fontTitle }}/>
+                ))}
+              </CarruselDeslizable>
+            </div>
+          )}
+          {testiReales.length > 0 && (<>
+
+          <div className="testi-card">
+            <div className="testi-quote">"</div>
+            <p className="testi-texto">{testiReales[testiIdx]?.texto}</p>
+            <div className="testi-nombre">— {testiReales[testiIdx]?.nombre}</div>
+          </div>
+          <div style={{display:'flex',alignItems:'center',justifyContent:'center',gap:'12px',marginTop:'16px'}}>
+            <button
+              onClick={() => setTestiIdx(i => Math.max(0, i-1))}
+              disabled={testiIdx === 0}
+              style={{width:'32px',height:'32px',borderRadius:'50%',border:'0.5px solid var(--border)',background:'var(--card-bg)',color:'var(--primary)',cursor:'pointer',display:'flex',alignItems:'center',justifyContent:'center',opacity:testiIdx===0?0.3:1,fontSize:'16px',transition:'all 0.2s'}}>
+              ‹
+            </button>
+            <div style={{display:'flex',gap:'8px',alignItems:'center'}}>
+              {testiReales.map((_,i) => (
+                <div key={i} className={`testi-dot${testiIdx===i?' act':''}`} onClick={() => setTestiIdx(i)}/>
+              ))}
+            </div>
+            <button
+              onClick={() => setTestiIdx(i => Math.min(testiReales.length - 1, i+1))}
+              disabled={testiIdx === testiReales.length - 1}
+              style={{width:'32px',height:'32px',borderRadius:'50%',border:'0.5px solid var(--border)',background:'var(--card-bg)',color:'var(--primary)',cursor:'pointer',display:'flex',alignItems:'center',justifyContent:'center',opacity:testiIdx===testiReales.length-1?0.3:1,fontSize:'16px',transition:'all 0.2s'}}>
+              ›
+            </button>
+          </div>
+                  </>)}
+        </section>
+    ),
+
+    faq: secciones.faq && faqItems.length > 0 && (
+        <section className="section">
+          <div className="section-label">FAQ</div>
+          <h2 className="section-title">Preguntas frecuentes</h2>
+          {faqItems.map((item, i) => (
+            <div key={i} className="faq-item">
+              <div className="faq-pregunta" onClick={() => setFaqAbierto(faqAbierto === i ? null : i)}>
+                <span>{item.pregunta}</span>
+                <span style={{fontSize:'18px',color:'var(--primary)'}}>{faqAbierto === i ? '−' : '+'}</span>
+              </div>
+              {faqAbierto === i && <div className="faq-respuesta">{item.respuesta}</div>}
+            </div>
+          ))}
+        </section>
+    ),
+  }
 
   // ── render principal ──────────────────────────────────────────────────────
 
@@ -1343,587 +1923,12 @@ export default function PaginaPublica({ params }: { params: Promise<{ slug: stri
         <div className="hero-scroll"><ChevronDown size={20}/></div>
       </section>
 
-      {comoFunciona.mostrar && pasosComo.length > 0 && (
-        <div className={franja()}>
-          <section className="section">
-            <div className="section-label">Cómo funciona</div>
-            <div className="como-grid" style={{gridTemplateColumns:`repeat(${pasosComo.length}, minmax(0, 1fr))`}}>
-              {pasosComo.map((p, i) => (
-                <div key={i} className="como-paso">
-                  <span className="como-num">{i + 1}</span>
-                  <span className="como-txt">{p}</span>
-                </div>
-              ))}
-            </div>
-          </section>
+      {/* las secciones, en el orden que eligió en Ajustes. Solo cuentan las visibles, así los fondos siempre alternan */}
+      {ordenValido(terapeuta.orden_secciones).filter(id => bloques[id]).map((id, n) => (
+        <div key={id} className={n % 2 === 0 ? 'franja franja-b' : 'franja'}>
+          {bloques[id]}
         </div>
-      )}
-
-      {mostrarDestacado && dest && (<div className={franja()}>
-        <section className="section">
-          <a className="dest-card" href={destHref}
-            {...(dest.accion === 'curso' ? {} : { target: '_blank', rel: 'noopener noreferrer' })}>
-<div className="dest-badge">{t.deco} {dest.etiqueta || 'Destacado'} {t.deco}</div>
-            <div className={dest.imagen_url ? 'dest-img' : 'dest-img dest-img-vacia'}>
-              {dest.imagen_url ? <img src={dest.imagen_url} alt={dest.titulo}/> : <span>{t.deco}</span>}
-            </div>
-            <div className="dest-body">
-            <h2 className="dest-titulo">{dest.titulo}</h2>
-            {dest.descripcion && <p className="dest-desc">{dest.descripcion}</p>}
-            <span className="hero-cta">{t.deco} {dest.texto_boton || 'Quiero saber más'}</span>
-            </div>
-          </a>
-        </section>
-      </div>)}
-
-      {/* ── SECCIÓN RESERVA ── */}
-      <div className={franja()}>
-      <section className="section" ref={reservaRef}>
-        <div className="section-label">Servicios</div>
-        <h2 className="section-title">¿Cómo puedo acompañarte?</h2>
-        <p className="section-sub">Elegí el servicio que resuene con lo que necesitás hoy</p>
-        {(terapeuta.zona_horaria || terapeuta.moneda) && (
-  <div style={{fontSize:'11px',color:'var(--text-dim)',fontFamily:'var(--font-subtitle)',marginBottom:'16px',marginTop:'-8px',letterSpacing:'0.3px'}}>
-    Horarios y precios en zona horaria y moneda de {terapeuta.zona_horaria?.split('/')[1]?.replace(/_/g,' ') || 'Argentina'}
-  </div>
-)}
-
-        <div className="tabs-toggle">
-          <input type="radio" id="tab-servicios" name="tab" checked={tabActiva==='servicios'} onChange={() => setTabActiva('servicios')}/>
-          <label htmlFor="tab-servicios">Servicios</label>
-          <input type="radio" id="tab-cursos" name="tab" checked={tabActiva==='cursos'} onChange={() => setTabActiva('cursos')}/>
-          <label htmlFor="tab-cursos">Cursos</label>
-          <input type="radio" id="tab-links" name="tab" checked={tabActiva==='links'} onChange={() => setTabActiva('links')}/>
-          <label htmlFor="tab-links">Links</label>
-          <div className="tabs-glider"/>
-        </div>
-
-        <div style={{position:'relative',maxWidth:'420px',margin:'0 auto 24px'}}>
-          <input
-            type="text"
-            value={busqueda}
-            onChange={e => setBusqueda(e.target.value)}
-            placeholder="Buscar servicios, cursos o links..."
-            style={{width:'100%',padding:'12px 16px',borderRadius:'50px',border:'0.5px solid var(--border)',background:'var(--card-bg)',color:'var(--cream)',fontSize:'14px',fontFamily:'var(--font-body)',outline:'none'}}
-          />
-        </div>
-
-        {tabActiva === 'links' && (
-          !terapeuta.links || terapeuta.links.length === 0 ? (
-            <div className="links-placeholder">{t.deco} Todavía no hay links cargados {t.deco}</div>
-          ) : linksFiltrados.length === 0 ? (
-            <div className="links-placeholder">{t.deco} No se encontraron resultados {t.deco}</div>
-          ) : (
-            <div>
-              {linksFiltrados.map((link, i) => {
-                const IconComp = link.tipo === 'tiktok' ? Music2
-                : link.tipo === 'instagram' ? Camera
-                : link.tipo === 'podcast' ? Mic
-                : link.tipo === 'youtube' ? PlayCircle
-                : link.tipo === 'descargable' ? FileDown
-                : LinkIcon
-                return (
-                  <a key={i} className="link-card" href={link.url} target="_blank" rel="noopener noreferrer">
-                    <div className="link-icono-wrap"><div className="link-icono"><IconComp size={30} color="color-mix(in srgb, var(--accent) 85%, black)"/></div></div>
-                    <div className="link-body">
-                      <div className="link-tipo">{link.tipo}</div>
-                      <div className="link-titulo">{link.titulo}</div>
-                      {link.descripcion && <div className="link-desc">{link.descripcion}</div>}
-                      <div className="link-btn">{t.deco} Ir</div>
-                    </div>
-                  </a>
-                )
-              })}
-            </div>
-          )
-        )}
-
-{tabActiva === 'cursos' && (
-          cursos.length === 0 ? (
-            <div style={{textAlign:'center',color:'var(--text-dim)',padding:'40px',fontFamily:'var(--font-subtitle)',fontSize:'16px'}}>
-              Próximamente disponibles {t.deco}
-            </div>
-          ) : cursosFiltrados.length === 0 ? (
-            <div style={{textAlign:'center',color:'var(--text-dim)',padding:'40px',fontFamily:'var(--font-subtitle)',fontSize:'16px'}}>
-              No se encontraron resultados {t.deco}
-            </div>
-          ) : (<>
-            <div className="cursos-mobile">
-              {cursosFiltrados.map(c => (
-                <a key={c.id} className="curso-card" href={linkCurso(c.slug)} style={{backgroundImage: c.imagen_url ? `url(${c.imagen_url})` : undefined}}>
-                  <div className="curso-overlay"/>
-                  {c.tipo === 'descargable' ? <div className="curso-badge">Descargable</div> : c.nivel && <div className="curso-badge">{c.nivel}</div>}
-                  <div className="curso-h2">{c.titulo}</div>
-                  {c.descripcion_corta && <div className="curso-desc">{c.descripcion_corta}</div>}
-                  <div className="curso-bottom">
-                  <div className="curso-precio">{!ventasAbiertas ? 'No disponible por ahora' : c.precio != null && Number(c.precio) === 0 ? 'Gratis' : `$${c.precio?.toLocaleString()}`}{ventasAbiertas && hayUSD && Number((c as any).precio_usd) > 0 && Number(c.precio) !== 0 && <span className="curso-precio-usd"> · USD {Number((c as any).precio_usd).toLocaleString('es-AR')}</span>}</div>
-                    <div className="curso-btn">{t.deco} Ver detalle</div>
-                  </div>
-                </a>
-              ))}
-            </div>
-
-            <div className="cursos-desktop">
-              {cursosFiltrados.slice(cursoPageIdx*3, cursoPageIdx*3+3).map(c => (
-                <a key={c.id} className="curso-card" href={linkCurso(c.slug)} style={{backgroundImage: c.imagen_url ? `url(${c.imagen_url})` : undefined}}>
-                  <div className="curso-overlay"/>
-                  {c.tipo === 'descargable' ? <div className="curso-badge">Descargable</div> : c.nivel && <div className="curso-badge">{c.nivel}</div>}
-                  <div className="curso-h2">{c.titulo}</div>
-                  {c.descripcion_corta && <div className="curso-desc">{c.descripcion_corta}</div>}
-                  <div className="curso-bottom">
-                  <div className="curso-precio">{!ventasAbiertas ? 'No disponible por ahora' : c.precio != null && Number(c.precio) === 0 ? 'Gratis' : `$${c.precio?.toLocaleString()}`}{ventasAbiertas && hayUSD && Number((c as any).precio_usd) > 0 && Number(c.precio) !== 0 && <span className="curso-precio-usd"> · USD {Number((c as any).precio_usd).toLocaleString('es-AR')}</span>}</div>
-                    <div className="curso-btn">{t.deco} Ver detalle</div>
-                  </div>
-                </a>
-              ))}
-            </div>
-            {cursosFiltrados.length > 3 && (
-              <div className="cursos-dots">
-                {Array.from({length: Math.ceil(cursosFiltrados.length/3)}).map((_,i) => (
-                  <button key={i} className={`cursos-dot${cursoPageIdx===i?' act':''}`} onClick={() => setCursoPageIdx(i)}/>
-                ))}
-              </div>
-            )}
-          </>)
-        )}
-
-{tabActiva === 'servicios' && (
-        servicios.length === 0 ? (
-          <div style={{textAlign:'center',color:'var(--text-dim)',padding:'40px',fontFamily:'var(--font-subtitle)',fontSize:'16px'}}>
-            Próximamente disponibles {t.deco}
-          </div>
-        ) : serviciosFiltrados.length === 0 ? (
-          <div style={{textAlign:'center',color:'var(--text-dim)',padding:'40px',fontFamily:'var(--font-subtitle)',fontSize:'16px'}}>
-            No se encontraron resultados {t.deco}
-          </div>
-        ) : (
-          <div className="serv-list">
-            {serviciosFiltrados.map(s => (
-              <div key={s.id} className={`serv-card${servicioSel?.id===s.id?' sel':''}`} 
-              onClick={() => entregasLlenas && s.tipo_servicio === 'entrega' ? null : abrirModal(s)}
-              style={{cursor: entregasLlenas && s.tipo_servicio === 'entrega' ? 'default' : 'pointer'}}>
-                <div className="serv-tipo">{s.tipo_servicio === 'entrega' ? `⏳ Entrega en ${s.plazo_horas}hs` : '🔴 Sesión en vivo'}</div>
-                <div className="serv-nombre">{s.nombre}</div>
-                <div className="serv-desc">{s.descripcion?.slice(0,120)}{(s.descripcion?.length ?? 0) > 120 ? '...' : ''}</div>
-                <div className="serv-footer">
-                  <div>
-                  <div className="serv-precio">{SIMBOLOS_MONEDA[terapeuta.moneda || 'ARS'] || '$'} {s.precio_base.toLocaleString()}</div>
-                    {s.precio_usd && (
-                      <div style={{fontSize:'12px',color:'var(--text-dim)',fontFamily:'var(--font-subtitle)',marginTop:'2px'}}>
-                        USD {s.precio_usd}
-                      </div>
-                    )}
-                    {s.tipo_servicio === 'entrega'
-                      ? <div className="serv-meta">📦 Recibís en {s.plazo_horas}hs</div>
-                      : <div className="serv-meta"><Clock size={10}/>{s.duracion_estimada} min</div>}
-                  </div>
-                  {entregasLlenas && s.tipo_servicio === 'entrega'
-  ? <span style={{fontSize:'11px',color:'var(--text-dim)',fontFamily:'var(--font-subtitle)',fontWeight:600,letterSpacing:'1px'}}>Sin disponibilidad</span>
-  : <button className="serv-btn">Ver detalles</button>}
-                </div>
-              </div>
-            ))}
-          </div>
-        ))}
-
-        {/* HORARIOS — solo para sesiones en vivo */}
-        {paso >= 1 && paso < 3 && servicioSel && servicioSel.tipo_servicio !== 'entrega' && !enviado && secciones.disponibilidad && (
-          <div ref={horariosRef} style={{marginTop:'32px'}}>
-            <div className="section-label" style={{marginBottom:'16px'}}>Próximos turnos disponibles</div>
-            {!mostrarCalFull ? (<>
-              <div className="dias-scroll">
-                {diasSel.map((d,i) => (
-                  <div key={i} className={`dia-pill${diaActivoIdx===i?' act':''}${diaCompleto(formatDate(d))?' lleno':''}`}
-                    onClick={() => { setDiaActivoIdx(i); setFechaSel(formatDate(d)); setHoraSel('') }}>
-                    <div className="dia-pill-dia">{DIAS_CORTO[d.getDay()]}</div>
-                    <div className="dia-pill-num">{d.getDate()}</div>
-                    {diaCompleto(formatDate(d)) && <div className="dia-pill-lleno">Completo</div>}
-                  </div>
-                ))}
-              </div>
-              {fechaSel && (
-                <div className="horas-grid">
-                  {horariosDisponibles(fechaSel).length === 0
-                    ? (() => {
-                        const lleno = diaCompleto(fechaSel)
-                        const idxProx = diasSel.findIndex(d => formatDate(d) > fechaSel && horariosDisponibles(formatDate(d)).length > 0)
-                        return (
-                          <div style={{gridColumn:'1/-1',textAlign:'center',color:'var(--text-dim)',fontSize:'13px',padding:'16px',fontFamily:'var(--font-subtitle)',lineHeight:1.5}}>
-                            {lleno ? 'Este día ya está completo.' : 'No hay horarios disponibles este día.'} Probá con otra fecha.
-                            {idxProx >= 0 && (
-                              <button onClick={() => { setDiaActivoIdx(idxProx); setFechaSel(formatDate(diasSel[idxProx])); setHoraSel('') }}
-                                style={{display:'block',margin:'12px auto 0',padding:'10px 16px',borderRadius:'10px',border:'0.5px solid var(--border)',background:'var(--card-bg)',color:'var(--cream)',fontSize:'12px',fontWeight:600,cursor:'pointer',fontFamily:'inherit',minHeight:'44px'}}>
-                                Ver el próximo día con lugar: {DIAS_CORTO[diasSel[idxProx].getDay()]} {diasSel[idxProx].getDate()}
-                              </button>
-                            )}
-                          </div>
-                        )
-                      })()
-                    : horariosDisponibles(fechaSel).map(h => (
-                      <button key={h} className={`hora-btn${horaSel===h?' sel':''}`}
-                        onClick={() => { setHoraSel(h); setPaso(3); setTimeout(() => formularioRef.current?.scrollIntoView({behavior:'smooth',block:'nearest'}), 100) }}>{h}</button>
-                    ))}
-                </div>
-              )}
-              <button onClick={() => setMostrarCalFull(true)}
-                style={{marginTop:'16px',width:'100%',padding:'10px',background:'transparent',border:'0.5px solid var(--border)',color:'var(--text-dim)',borderRadius:'10px',fontSize:'12px',letterSpacing:'2px',textTransform:'uppercase',cursor:'pointer',fontFamily:'var(--font-subtitle)',fontWeight:600,minHeight:'44px'}}>
-                Ver calendario completo
-              </button>
-            </>) : (
-              <div className="cal-full">
-                <div className="cal-nav">
-                  <button className="cal-nav-btn" onClick={() => { const d=new Date(mesBase);d.setMonth(d.getMonth()-1);setMesBase(d) }}><ChevronLeft size={12}/></button>
-                  <div className="cal-mes-lbl">{MESES[mesBase.getMonth()]} {mesBase.getFullYear()}</div>
-                  <button className="cal-nav-btn" onClick={() => { const d=new Date(mesBase);d.setMonth(d.getMonth()+1);setMesBase(d) }}><ChevronRight size={12}/></button>
-                </div>
-                <div className="cal-grid">
-                  {DIAS_CORTO.map(d => <div key={d} className="cal-hdr">{d}</div>)}
-                  {diasDelMes().map((dia,i) => {
-                    if (!dia) return <div key={`v${i}`} className="cal-dia"/>
-                    const f = formatDate(dia)
-                    const disp = diaDisponible(dia)
-                    const pas = dia < new Date(new Date().setHours(0,0,0,0))
-                    return (
-                      <div key={i} className={`cal-dia${f===fechaSel?' sel-d':disp&&!pas?' disp':pas?' pasado':''}`}
-                        onClick={() => { if(!disp||pas) return;setFechaSel(f); setHoraSel(''); setMostrarCalFull(false);
-                          const idx = diasSel.findIndex(d => formatDate(d) === f);
-                          if (idx >= 0) setDiaActivoIdx(idx);}}>
-                        {dia.getDate()}
-                      </div>
-                    )
-                  })}
-                </div>
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* FORMULARIO */}
-        {paso >= 3 && fechaSel && horaSel && !enviado && (
-          <div className="form-wrap" ref={formularioRef}>
-            <div style={{height:'1px',background:'var(--border)',margin:'28px 0'}}/>
-            <div className="section-label" style={{marginBottom:'20px'}}>Tus datos</div>
-
-            <div className="field">
-              <label>Nombre completo</label>
-              <input placeholder="Ej: María López" value={form.nombre} onChange={e => setForm({...form,nombre:e.target.value})}/>
-            </div>
-            <div className="field">
-              <label>WhatsApp</label>
-              <input placeholder="Ej: 5492236789012" value={form.whatsapp} onChange={e => setForm({...form,whatsapp:e.target.value})}/>
-              <div className="field-hint">Incluí el código de país sin el + · Ej: 5492236789012 (Argentina)</div>
-            </div>
-            <div className="field">
-              <label>¿Qué querés trabajar? (opcional)</label>
-              <textarea placeholder="Contanos un poco sobre lo que querés consultar..."
-                value={form.mensaje} onChange={e => setForm({...form,mensaje:e.target.value})}/>
-            </div>
-
-            {/* RESUMEN + BOTONES — aparecen cuando nombre y whatsapp están completos */}
-            {formularioListo && (<>
-              <div className="resumen">
-                <div className="resumen-row"><span className="resumen-lbl">Servicio</span><span className="resumen-val">{servicioSel?.nombre}</span></div>
-                {servicioSel?.tipo_servicio !== 'entrega' && <>
-                  <div className="resumen-row"><span className="resumen-lbl">Fecha</span><span className="resumen-val">{new Date(fechaSel+'T12:00:00').toLocaleDateString('es-AR',{weekday:'long',day:'numeric',month:'long'})}</span></div>
-                  <div className="resumen-row"><span className="resumen-lbl">Hora</span><span className="resumen-val">{horaSel} hs</span></div>
-                </>}
-                {servicioSel?.tipo_servicio === 'entrega' && (
-                  <div className="resumen-row"><span className="resumen-lbl">Entrega estimada</span><span className="resumen-val">En {servicioSel.plazo_horas}hs</span></div>
-                )}
-                {cupon && (
-                  <div className="resumen-row"><span className="resumen-lbl">Cupón {cupon.codigo} (−{cupon.porcentaje}%)</span>
-                    <span className="resumen-val" style={{textDecoration:'line-through',opacity:0.6}}>{enUSD ? `USD ${servicioSel?.precio_usd}` : `$${servicioSel?.precio_base.toLocaleString()}`}</span></div>
-                )}
-                <div className="resumen-row"><span className="resumen-lbl">Total</span><span className="resumen-total">{enUSD ? `USD ${precioUSDFinal}` : `$${precioARS.toLocaleString('es-AR')}`}</span></div>
-              </div>
-
-              {Number(servicioSel?.precio_base) > 0 && (
-                <div className="field" style={{marginTop:'-4px'}}>
-                  <label>¿Tenés un cupón?</label>
-                  <div style={{display:'flex',gap:'8px'}}>
-                    <input value={cuponTexto} placeholder="Ej: LUNA20" disabled={!!cupon} style={{flex:1,textTransform:'uppercase',letterSpacing:'1px'}}
-                      onChange={e => { setCuponTexto(e.target.value); setCuponError('') }}
-                      onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); aplicarCupon() } }}/>
-                    {cupon
-                      ? <button type="button" onClick={quitarCupon} style={{padding:'0 14px',borderRadius:'12px',border:'1px solid var(--border)',background:'transparent',color:'var(--cream)',fontSize:'13px',fontWeight:600,cursor:'pointer',fontFamily:'inherit',minHeight:'44px'}}>Quitar</button>
-                      : <button type="button" onClick={() => aplicarCupon()} disabled={!cuponTexto.trim() || validandoCupon} style={{padding:'0 14px',borderRadius:'12px',border:'1px solid var(--border)',background:'transparent',color:'var(--cream)',fontSize:'13px',fontWeight:600,cursor:'pointer',fontFamily:'inherit',minHeight:'44px'}}>{validandoCupon ? '...' : 'Aplicar'}</button>}
-                  </div>
-                  {cupon && <div className="field-hint" style={{color:'#34D399'}}>Cupón aplicado al total: −{cupon.porcentaje}%</div>}
-                  {cuponError && <div className="field-hint" style={{color:'#F87171'}}>{cuponError}</div>}
-                </div>
-              )}
-
-              {errorMsg && <div className="error-msg">{errorMsg}</div>}
-
-              {/* CASO 0: paga en dólares (formas que configuró la terapeuta) */}
-              {enUSD && (<>
-                <div className="section-label" style={{marginBottom:'12px',justifyContent:'flex-start'}}>Pagá en dólares</div>
-                <div className="transferencia-datos">
-                  {terapeuta.usd_link && (
-                    <div style={{marginBottom:'12px'}}>
-                      <div className="transferencia-titulo">Link de pago</div>
-                      <a className="confirmar-btn" style={{display:'flex',alignItems:'center',justifyContent:'center',textDecoration:'none',marginTop:'8px'}}
-                        href={/^https?:\/\//i.test(terapeuta.usd_link) ? terapeuta.usd_link : `https://${terapeuta.usd_link}`} target="_blank" rel="noopener noreferrer">
-                        Pagar USD {precioUSDFinal} ↗
-                      </a>
-                    </div>
-                  )}
-                  {terapeuta.usd_cuenta && (
-                    <div style={{marginBottom:'12px'}}>
-                      <div className="transferencia-titulo">Datos de cuenta</div>
-                      <div className="transferencia-instrucciones" style={{whiteSpace:'pre-line'}}>{terapeuta.usd_cuenta}</div>
-                    </div>
-                  )}
-                  {terapeuta.usd_usdt && (
-                    <div>
-                      <div className="transferencia-titulo">USDT{terapeuta.usd_usdt_red ? ` · red ${terapeuta.usd_usdt_red}` : ''}</div>
-                      <div className="transferencia-val" style={{fontSize:'12px',wordBreak:'break-all',margin:'6px 0'}}>{terapeuta.usd_usdt}</div>
-                      <button type="button" style={{width:'100%',padding:'11px',borderRadius:'12px',border:'1px solid var(--border)',background:'transparent',color:'var(--cream)',fontSize:'13px',fontWeight:600,cursor:'pointer',fontFamily:'inherit',minHeight:'44px'}}
-                        onClick={() => navigator.clipboard?.writeText(terapeuta.usd_usdt || '').then(() => toast('Dirección copiada'), () => toast('No se pudo copiar: copiala a mano', 'error'))}>
-                        Copiar dirección
-                      </button>
-                      {terapeuta.usd_usdt_red && <div className="field-hint" style={{marginTop:'6px'}}>Enviá solo por la red {terapeuta.usd_usdt_red}: si usás otra, el pago se pierde.</div>}
-                    </div>
-                  )}
-                </div>
-                <div className="field-hint" style={{margin:'10px 0 12px',lineHeight:1.5}}>
-                  1. Pagá USD {precioUSDFinal} con alguna de estas formas. 2. Volvé acá y tocá «Ya pagué»: tu turno queda reservado mientras {terapeuta.nombre_profesional} confirma el pago.
-                </div>
-                <button className="confirmar-btn" onClick={confirmarUSD} disabled={enviandoUSD}>
-                  {enviandoUSD ? `${t.deco} Reservando...` : `${t.deco} Ya pagué`}
-                </button>
-                {terapeuta.whatsapp && (
-                  <a className="field-hint" style={{display:'block',textAlign:'center',marginTop:'10px',textDecoration:'underline'}} target="_blank" rel="noopener noreferrer"
-                    href={`https://wa.me/${terapeuta.whatsapp.replace(/\D/g,'').replace(/^0+/,'')}?text=${encodeURIComponent(`Hola! Tengo una duda para pagar ${servicioSel?.nombre} en dólares.`)}`}>
-                    ¿Dudas? Escribile por WhatsApp
-                  </a>
-                )}
-              </>)}
-
-              {/* CASO 1: requiere pago (sena o completo) */}
-              {requierePago && !enUSD && (<>
-                <div className="section-label" style={{marginBottom:'12px',justifyContent:'flex-start'}}>¿Cómo querés pagar?</div>
-                <div className="metodo-pago-wrap">
-                  {mostrarMP && (
-                  <div className={`metodo-pago-opt${metodoPago==='mp'?' sel':''}`}
-                    onClick={() => setMetodoPago('mp')}>
-                    <div className="metodo-radio">{metodoPago==='mp' && <div className="metodo-radio-inner"/>}</div>
-                    <div>
-                      <div className="metodo-label">💳 Mercado Pago</div>
-                      <div className="metodo-sub">Pagá con tarjeta, débito o saldo MP</div>
-                    </div>
-                  </div>
-                  )}
-                  {mostrarTransferencia && (
-                    <div className={`metodo-pago-opt${metodoPago==='transferencia'?' sel':''}`}
-                      onClick={() => setMetodoPago('transferencia')}>
-                      <div className="metodo-radio">{metodoPago==='transferencia' && <div className="metodo-radio-inner"/>}</div>
-                      <div>
-                        <div className="metodo-label">🏦 Transferencia bancaria</div>
-                        <div className="metodo-sub">Transferí y enviá el comprobante por WhatsApp</div>
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                {/* TRANSFERENCIA seleccionada */}
-                {metodoPago === 'transferencia' && (<>
-                  <div className="transferencia-datos">
-                    <div className="transferencia-titulo">Datos para transferir</div>
-                    <div className="transferencia-row"><span className="transferencia-lbl">Monto</span><span className="transferencia-val">${precioARS.toLocaleString('es-AR')}{cupon ? ` (con ${cupon.codigo})` : ''}</span></div>
-                    {terapeuta.alias_pago && <div className="transferencia-row"><span className="transferencia-lbl">Alias</span><span className="transferencia-val">{terapeuta.alias_pago}</span></div>}
-                    {terapeuta.cbu && <div className="transferencia-row"><span className="transferencia-lbl">CBU</span><span className="transferencia-val" style={{fontSize:'12px'}}>{terapeuta.cbu}</span></div>}
-                    {terapeuta.titular_cuenta && <div className="transferencia-row"><span className="transferencia-lbl">Titular</span><span className="transferencia-val">{terapeuta.titular_cuenta}</span></div>}
-                    {terapeuta.banco && <div className="transferencia-row"><span className="transferencia-lbl">Banco</span><span className="transferencia-val">{terapeuta.banco}</span></div>}
-                    {terapeuta.instrucciones_pago && <div className="transferencia-instrucciones">{terapeuta.instrucciones_pago}</div>}
-                  </div>
-                  <button className="confirmar-btn" onClick={confirmarTransferencia} disabled={enviandoTransferencia}>
-                    {enviandoTransferencia ? `${t.deco} Confirmando...` : `${t.deco} Ya realicé el pago`}
-                  </button>
-                </>)}
-
-                {/* MP seleccionado */}
-                {metodoPago === 'mp' && (<>
-                  {mpError && <div className="error-msg">{mpError}</div>}
-                  {mpError && !mostrarTransferencia && terapeuta.whatsapp && (
-                    <a className="wsp-btn" style={{width:'100%',justifyContent:'center',marginBottom:'12px'}} target="_blank" rel="noopener noreferrer"
-                      href={`https://wa.me/${terapeuta.whatsapp.replace(/\D/g,'').replace(/^0+/,'')}?text=${encodeURIComponent(`Hola! Quiero reservar ${servicioSel?.nombre || 'un turno'}${horaSel ? ` el ${fechaSel} a las ${horaSel}hs` : ''} pero no pude pagar con Mercado Pago.`)}`}>
-                      💬 Coordinar por WhatsApp
-                    </a>
-                  )}
-                  <button className="confirmar-btn" onClick={prepararMP} disabled={preparandoMP}>
-                    {preparandoMP ? `${t.deco} Preparando pago...` : `${t.deco} Pagar con Mercado Pago`}
-                  </button>
-                </>)}
-
-                {/* ningún método seleccionado */}
-                {!metodoPago && (
-                  <div style={{fontSize:'13px',color:'var(--text-dim)',textAlign:'center',fontFamily:'var(--font-subtitle)',padding:'8px 0'}}>
-                    Elegí cómo querés pagar para continuar
-                  </div>
-                )}
-              </>)}
-
-              {/* CASO 2: reserva libre (sin pago) */}
-              {!requierePago && !enUSD && (
-                <button className="confirmar-btn" onClick={confirmarReservaLibre} disabled={enviando}>
-                  {enviando ? `${t.deco} Confirmando...` : `${t.deco} Confirmar reserva`}
-                </button>
-              )}
-            </>)}
-          </div>
-        )}
-
-        {/* ÉXITO */}
-        {enviado && (
-          <div className="exito-wrap">
-            <div className="exito-circle"><Check size={36} color="white"/></div>
-            <h2 className="exito-title">
-              {metodoPago === 'transferencia' || enUSD ? '¡Reserva recibida!' : '¡Reserva confirmada!'}
-            </h2>
-            <p className="exito-sub">
-              {enUSD
-                ? <>Tu turno de <em>{servicioSel?.nombre}</em> quedó reservado. {terapeuta.nombre_profesional} confirma tu pago en dólares y te avisa.</>
-                : metodoPago === 'transferencia'
-                ? <>Tu reserva de <em>{servicioSel?.nombre}</em> fue registrada. Una vez que confirmemos tu pago, te vamos a avisar por WhatsApp.</>
-                : <>Tu sesión de <em>{servicioSel?.nombre}</em> quedó agendada. {terapeuta.nombre_profesional} se va a contactar con vos pronto.</>}
-            </p>
-            {metodoPago === 'transferencia' && terapeuta.whatsapp && (
-  <a className="wsp-btn" style={{marginBottom:'12px'}}
-    href={`https://wa.me/${terapeuta.whatsapp.replace(/\D/g,'').replace(/^0+/,'')}?text=${encodeURIComponent(
-      servicioSel?.tipo_servicio === 'entrega'
-        ? `Hola! Te envío el comprobante de pago por mi pedido de ${servicioSel?.nombre}. 🧾`
-        : `Hola! Te envío el comprobante de pago por mi reserva de ${servicioSel?.nombre} el ${fechaSel} a las ${horaSel}hs. 🧾`
-    )}`}
-    target="_blank" rel="noopener noreferrer">
-    📎 Enviar comprobante por WhatsApp
-  </a>
-)}
-            {terapeuta.whatsapp && (
-              <a className="wsp-btn" href={`https://wa.me/${terapeuta.whatsapp.replace(/\D/g,'').replace(/^0+/,'')}`} target="_blank" rel="noopener noreferrer">
-                💬 Escribir por WhatsApp
-              </a>
-            )}
-          </div>
-        )}
-      </section>
-      </div>
-
-      {secciones.sobre_mi && (bioReal || valoresReales.length > 0 || videoId || fotosSobreMi.length > 0) && (
-        <div className={franja()}>
-        <section className="section">
-          <div className="section-label">Sobre mí</div>
-          <h2 className="section-title">Mi propósito</h2>
-          <div className="sobre-card">
-            {bioReal && (
-            <p style={{fontSize:'15px',lineHeight:'1.9',color:'var(--text)',fontFamily:'var(--font-subtitle)',fontWeight:400,marginBottom:'8px',whiteSpace:'pre-line'}}>
-              {terapeuta.bio}
-            </p>
-            )}
-            {valoresReales.length > 0 && <div className="sobre-values">
-              {valoresReales.map((v, i) => (
-                <div key={i} className="sobre-val">
-                  <div className="sobre-val-icon">{v.icon}</div>
-                  <div className="sobre-val-name">{v.name}</div>
-                  <div className="sobre-val-desc">{v.desc}</div>
-                </div>
-              ))}
-            </div>}
-            {videoId && (
-              <div className="video-pres">
-                <iframe src={`https://www.youtube-nocookie.com/embed/${videoId}?rel=0&modestbranding=1&playsinline=1`}
-                  title={`Video de presentación de ${terapeuta.nombre_profesional || 'la terapeuta'}`} loading="lazy"
-                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                  referrerPolicy="strict-origin-when-cross-origin" allowFullScreen/>
-              </div>
-            )}
-            {fotosSobreMi.length > 0 && (
-              <GaleriaFotos fotos={fotosSobreMi} nombre={terapeuta.nombre_profesional || 'la terapeuta'}
-                colores={{ fondo: t.bg, superficie: t.superficie, texto: t.cream, acento: t.acento, sobreAcento: t.sobreAcento, foto: t.foto }}/>
-            )}
-          </div>
-        </section>
-        </div>
-      )}
-
-      {mostrarAnuncio && anuncio && (<div className={franja()}>
-        <section className="section">
-          <div className="anuncio-card">
-            {anuncio.etiqueta && <div className="dest-etiqueta">{t.deco} {anuncio.etiqueta}</div>}
-            <h2 className="dest-titulo">{anuncio.titulo}</h2>
-            {anuncio.descripcion && <p className="dest-desc" style={{marginBottom:'12px'}}>{anuncio.descripcion}</p>}
-            <div className="anuncio-fecha">{fechaAnuncioTexto} hs</div>
-            <ContadorAnuncio fecha={anuncio.fecha}/>
-            {anuncioHref && (
-              <a className="hero-cta" href={anuncioHref}
-                {...(anuncio.accion === 'curso' ? {} : { target: '_blank', rel: 'noopener noreferrer' })}>
-                {t.deco} {anuncio.texto_boton || 'Quiero mi lugar'}
-              </a>
-            )}
-          </div>
-        </section>
-      </div>)}
-
-      {secciones.testimonios && (testiReales.length > 0 || audiosTesti.length > 0) && (<div className={franja()}>
-        <section className="section">
-          <div className="section-label">Testimonios</div>
-          <h2 className="section-title">Lo que dicen</h2>
-          {audiosTesti.length > 0 && (
-            <div style={{marginBottom: testiReales.length > 0 ? '20px' : 0}}>
-              <CarruselDeslizable etiqueta="Testimonios en audio">
-                {audiosTesti.slice(0, ventasAbiertas ? 15 : 3).map(a => (
-                  <AudioTestimonio key={a.id} t={a} colores={{ fondo: t.superficie, texto: t.cream, suave: t.text, acento: t.acento, sobreAcento: t.sobreAcento, ondaOff: t.ondaOff, chip: t.chip, chipTxt: t.chipTxt, titulo: t.fontTitle }}/>
-                ))}
-              </CarruselDeslizable>
-            </div>
-          )}
-          {testiReales.length > 0 && (<>
-
-          <div className="testi-card">
-            <div className="testi-quote">"</div>
-            <p className="testi-texto">{testiReales[testiIdx]?.texto}</p>
-            <div className="testi-nombre">— {testiReales[testiIdx]?.nombre}</div>
-          </div>
-          <div style={{display:'flex',alignItems:'center',justifyContent:'center',gap:'12px',marginTop:'16px'}}>
-            <button
-              onClick={() => setTestiIdx(i => Math.max(0, i-1))}
-              disabled={testiIdx === 0}
-              style={{width:'32px',height:'32px',borderRadius:'50%',border:'0.5px solid var(--border)',background:'var(--card-bg)',color:'var(--primary)',cursor:'pointer',display:'flex',alignItems:'center',justifyContent:'center',opacity:testiIdx===0?0.3:1,fontSize:'16px',transition:'all 0.2s'}}>
-              ‹
-            </button>
-            <div style={{display:'flex',gap:'8px',alignItems:'center'}}>
-              {testiReales.map((_,i) => (
-                <div key={i} className={`testi-dot${testiIdx===i?' act':''}`} onClick={() => setTestiIdx(i)}/>
-              ))}
-            </div>
-            <button
-              onClick={() => setTestiIdx(i => Math.min(testiReales.length - 1, i+1))}
-              disabled={testiIdx === testiReales.length - 1}
-              style={{width:'32px',height:'32px',borderRadius:'50%',border:'0.5px solid var(--border)',background:'var(--card-bg)',color:'var(--primary)',cursor:'pointer',display:'flex',alignItems:'center',justifyContent:'center',opacity:testiIdx===testiReales.length-1?0.3:1,fontSize:'16px',transition:'all 0.2s'}}>
-              ›
-            </button>
-          </div>
-                  </>)}
-        </section>
-      </div>)}
-
-      {secciones.faq && faqItems.length > 0 && (<div className={franja()}>
-        <section className="section">
-          <div className="section-label">FAQ</div>
-          <h2 className="section-title">Preguntas frecuentes</h2>
-          {faqItems.map((item, i) => (
-            <div key={i} className="faq-item">
-              <div className="faq-pregunta" onClick={() => setFaqAbierto(faqAbierto === i ? null : i)}>
-                <span>{item.pregunta}</span>
-                <span style={{fontSize:'18px',color:'var(--primary)'}}>{faqAbierto === i ? '−' : '+'}</span>
-              </div>
-              {faqAbierto === i && <div className="faq-respuesta">{item.respuesta}</div>}
-            </div>
-          ))}
-        </section>
-      </div>)}
-
-      
+      ))}
 
       <section className="section">
         <div className="cta-final">

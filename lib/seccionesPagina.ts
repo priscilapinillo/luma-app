@@ -17,3 +17,34 @@ export const SECCIONES: Record<IdSeccion, { nombre: string; desc: string; color:
   blog: { nombre: 'Blog', desc: 'Tus artículos', color: '#7F9A78' },
   membresia: { nombre: 'Membresía', desc: 'Tu comunidad', color: '#B0557A' },
 }
+
+// ─── Orden de las secciones (idea 11) ───
+// QUÉ HACE: ordenValido toma lo guardado y devuelve SIEMPRE la lista completa, sin repetidas. Vacío = el orden de siempre.
+// CÓMO SE PUEDE ROMPER Y CÓMO SE EVITA: null, texto, objeto o números → orden de siempre · secciones que ya no existen o
+// repetidas → se ignoran · falta una (porque Luma sumó una sección nueva después) → entra en su lugar de siempre, justo
+// después de su vecina de arriba · Reservas no está en la lista → se agrega: nunca puede quedar afuera · quedó igual al
+// original → se guarda vacío, así los cambios futuros de Luma también le llegan · portada y cierre → no están en la lista,
+// no se mueven · mover fuera de los bordes → no cambia nada.
+export const ORDEN_ORIGINAL = ['como_funciona', 'destacado', 'reservas', 'sobre_mi', 'anuncio', 'testimonios', 'faq'] as const
+export type IdOrdenable = (typeof ORDEN_ORIGINAL)[number]
+
+export function ordenValido(guardado: unknown): IdOrdenable[] {
+  const original: readonly string[] = ORDEN_ORIGINAL
+  const r = Array.isArray(guardado) ? [...new Set(guardado)].filter((x): x is IdOrdenable => original.includes(x)) : []
+  ORDEN_ORIGINAL.forEach((id, i) => {
+    if (r.includes(id)) return
+    const vecina = i ? r.indexOf(ORDEN_ORIGINAL[i - 1]) : -1
+    r.splice(vecina + 1, 0, id)
+  })
+  return r
+}
+export const esOrdenOriginal = (orden: unknown) => ordenValido(orden).join() === ORDEN_ORIGINAL.join()
+export const ordenParaGuardar = (orden: unknown): IdOrdenable[] => esOrdenOriginal(orden) ? [] : ordenValido(orden)
+
+export function llevarA<T>(lista: T[], desde: number, hasta: number): T[] {
+  const h = Math.max(0, Math.min(lista.length - 1, hasta))
+  if (desde < 0 || desde >= lista.length || !Number.isInteger(h) || h === desde) return lista
+  const r = [...lista]
+  r.splice(h, 0, ...r.splice(desde, 1))
+  return r
+}
