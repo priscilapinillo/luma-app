@@ -12,7 +12,7 @@ import { useGuardado } from '@/components/altar/useGuardado'
 import PizarraLibre from '@/components/altar/PizarraLibre'
 import { useVolverAlCurso } from '@/components/altar/useVolverAlCurso'
 import VistaLista from '@/components/altar/VistaLista'
-import PlannerSemanal from '@/components/altar/PlannerSemanal'
+import Contenido from '@/components/altar/Contenido'
 import BancoIdeas from '@/components/altar/BancoIdeas'
 import Pista from '@/components/altar/Pista'
 
@@ -221,7 +221,7 @@ function Editor({ fila, nivel, lecturaInicial, otraNombre, onUsarEsta, onPapeler
         {fila.plantilla === 'libre' && (vista === 'pizarra'
           ? <PizarraLibre datos={g.datos} cambiar={g.cambiar} soloLectura={soloLectura} nivel={nivel} limitePiezas={limite} fondo={fondo} onLimite={() => setCartelLimite(true)} irA={irA}/>
           : <VistaLista datos={g.datos} onIr={pid => { setIrA(pid); setVista('pizarra') }}/>)}
-        {fila.plantilla === 'planner' && <PlannerSemanal datos={g.datos} cambiar={g.cambiar} soloLectura={soloLectura} limitePiezas={limite} onLimite={() => setCartelLimite(true)}/>}
+        {fila.plantilla === 'planner' && <Contenido datos={g.datos} cambiar={g.cambiar} soloLectura={soloLectura} limitePiezas={limite} onLimite={() => setCartelLimite(true)}/>}
         {fila.plantilla === 'banco' && <BancoIdeas datos={g.datos} cambiar={g.cambiar} soloLectura={soloLectura} limitePiezas={limite} onLimite={() => setCartelLimite(true)}/>}
       </div>
 

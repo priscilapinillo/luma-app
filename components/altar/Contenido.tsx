@@ -1,0 +1,807 @@
+'use client'
+// Contenido del Altar (estructura nueva, 12/12/2026). Es la casa de todo lo de contenido, con pestañas:
+// Calendario (Semana / Mes + Ideas sin fecha + Pilares este mes) · Banco de ideas · Ganchos.
+// Arriba: selector de páginas del Altar, «Crear», y la franja de pilares (filtran todo).
+// Los datos son los MISMOS de siempre (pizarras.plantilla = 'planner'): lo que las terapeutas tienen guardado se ve igual.
+//
+// QUÉ HACE, PASO A PASO
+// 1. Normaliza los datos (lib/contenidoAltar) y guarda con el autoguardado del Altar (useGuardado: 2 s, versión, deshacer).
+// 2. Calendario Semana: 7 columnas en compu; hasta ~900 px los días se apilan. En compu se arrastra con el mouse.
+//    En celular NO se arrastra: se toca «Elegir día» en una idea y después el día, o se cambia la fecha en la ficha.
+// 3. Calendario Mes: hasta 2 piezas por día y «+N más»; en celular solo puntitos; tocar un día abre su lista abajo.
+// 4. Ideas sin fecha (4/2/1 columnas), con Duplicar. Pilares este mes: tarjeta fija (no plegable).
+// 5. La ficha de una pieza se abre en una hoja aparte, así las tarjetas del calendario no cambian de tamaño.
+//
+// CÓMO SE PUEDE ROMPER Y CÓMO SE EVITA
+// · Doble toque en Agregar/Duplicar/Usar gancho → acciones idempotentes o con el texto vaciado al instante.
+// · Datos viejos o rotos → normalizarContenido.                    · Sin datos → estados vacíos con qué hacer.
+// · Muchas piezas en un día → la semana crece; el mes muestra 2 y «+N más».   · Títulos larguísimos → overflow-wrap y recorte.
+// · Solo lectura (Básico con otra pizarra / plan vencido) → todo deshabilitado, se puede mirar.
+// · Límite de piezas del plan → onLimite (cartel con Premium) antes de agregar o duplicar.
+// · Sin red / otro dispositivo guardó → lo maneja useGuardado (aviso y elegir versión).
+// · Tema oscuro → todo con las variables --al-* del Altar.         · Reducir movimiento → sin animaciones propias.
+// · Teclado y lector: botones reales, aria-pressed/selected, la hoja se cierra con Escape y devuelve el foco.
+// · Cambio de mes o medianoche con la pantalla abierta → «hoy» se recalcula cada minuto.
+// · Pilar archivado → sus piezas lo siguen mostrando; no aparece para elegir en piezas nuevas.
+import { useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { useRouter } from 'next/navigation'
+import { ChevronLeft, ChevronRight, Plus, Copy, Trash2, Check, X, FileText, Star, Search, Settings2, CalendarPlus, Quote, Archive, RotateCcw, GripVertical } from 'lucide-react'
+import { createClient } from '@/lib/supabase'
+import { toast } from '@/components/ToastProvider'
+import { PlanAltar } from './PlanAltar'
+import Pista from './Pista'
+import { SelectorAltar, MenuCrear, EstilosAltar } from './NavAltar'
+import { ESTADOS, COLOR_VENCIDA, nuevoId, fechaLocal, lunesDe, sumarDias, vencida, type EstadoPieza, type ItemPlanner } from '@/lib/altar'
+import {
+  normalizarContenido, colorPilar, COLORES_PILAR, EMBUDO, pilaresActivos, agregarPilar, quitarPilar, piezasDePilar, duplicarPieza, filtrarPiezas,
+  celdasDelMes, ordenarDelDia, pilaresDelMes, avisoPilares, agregarGancho, usarGancho, filtrarGanchos, TOPES,
+  FORMATOS, formatoDe, TIPOS, CANALES, esLink,
+  type DatosContenido, type PiezaContenido, type Embudo, type Gancho, type FiltroGancho, type Formato, type TipoContenido, type Canal, type Filtro,
+} from '@/lib/contenidoAltar'
+
+// preferencias de vista guardadas en esta compu/celu (el Altar se dibuja solo del lado del navegador, no hay desfase con el servidor)
+const leer = (clave: string) => { try { return typeof window === 'undefined' ? null : localStorage.getItem(clave) } catch { return null } }
+const DIAS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom']
+const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
+const deFecha = (s: string) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d) }
+const nombreDia = (s: string) => `${DIAS[(deFecha(s).getDay() + 6) % 7]} ${deFecha(s).getDate()} de ${MESES[deFecha(s).getMonth()]}`
+type Pestana = 'calendario' | 'banco' | 'ganchos'
+
+export default function Contenido({ datos, cambiar, soloLectura, limitePiezas, onLimite }: {
+  datos: unknown; cambiar: (d: DatosContenido, grupo?: string) => void; soloLectura: boolean; limitePiezas: number; onLimite: () => void
+}) {
+  const d = useMemo(() => normalizarContenido(datos), [datos])
+  const set = (nd: DatosContenido, grupo?: string) => cambiar(nd, grupo)
+  const editar = (id: string, c: Partial<PiezaContenido>, grupo?: string) => set({ ...d, items: d.items.map(i => i.id === id ? { ...i, ...c } : i) }, grupo)
+
+  const [pestana, setPestanaE] = useState<Pestana>(() => { const p = leer('luma-contenido-pestana'); return p === 'banco' || p === 'ganchos' ? p : 'calendario' })
+  const setPestana = (p: Pestana) => { setPestanaE(p); try { localStorage.setItem('luma-contenido-pestana', p) } catch {} }
+  const [pilarFiltro, setPilarFiltro] = useState<string | null>(null)
+  const [extra, setExtra] = useState<Pick<Filtro, 'embudo' | 'tipo' | 'canal'>>({})
+  const hayExtra = !!(extra.embudo || extra.tipo || extra.canal)
+  const [abierta, setAbierta] = useState<string | null>(null)
+  const [eligiendo, setEligiendo] = useState<string | null>(null) // pieza elegida para poner en un día (celular y teclado)
+  const [verPilares, setVerPilares] = useState(false)
+  const [hoy, setHoy] = useState(fechaLocal())
+  useEffect(() => { const t = setInterval(() => setHoy(fechaLocal()), 60000); return () => clearInterval(t) }, [])
+
+  const activos = pilaresActivos(d)
+  const visibles = filtrarPiezas(d.items, { pilar: pilarFiltro, ...extra })
+  const sinFecha = visibles.filter(i => !i.fecha && i.estado !== 'publicado')
+
+  function nuevaPieza(titulo: string, fecha: string | null): string | null {
+    const t = titulo.trim().slice(0, TOPES.titulo)
+    if (!t || soloLectura) return null
+    if (d.items.length >= limitePiezas) { onLimite(); return null }
+    const id = nuevoId()
+    set({ ...d, items: [...d.items, { id, titulo: t, fecha, formato: 'reel', estado: 'idea', ...(pilarFiltro ? { pilar: pilarFiltro } : {}) }] })
+    return id
+  }
+  function ponerEnDia(id: string, fecha: string | null) {
+    if (soloLectura) return
+    const it = d.items.find(i => i.id === id)
+    setEligiendo(null)
+    if (!it || it.fecha === fecha) return
+    editar(id, { fecha })
+    toast(fecha ? `Pasó al ${nombreDia(fecha)}.` : 'Volvió a Ideas sin fecha.')
+  }
+  function duplicar(id: string) {
+    if (soloLectura) return
+    if (d.items.length >= limitePiezas) { onLimite(); return }
+    const r = duplicarPieza(d, id)
+    if (!r) return
+    set(r.datos)
+    toast('Duplicada en Ideas sin fecha.')
+  }
+
+  return (
+    <div style={{ position: 'absolute', inset: 0, overflowY: 'auto' }}>
+      <EstilosAltar/>
+      <style>{CSS}</style>
+      <div className="co-pagina">
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center', justifyContent: 'space-between' }}>
+          <SelectorAltar activa="contenido"/>
+          <MenuCrear/>
+        </div>
+
+        <div role="tablist" aria-label="Partes de Contenido" className="al-tabs">
+          {([['calendario', 'Calendario', d.items.filter(i => i.fecha).length], ['banco', 'Banco de ideas', d.items.length], ['ganchos', 'Ganchos', d.ganchos.length]] as const).map(([id, n, c]) => (
+            <button key={id} role="tab" aria-selected={pestana === id} className="al-tab" onClick={() => setPestana(id)}>{n} <span style={{ color: 'var(--al-acento)' }}>{c}</span></button>
+          ))}
+        </div>
+
+        {/* franja de pilares: chips que filtran + editar */}
+        <div className="co-franja">
+          <span className="co-mini-titulo">Tus pilares</span>
+          {activos.length === 0 && <span style={{ fontWeight: 700, fontSize: 14, color: 'var(--al-texto2)' }}>Todavía no tenés pilares: son los 3 a 5 temas de los que hablás siempre.</span>}
+          {activos.map(p => {
+            const c = colorPilar(p.color), on = pilarFiltro === p.id
+            return (
+              <button key={p.id} aria-pressed={on} onClick={() => setPilarFiltro(on ? null : p.id)} className="co-chip-pilar"
+                style={{ background: on ? c.solid : c.bg, color: on ? '#FFFFFF' : c.tx }}>
+                <span style={{ width: 10, height: 10, borderRadius: '50%', background: on ? '#FFFFFF' : c.solid, flexShrink: 0 }}/>{p.nombre}
+              </button>
+            )
+          })}
+          {pilarFiltro && <button className="al-boton" onClick={() => setPilarFiltro(null)}><X size={14}/> Ver todos</button>}
+          <button className="al-boton" style={{ marginLeft: 'auto' }} onClick={() => setVerPilares(true)} disabled={soloLectura}><Settings2 size={15}/> {activos.length ? 'Editar pilares' : 'Crear mis pilares'}</button>
+        </div>
+
+        {pestana !== 'ganchos' && (
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }} role="group" aria-label="Filtros">
+            <span className="co-mini-titulo">Filtrar</span>
+            <select className="al-campo co-chico" value={extra.embudo || ''} onChange={e => setExtra({ ...extra, embudo: (e.target.value || null) as Embudo | null })} aria-label="Filtrar por embudo">
+              <option value="">Todo el embudo</option>{EMBUDO.map(x => <option key={x.id} value={x.id}>{x.nombre}</option>)}</select>
+            <select className="al-campo co-chico" value={extra.tipo || ''} onChange={e => setExtra({ ...extra, tipo: (e.target.value || null) as TipoContenido | null })} aria-label="Filtrar por tipo">
+              <option value="">Todos los tipos</option>{TIPOS.map(x => <option key={x.id} value={x.id}>{x.nombre}</option>)}</select>
+            <select className="al-campo co-chico" value={extra.canal || ''} onChange={e => setExtra({ ...extra, canal: (e.target.value || null) as Canal | null })} aria-label="Filtrar por canal">
+              <option value="">Todos los canales</option>{CANALES.map(x => <option key={x.id} value={x.id}>{x.nombre}</option>)}</select>
+            {hayExtra && <button className="al-boton" onClick={() => setExtra({})}><X size={14}/> Quitar filtros</button>}
+          </div>
+        )}
+
+        {pestana === 'calendario' && <>
+          <Pista clave="contenido2">En la compu arrastrás las tarjetas a otro día. En el celular tocás «Elegir día» en una idea y después el día, o cambiás la fecha desde la ficha.</Pista>
+          <Calendario d={d} visibles={visibles} hoy={hoy} soloLectura={soloLectura} eligiendo={eligiendo} setEligiendo={setEligiendo}
+            abrir={setAbierta} ponerEnDia={ponerEnDia} nuevaPieza={nuevaPieza}/>
+          <IdeasSinFecha piezas={sinFecha} d={d} soloLectura={soloLectura} eligiendo={eligiendo} setEligiendo={setEligiendo} abrir={setAbierta} duplicar={duplicar} nuevaPieza={nuevaPieza} ponerEnDia={ponerEnDia}/>
+          <PilaresDelMes d={d} hoy={hoy} onEditar={() => setVerPilares(true)} soloLectura={soloLectura}/>
+        </>}
+        {pestana === 'banco' && <Banco visibles={visibles} d={d} soloLectura={soloLectura} abrir={setAbierta} duplicar={duplicar} nuevaPieza={nuevaPieza}/>}
+        {pestana === 'ganchos' && <Ganchos d={d} set={set} soloLectura={soloLectura} pilarFiltro={pilarFiltro}/>}
+      </div>
+
+      {abierta && d.items.some(i => i.id === abierta) && (
+        <Ficha key={abierta} pieza={d.items.find(i => i.id === abierta)!} d={d} set={set} editar={editar} soloLectura={soloLectura} hoy={hoy}
+          cerrar={() => setAbierta(null)} duplicar={() => { duplicar(abierta); setAbierta(null) }}/>
+      )}
+      {verPilares && <EditorPilares d={d} set={set} cerrar={() => setVerPilares(false)}/>}
+    </div>
+  )
+}
+
+// ───────────────────────── tarjeta chica (calendario)
+function Tarjeta({ p, d, abrir, arrastrable, onArrastre, hoy }: { p: PiezaContenido; d: DatosContenido; abrir: () => void; arrastrable: boolean; onArrastre: (id: string | null) => void; hoy: string }) {
+  const pil = d.pilares.find(x => x.id === p.pilar)
+  const c = pil ? colorPilar(pil.color) : null
+  const e = ESTADOS.find(x => x.id === p.estado) || ESTADOS[0]
+  const f = formatoDe(p.formato)
+  const emb = EMBUDO.find(x => x.id === p.embudo)
+  const venc = vencida(p as unknown as ItemPlanner, hoy)
+  return (
+    <button className="co-tarjeta" onClick={abrir} draggable={arrastrable}
+      onDragStart={ev => { onArrastre(p.id); ev.dataTransfer.effectAllowed = 'move'; try { ev.dataTransfer.setData('text/plain', p.id) } catch {} }}
+      onDragEnd={() => onArrastre(null)}
+      style={{ borderColor: venc ? COLOR_VENCIDA : 'transparent', opacity: p.estado === 'publicado' ? .72 : 1 }}
+      aria-label={`${p.titulo || 'Sin título'}. ${f.nombre}, ${e.nombre}${pil ? ', ' + pil.nombre : ''}. Abrir ficha`}>
+      <span className="co-t-titulo" style={{ textDecoration: p.estado === 'publicado' ? 'line-through' : undefined }}>{p.titulo || 'Sin título'}</span>
+      {(pil || emb) && <span style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
+        {pil && c && <span className="al-pastilla" style={{ background: c.bg, color: c.tx }}>{pil.nombre}</span>}
+        {emb && <span className="al-pastilla" style={{ border: '1.5px solid var(--al-borde)', color: 'var(--al-texto2)', padding: '2px 8px' }}>{emb.nombre}</span>}
+      </span>}
+      <span className="co-t-pie"><span>{f.nombre}{p.hora ? ' · ' + p.hora : ''}</span><span style={{ display: 'flex', alignItems: 'center', gap: 5 }}><span style={{ width: 9, height: 9, borderRadius: '50%', background: e.color }}/>{venc ? 'Se pasó' : e.nombre}</span></span>
+    </button>
+  )
+}
+
+// ───────────────────────── calendario
+function Calendario({ d, visibles, hoy, soloLectura, eligiendo, setEligiendo, abrir, ponerEnDia, nuevaPieza }: {
+  d: DatosContenido; visibles: PiezaContenido[]; hoy: string; soloLectura: boolean; eligiendo: string | null; setEligiendo: (s: string | null) => void
+  abrir: (id: string) => void; ponerEnDia: (id: string, f: string | null) => void; nuevaPieza: (t: string, f: string | null) => string | null
+}) {
+  const [vista, setVistaE] = useState<'semana' | 'mes'>(() => leer('luma-contenido-cal') === 'mes' ? 'mes' : 'semana')
+  const setVista = (v: 'semana' | 'mes') => { setVistaE(v); try { localStorage.setItem('luma-contenido-cal', v) } catch {} }
+  const [lunes, setLunes] = useState(() => lunesDe(new Date()))
+  const [mes, setMes] = useState(() => { const x = new Date(); return { a: x.getFullYear(), m: x.getMonth() } })
+  const [diaAbierto, setDiaAbierto] = useState<string | null>(null)
+  const [arrastrando, setArrastrando] = useState<string | null>(null)
+  const [sobre, setSobre] = useState<string | null>(null)
+  const [nuevoEn, setNuevoEn] = useState<string | null>(null)
+  const [texto, setTexto] = useState('')
+  const [tactil, setTactil] = useState(false)
+  useEffect(() => { const m = window.matchMedia('(pointer: coarse)'); const f = () => setTactil(m.matches); f(); m.addEventListener('change', f); return () => m.removeEventListener('change', f) }, [])
+  const arrastrable = !soloLectura && !tactil
+
+  const delDia = (f: string) => visibles.filter(i => i.fecha === f).sort(ordenarDelDia)
+  const dias = Array.from({ length: 7 }, (_, k) => fechaLocal(sumarDias(lunes, k)))
+  const elegida = eligiendo ? d.items.find(i => i.id === eligiendo) : null
+
+  const zonaSoltar = (f: string) => ({
+    onDragOver: (e: React.DragEvent) => { if (arrastrando) { e.preventDefault(); setSobre(f) } },
+    onDragLeave: () => setSobre(s => s === f ? null : s),
+    onDrop: (e: React.DragEvent) => { e.preventDefault(); if (arrastrando) ponerEnDia(arrastrando, f); setArrastrando(null); setSobre(null) },
+  })
+  function agregar(f: string) {
+    if (nuevaPieza(texto, f)) toast('Agregada al día.')
+    setTexto(''); setNuevoEn(null)
+  }
+  const agregarEn = (f: string) => soloLectura ? null : nuevoEn === f ? (
+    <form onSubmit={e => { e.preventDefault(); agregar(f) }} style={{ display: 'flex', gap: 6 }}>
+      <input autoFocus value={texto} maxLength={TOPES.titulo} onChange={e => setTexto(e.target.value)} placeholder="¿Qué vas a publicar?" aria-label={`Nueva pieza para el ${nombreDia(f)}`}
+        onKeyDown={e => { if (e.key === 'Escape') { setNuevoEn(null); setTexto('') } }} onBlur={() => { if (texto.trim()) agregar(f); else setNuevoEn(null) }} className="al-campo" style={{ flex: 1, width: '100%' }}/>
+    </form>
+  ) : null
+
+  const titulo = vista === 'semana'
+    ? (() => { const a = deFecha(dias[0]), b = deFecha(dias[6]); return a.getMonth() === b.getMonth() ? `${a.getDate()} al ${b.getDate()} de ${MESES[b.getMonth()]}` : `${a.getDate()} de ${MESES[a.getMonth()]} al ${b.getDate()} de ${MESES[b.getMonth()]}` })()
+    : `${MESES[mes.m][0].toUpperCase() + MESES[mes.m].slice(1)} ${mes.a}`
+  const mover = (n: number) => {
+    setDiaAbierto(null)
+    if (vista === 'semana') setLunes(l => sumarDias(l, 7 * n))
+    else setMes(x => { const y = new Date(x.a, x.m + n, 1); return { a: y.getFullYear(), m: y.getMonth() } })
+  }
+  const esActual = vista === 'semana' ? dias.includes(hoy) : (() => { const x = new Date(); return x.getFullYear() === mes.a && x.getMonth() === mes.m })()
+  const volverHoy = () => { setLunes(lunesDe(new Date())); const x = new Date(); setMes({ a: x.getFullYear(), m: x.getMonth() }); setDiaAbierto(null) }
+
+  return (
+    <section className="al-tarjeta-g" aria-label="Calendario de contenido" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center', justifyContent: 'space-between' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+          <button className="co-redondo" onClick={() => mover(-1)} aria-label={vista === 'semana' ? 'Semana anterior' : 'Mes anterior'}><ChevronLeft size={20}/></button>
+          <h2 className="al-f" style={{ margin: 0, fontSize: 26, lineHeight: 1.15, minWidth: 0 }}>{titulo}</h2>
+          <button className="co-redondo" onClick={() => mover(1)} aria-label={vista === 'semana' ? 'Semana siguiente' : 'Mes siguiente'}><ChevronRight size={20}/></button>
+          {!esActual && <button className="al-boton" onClick={volverHoy}>Volver a hoy</button>}
+        </div>
+        <div className="al-tabs" role="group" aria-label="Vista del calendario">
+          <button className="al-tab al-tab-oscuro" aria-pressed={vista === 'semana'} onClick={() => setVista('semana')}>Semana</button>
+          <button className="al-tab al-tab-oscuro" aria-pressed={vista === 'mes'} onClick={() => setVista('mes')}>Mes</button>
+        </div>
+      </div>
+
+      {elegida && (
+        <div className="co-eligiendo" role="status">
+          <span style={{ flex: 1, minWidth: 180 }}>Elegí el día para <b>«{elegida.titulo}»</b>{vista === 'mes' ? ' (tocá el día en el mes)' : ''}.</span>
+          <button className="al-boton" onClick={() => setEligiendo(null)}><X size={14}/> Cancelar</button>
+        </div>
+      )}
+
+      {vista === 'semana' ? (
+        <div className="co-semana">
+          {dias.map((f, n) => {
+            const piezas = delDia(f), esHoy = f === hoy
+            return (
+              <div key={f} className="co-dia" {...zonaSoltar(f)} style={{ background: sobre === f ? 'var(--al-suave)' : esHoy ? 'rgba(98,107,145,.10)' : 'var(--al-bg)', borderColor: esHoy ? 'var(--al-acento)' : 'transparent' }}>
+                <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', padding: '2px 4px' }}>
+                  <span className="co-mini-titulo" style={{ color: esHoy ? 'var(--al-acento)' : undefined }}>{esHoy ? 'Hoy' : DIAS[n]}</span>
+                  <span className="al-f" style={{ fontSize: 22 }}>{deFecha(f).getDate()}</span>
+                </div>
+                {piezas.map(p => <Tarjeta key={p.id} p={p} d={d} abrir={() => abrir(p.id)} arrastrable={arrastrable} onArrastre={setArrastrando} hoy={hoy}/>)}
+                {agregarEn(f)}
+                {!soloLectura && nuevoEn !== f && (eligiendo
+                  ? <button className="co-soltar co-soltar-on" onClick={() => ponerEnDia(eligiendo, f)}>Poner acá</button>
+                  : <button className="co-soltar" onClick={() => { setNuevoEn(f); setTexto('') }} aria-label={`Agregar pieza el ${nombreDia(f)}`}>{arrastrando ? 'Soltá acá' : <><Plus size={14}/> Agregar</>}</button>)}
+              </div>
+            )
+          })}
+        </div>
+      ) : (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <div className="co-mes" aria-hidden="true">{DIAS.map(n => <div key={n} className="co-mini-titulo" style={{ textAlign: 'center' }}>{n}</div>)}</div>
+          <div className="co-mes">
+            {celdasDelMes(mes.a, mes.m).map(c => {
+              const piezas = delDia(c.fecha), esHoy = c.fecha === hoy, abiertoEste = diaAbierto === c.fecha
+              return (
+                <div key={c.fecha} className="co-celda" {...zonaSoltar(c.fecha)}
+                  style={{ background: sobre === c.fecha ? 'var(--al-suave)' : c.delMes ? 'var(--al-tarjeta)' : 'var(--al-bg)', borderColor: abiertoEste || esHoy ? 'var(--al-acento)' : 'var(--al-borde)' }}>
+                  <button className="co-celda-num" onClick={() => { if (eligiendo) ponerEnDia(eligiendo, c.fecha); else setDiaAbierto(abiertoEste ? null : c.fecha) }}
+                    aria-label={`${nombreDia(c.fecha)}: ${piezas.length} ${piezas.length === 1 ? 'pieza' : 'piezas'}${eligiendo ? '. Poner acá' : '. Ver el día'}`} aria-expanded={eligiendo ? undefined : abiertoEste}>
+                    <span style={{ minWidth: 28, height: 28, borderRadius: '50%', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontWeight: 900, fontSize: 14, background: esHoy ? '#27344A' : 'transparent', color: esHoy ? '#F0E6D8' : c.delMes ? 'var(--al-texto)' : 'var(--al-texto2)' }}>{c.dia}</span>
+                    <span className="co-puntos">{piezas.slice(0, 6).map(p => { const pil = d.pilares.find(x => x.id === p.pilar); return <span key={p.id} style={{ width: 8, height: 8, borderRadius: '50%', background: pil ? colorPilar(pil.color).solid : 'var(--al-texto2)' }}/> })}</span>
+                  </button>
+                  {piezas.slice(0, 2).map(p => {
+                    const pil = d.pilares.find(x => x.id === p.pilar), col = pil ? colorPilar(pil.color) : null
+                    return <button key={p.id} className="co-celda-pieza" draggable={arrastrable} onDragStart={ev => { setArrastrando(p.id); try { ev.dataTransfer.setData('text/plain', p.id) } catch {} }} onDragEnd={() => { setArrastrando(null); setSobre(null) }}
+                      onClick={() => abrir(p.id)} style={{ background: col ? col.bg : 'var(--al-suave)', color: col ? col.tx : 'var(--al-texto)', textDecoration: p.estado === 'publicado' ? 'line-through' : undefined }}>{p.titulo || 'Sin título'}</button>
+                  })}
+                  {piezas.length > 2 && <button className="co-celda-mas" onClick={() => setDiaAbierto(c.fecha)}>+{piezas.length - 2} más</button>}
+                </div>
+              )
+            })}
+          </div>
+          {diaAbierto && (
+            <div className="co-dia-abierto luma-desplegable luma-desplegable-izq">
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                <h3 className="al-f" style={{ margin: 0, fontSize: 21 }}>{nombreDia(diaAbierto)}</h3>
+                <button className="co-redondo" onClick={() => setDiaAbierto(null)} aria-label="Cerrar el día"><X size={18}/></button>
+              </div>
+              {delDia(diaAbierto).length === 0 && <div style={{ fontWeight: 700, color: 'var(--al-texto2)', fontSize: 14 }}>Nada agendado este día.</div>}
+              <div className="co-lista-dia">{delDia(diaAbierto).map(p => <Tarjeta key={p.id} p={p} d={d} abrir={() => abrir(p.id)} arrastrable={false} onArrastre={() => {}} hoy={hoy}/>)}</div>
+              {agregarEn(diaAbierto)}
+              {!soloLectura && nuevoEn !== diaAbierto && <button className="al-boton" onClick={() => { setNuevoEn(diaAbierto); setTexto('') }}><Plus size={15}/> Agregar a este día</button>}
+            </div>
+          )}
+        </div>
+      )}
+    </section>
+  )
+}
+
+// ───────────────────────── Ideas sin fecha
+function IdeasSinFecha({ piezas, d, soloLectura, eligiendo, setEligiendo, abrir, duplicar, nuevaPieza, ponerEnDia }: {
+  piezas: PiezaContenido[]; d: DatosContenido; soloLectura: boolean; eligiendo: string | null; setEligiendo: (s: string | null) => void
+  abrir: (id: string) => void; duplicar: (id: string) => void; nuevaPieza: (t: string, f: string | null) => string | null; ponerEnDia: (id: string, f: string | null) => void
+}) {
+  const [texto, setTexto] = useState('')
+  const [sobre, setSobre] = useState(false)
+  return (
+    <section className="al-tarjeta-g" aria-label="Ideas sin fecha" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}
+      onDragOver={e => { e.preventDefault(); setSobre(true) }} onDragLeave={() => setSobre(false)}
+      onDrop={e => { e.preventDefault(); setSobre(false); const id = e.dataTransfer.getData('text/plain'); if (id && d.items.some(i => i.id === id)) ponerEnDia(id, null) }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'baseline', justifyContent: 'space-between' }}>
+        <h2 className="al-f" style={{ margin: 0, fontSize: 26 }}>Ideas sin fecha <span style={{ color: 'var(--al-acento)' }}>{piezas.length}</span></h2>
+        <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--al-texto2)' }}>{sobre ? 'Soltala acá para sacarle la fecha.' : 'Arrastralas a un día, o tocá «Elegir día». Duplicar sirve para reutilizar una idea que funcionó.'}</div>
+      </div>
+      {!soloLectura && (
+        <form onSubmit={e => { e.preventDefault(); if (nuevaPieza(texto, null)) toast('Idea guardada.'); setTexto('') }} style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <input value={texto} maxLength={TOPES.titulo} onChange={e => setTexto(e.target.value)} placeholder="Anotá una idea…" aria-label="Nueva idea sin fecha" className="al-campo" style={{ flex: '1 1 260px' }}/>
+          <button className="al-boton al-boton-lleno" disabled={!texto.trim()}><Plus size={15}/> Guardar</button>
+        </form>
+      )}
+      {piezas.length === 0
+        ? <div style={{ fontWeight: 700, color: 'var(--al-texto2)', fontSize: 14 }}>No tenés ideas sueltas. Cuando se te ocurra algo sin fecha, anotalo acá.</div>
+        : <div className="co-ideas">
+          {piezas.map(p => {
+            const pil = d.pilares.find(x => x.id === p.pilar), c = pil ? colorPilar(pil.color) : null, on = eligiendo === p.id
+            return (
+              <div key={p.id} className="co-idea" style={{ borderColor: on ? 'var(--al-acento)' : 'transparent' }} draggable={!soloLectura}
+                onDragStart={ev => { try { ev.dataTransfer.setData('text/plain', p.id) } catch {} }}>
+                <button onClick={() => abrir(p.id)} style={{ border: 'none', background: 'transparent', padding: 0, textAlign: 'left', display: 'flex', gap: 8, alignItems: 'flex-start', color: 'var(--al-texto)', minHeight: 44, cursor: 'pointer' }}>
+                  <GripVertical size={17} style={{ flexShrink: 0, marginTop: 2, color: 'var(--al-texto2)' }} aria-hidden="true"/>
+                  <span style={{ font: '900 14px/1.35 Nunito,sans-serif', overflowWrap: 'anywhere' }}>{p.titulo || 'Sin título'}</span>
+                </button>
+                {pil && c && <span><span className="al-pastilla" style={{ background: c.bg, color: c.tx }}>{pil.nombre}</span></span>}
+                {!soloLectura && <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                  <button className="al-boton" aria-pressed={on} onClick={() => setEligiendo(on ? null : p.id)} style={on ? { background: 'var(--al-suave)' } : undefined}><CalendarPlus size={15}/> {on ? 'Elegí el día' : 'Elegir día'}</button>
+                  <button className="al-boton" onClick={() => duplicar(p.id)} aria-label={`Duplicar «${p.titulo}»`}><Copy size={15}/> Duplicar</button>
+                </div>}
+              </div>
+            )
+          })}
+        </div>}
+    </section>
+  )
+}
+
+// ───────────────────────── Pilares este mes (tarjeta fija, no plegable)
+function PilaresDelMes({ d, hoy, onEditar, soloLectura }: { d: DatosContenido; hoy: string; onEditar: () => void; soloLectura: boolean }) {
+  const x = deFecha(hoy)
+  const filas = pilaresDelMes(d, x.getFullYear(), x.getMonth())
+  return (
+    <section className="al-tarjeta-g" aria-label="Pilares este mes" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxWidth: 680 }}>
+        <h2 className="al-f" style={{ margin: 0, fontSize: 26 }}>Pilares este mes</h2>
+        <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--al-texto2)', lineHeight: 1.5 }}>Antes de que termine {MESES[x.getMonth()]}, te muestra qué tema se quedó sin publicar: cuánto salió, cuánto está agendado y cuánto te propusiste.</div>
+      </div>
+      {filas.length === 0 ? (
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
+          <span style={{ fontWeight: 700, color: 'var(--al-texto2)', fontSize: 14 }}>Creá tus pilares y ponele uno a cada pieza: acá vas a ver cómo se reparten.</span>
+          {!soloLectura && <button className="al-boton al-boton-lleno" onClick={onEditar}><Plus size={15}/> Crear mis pilares</button>}
+        </div>
+      ) : <>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px 24px', fontSize: 13.5, fontWeight: 800 }}>
+          <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}><span style={{ width: 30, height: 12, borderRadius: 999, background: 'var(--al-acento)' }}/>Publicadas</span>
+          <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}><span style={{ width: 30, height: 12, borderRadius: 999, background: 'var(--al-acento)', opacity: .35 }}/>Agendadas</span>
+          <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}><span style={{ width: 5, height: 20, borderRadius: 3, background: 'var(--al-texto)' }}/>Tu meta</span>
+        </div>
+        <div>
+          {filas.map(f => {
+            const c = colorPilar(f.pilar.color)
+            const estado = f.estado === 'sin_piezas' ? ['Sin piezas este mes', 'var(--al-peligro)'] : f.estado === 'cumplida' ? ['Meta cumplida', '#3F7A52'] : f.estado === 'sin_meta' ? ['Sin meta (la ponés en Editar pilares)', 'var(--al-texto2)'] : [`Faltan ${f.falta} para tu meta`, 'var(--al-oro)']
+            return (
+              <div key={f.pilar.id} className="co-fila-pilar">
+                <div style={{ flex: '0 0 220px', display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}><span style={{ width: 14, height: 14, borderRadius: '50%', background: c.solid, flexShrink: 0 }}/><span className="al-f" style={{ fontSize: 18, lineHeight: 1.2, overflowWrap: 'anywhere' }}>{f.pilar.nombre}</span></div>
+                <div role="img" aria-label={`${f.publicadas} publicadas, ${f.agendadas} agendadas${f.meta ? ', meta ' + f.meta : ''}`} style={{ flex: '1 1 260px', minWidth: 0, position: 'relative', height: 22, background: 'var(--al-suave)', borderRadius: 999, overflow: 'hidden' }}>
+                  <div style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: f.pctPub + '%', background: c.solid }}/>
+                  <div style={{ position: 'absolute', top: 0, bottom: 0, left: f.pctPub + '%', width: f.pctAg + '%', background: c.solid, opacity: .38 }}/>
+                  {f.meta > 0 && <div style={{ position: 'absolute', top: 0, bottom: 0, left: `min(${f.pctMeta}%, calc(100% - 5px))`, width: 5, borderRadius: 3, background: 'var(--al-texto)' }}/>}
+                </div>
+                <div style={{ flex: '0 0 240px', display: 'flex', flexDirection: 'column', gap: 2 }}>
+                  <span style={{ fontWeight: 900, fontSize: 14.5 }}>{f.publicadas} publicadas · {f.agendadas} agendadas{f.meta ? ` · meta ${f.meta}` : ''}</span>
+                  <span style={{ fontWeight: 900, fontSize: 13.5, color: estado[1] }}>{estado[0]}</span>
+                </div>
+              </div>
+            )
+          })}
+        </div>
+        <div style={{ background: 'var(--al-bg)', borderRadius: 18, padding: '14px 18px', fontSize: 14.5, fontWeight: 800, lineHeight: 1.5 }}>{avisoPilares(filas)}</div>
+        <div style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--al-texto2)' }}>Se calcula con las piezas de tu calendario de este mes. Las metas las elegís vos en «Editar pilares».</div>
+      </>}
+    </section>
+  )
+}
+
+// ───────────────────────── Banco de ideas (todas las piezas, filtrable por proceso)
+function Banco({ visibles, d, soloLectura, abrir, duplicar, nuevaPieza }: {
+  visibles: PiezaContenido[]; d: DatosContenido; soloLectura: boolean; abrir: (id: string) => void; duplicar: (id: string) => void; nuevaPieza: (t: string, f: string | null) => string | null
+}) {
+  const [estado, setEstado] = useState<EstadoPieza | null>(null)
+  const [q, setQ] = useState('')
+  const [texto, setTexto] = useState('')
+  const lista = filtrarPiezas(visibles, { estado, texto: q })
+  return (
+    <section className="al-tarjeta-g" aria-label="Banco de ideas" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+      <h2 className="al-f" style={{ margin: 0, fontSize: 26 }}>Banco de ideas <span style={{ color: 'var(--al-acento)' }}>{lista.length}</span></h2>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+        <div className="al-tabs" role="group" aria-label="Filtrar por proceso">
+          <button className="al-tab al-tab-oscuro" aria-pressed={!estado} onClick={() => setEstado(null)}>Todas</button>
+          {ESTADOS.map(e => <button key={e.id} className="al-tab al-tab-oscuro" aria-pressed={estado === e.id} onClick={() => setEstado(estado === e.id ? null : e.id)}><span style={{ display: 'inline-block', width: 9, height: 9, borderRadius: '50%', background: e.color, marginRight: 6 }}/>{e.nombre}</button>)}
+        </div>
+        <label style={{ position: 'relative', flex: '1 1 200px', display: 'flex' }}>
+          <Search size={16} style={{ position: 'absolute', left: 12, top: 14, color: 'var(--al-texto2)' }} aria-hidden="true"/>
+          <input value={q} onChange={e => setQ(e.target.value)} placeholder="Buscar" aria-label="Buscar en el banco" className="al-campo" style={{ flex: 1, paddingLeft: 36 }}/>
+        </label>
+      </div>
+      {!soloLectura && (
+        <form onSubmit={e => { e.preventDefault(); if (nuevaPieza(texto, null)) toast('Idea guardada.'); setTexto('') }} style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <input value={texto} maxLength={TOPES.titulo} onChange={e => setTexto(e.target.value)} placeholder="Anotá una idea…" aria-label="Nueva idea" className="al-campo" style={{ flex: '1 1 260px' }}/>
+          <button className="al-boton al-boton-lleno" disabled={!texto.trim()}><Plus size={15}/> Guardar</button>
+        </form>
+      )}
+      {lista.length === 0
+        ? <div style={{ fontWeight: 700, color: 'var(--al-texto2)', fontSize: 14 }}>{visibles.length ? 'Nada con ese filtro.' : 'Tu banco está vacío. Anotá la primera idea arriba.'}</div>
+        : <div className="co-ideas">
+          {lista.map(p => {
+            const pil = d.pilares.find(x => x.id === p.pilar), c = pil ? colorPilar(pil.color) : null
+            const e = ESTADOS.find(x => x.id === p.estado) || ESTADOS[0]
+            return (
+              <div key={p.id} className="co-idea">
+                <button onClick={() => abrir(p.id)} style={{ border: 'none', background: 'transparent', padding: 0, textAlign: 'left', color: 'var(--al-texto)', minHeight: 44, cursor: 'pointer', font: '900 14px/1.35 Nunito,sans-serif', overflowWrap: 'anywhere', textDecoration: p.estado === 'publicado' ? 'line-through' : undefined }}>{p.titulo || 'Sin título'}</button>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center', fontSize: 12.5, fontWeight: 800, color: 'var(--al-texto2)' }}>
+                  <span style={{ display: 'flex', alignItems: 'center', gap: 5 }}><span style={{ width: 9, height: 9, borderRadius: '50%', background: e.color }}/>{e.nombre}</span>
+                  <span>· {p.fecha ? nombreDia(p.fecha) : 'Sin fecha'}</span>
+                  {pil && c && <span className="al-pastilla" style={{ background: c.bg, color: c.tx }}>{pil.nombre}</span>}
+                </div>
+                {!soloLectura && <button className="al-boton" style={{ alignSelf: 'flex-start' }} onClick={() => duplicar(p.id)}><Copy size={15}/> Duplicar</button>}
+              </div>
+            )
+          })}
+        </div>}
+    </section>
+  )
+}
+
+// ───────────────────────── Ganchos
+function Ganchos({ d, set, soloLectura, pilarFiltro }: { d: DatosContenido; set: (nd: DatosContenido, g?: string) => void; soloLectura: boolean; pilarFiltro: string | null }) {
+  const [texto, setTexto] = useState('')
+  const [f, setF] = useState<FiltroGancho>({})
+  const [usando, setUsando] = useState<string | null>(null)
+  const [pieza, setPieza] = useState('')
+  const [notaAbierta, setNotaAbierta] = useState<string | null>(null)
+  const lista = filtrarGanchos(d.ganchos, { ...f, pilar: pilarFiltro || f.pilar })
+  const activos = pilaresActivos(d)
+  const editarG = (id: string, c: Partial<Gancho>, grupo?: string) => set({ ...d, ganchos: d.ganchos.map(g => g.id === id ? { ...g, ...c } : g) }, grupo)
+  const candidatas = d.items.filter(i => i.estado !== 'publicado')
+
+  function agregar() {
+    const nd = agregarGancho(d, texto, pilarFiltro ? { pilar: pilarFiltro } : {})
+    if (!nd) { toast(d.ganchos.length >= TOPES.ganchos ? `Llegaste a ${TOPES.ganchos} ganchos. Borrá alguno para sumar más.` : texto.trim() ? 'Ese gancho ya lo tenés.' : 'Escribí el gancho.', 'info'); return }
+    set(nd); setTexto(''); toast('Gancho guardado.')
+  }
+  function usar(gid: string) {
+    if (!pieza) return
+    const nd = usarGancho(d, gid, pieza)
+    setUsando(null); setPieza('')
+    if (!nd) { toast('Ese gancho ya está en esa pieza.', 'info'); return }
+    set(nd); toast('Listo: el gancho quedó al principio del guion corto.')
+  }
+  return (
+    <section className="al-tarjeta-g" aria-label="Ganchos" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+        <h2 className="al-f" style={{ margin: 0, fontSize: 26 }}>Ganchos <span style={{ color: 'var(--al-acento)' }}>{d.ganchos.length}</span></h2>
+        <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--al-texto2)' }}>La primera frase que hace que alguien se quede. Guardalas acá y usalas en tus piezas.</div>
+      </div>
+      {!soloLectura && (
+        <form onSubmit={e => { e.preventDefault(); agregar() }} style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <input value={texto} maxLength={TOPES.textoGancho} onChange={e => setTexto(e.target.value)} placeholder="Ej: Nadie te cuenta esto del tarot…" aria-label="Nuevo gancho" className="al-campo" style={{ flex: '1 1 280px' }}/>
+          <button className="al-boton al-boton-lleno" disabled={!texto.trim()}><Plus size={15}/> Guardar</button>
+        </form>
+      )}
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+        {!pilarFiltro && activos.length > 0 && (
+          <select className="al-campo" value={f.pilar || ''} onChange={e => setF({ ...f, pilar: e.target.value || null })} aria-label="Filtrar por pilar">
+            <option value="">Todos los pilares</option>{activos.map(p => <option key={p.id} value={p.id}>{p.nombre}</option>)}
+          </select>
+        )}
+        <select className="al-campo" value={f.uso || ''} onChange={e => setF({ ...f, uso: (e.target.value || null) as FiltroGancho['uso'] })} aria-label="Filtrar por uso">
+          <option value="">Usados y sin usar</option><option value="sin_usar">Sin usar</option><option value="usados">Usados</option>
+        </select>
+        <select className="al-campo" value={f.formato || ''} onChange={e => setF({ ...f, formato: (e.target.value || null) as Formato | null })} aria-label="Filtrar por formato">
+          <option value="">Todos los formatos</option>{FORMATOS.map(x => <option key={x.id} value={x.id}>{x.nombre}</option>)}
+        </select>
+        <button className="al-boton" aria-pressed={!!f.fav} onClick={() => setF({ ...f, fav: !f.fav })} style={f.fav ? { background: 'var(--al-suave)' } : undefined}><Star size={15} fill={f.fav ? 'currentColor' : 'none'}/> Favoritos</button>
+        <label style={{ position: 'relative', flex: '1 1 180px', display: 'flex' }}>
+          <Search size={16} style={{ position: 'absolute', left: 12, top: 14, color: 'var(--al-texto2)' }} aria-hidden="true"/>
+          <input value={f.texto || ''} onChange={e => setF({ ...f, texto: e.target.value })} placeholder="Buscar" aria-label="Buscar ganchos" className="al-campo" style={{ flex: 1, paddingLeft: 36 }}/>
+        </label>
+      </div>
+      {lista.length === 0
+        ? <div style={{ fontWeight: 700, color: 'var(--al-texto2)', fontSize: 14 }}>{d.ganchos.length ? 'Ningún gancho con ese filtro.' : 'Todavía no guardaste ganchos. Escribí el primero arriba, o guardalo desde la ficha de una pieza.'}</div>
+        : <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          {lista.map(g => (
+            <div key={g.id} className="co-gancho">
+              <div style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}>
+                <button className="co-redondo" aria-pressed={!!g.fav} aria-label={g.fav ? 'Quitar de favoritos' : 'Marcar como favorito'} disabled={soloLectura} onClick={() => editarG(g.id, { fav: !g.fav })} style={{ color: g.fav ? 'var(--al-oro)' : 'var(--al-texto2)' }}><Star size={18} fill={g.fav ? 'currentColor' : 'none'}/></button>
+                <textarea value={g.texto} disabled={soloLectura} maxLength={TOPES.textoGancho} rows={2} aria-label="Texto del gancho"
+                  onChange={e => editarG(g.id, { texto: e.target.value }, 'gt:' + g.id)} onBlur={e => { if (!e.target.value.trim()) set({ ...d, ganchos: d.ganchos.filter(x => x.id !== g.id) }) }}
+                  className="co-gancho-texto"/>
+              </div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+                <select className="al-campo co-chico" value={g.pilar || ''} disabled={soloLectura} onChange={e => editarG(g.id, { pilar: e.target.value || undefined })} aria-label="Pilar del gancho">
+                  <option value="">Sin pilar</option>{activos.map(p => <option key={p.id} value={p.id}>{p.nombre}</option>)}
+                </select>
+                <select className="al-campo co-chico" value={g.formato || ''} disabled={soloLectura} onChange={e => editarG(g.id, { formato: (e.target.value || undefined) as Formato | undefined })} aria-label="Formato del gancho">
+                  <option value="">Cualquier formato</option>{FORMATOS.map(x => <option key={x.id} value={x.id}>{x.nombre}</option>)}
+                </select>
+                <span style={{ fontSize: 13, fontWeight: 800, color: 'var(--al-texto2)' }}>{g.usos === 0 ? 'Sin usar' : g.usos === 1 ? 'Usado 1 vez' : `Usado ${g.usos} veces`}</span>
+                <span style={{ flex: 1 }}/>
+                <button className="al-boton" onClick={() => setNotaAbierta(notaAbierta === g.id ? null : g.id)} aria-expanded={notaAbierta === g.id}>{g.nota ? 'Ver nota' : 'Nota'}</button>
+                {!soloLectura && <button className="al-boton" onClick={() => { setUsando(usando === g.id ? null : g.id); setPieza('') }} aria-expanded={usando === g.id}><Quote size={15}/> Usar en una pieza</button>}
+                {!soloLectura && <button className="co-redondo" aria-label="Borrar gancho" onClick={() => { set({ ...d, ganchos: d.ganchos.filter(x => x.id !== g.id) }); toast('Gancho borrado. Si fue sin querer, tocá deshacer arriba.', 'info') }} style={{ color: 'var(--al-peligro)' }}><Trash2 size={17}/></button>}
+              </div>
+              {notaAbierta === g.id && <textarea value={g.nota || ''} disabled={soloLectura} maxLength={TOPES.notaGancho} rows={3} placeholder="Dónde lo viste, cómo te funcionó…" aria-label="Nota del gancho"
+                onChange={e => editarG(g.id, { nota: e.target.value || undefined }, 'gn:' + g.id)} className="co-gancho-texto" style={{ background: 'var(--al-bg)', borderRadius: 14, padding: 10 }}/>}
+              {usando === g.id && (
+                <div className="luma-desplegable luma-desplegable-izq" style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+                  {candidatas.length === 0 ? <span style={{ fontWeight: 700, fontSize: 14, color: 'var(--al-texto2)' }}>No tenés piezas sin publicar. Creá una en el Calendario.</span> : <>
+                    <select className="al-campo" value={pieza} onChange={e => setPieza(e.target.value)} aria-label="Pieza donde usar el gancho" style={{ flex: '1 1 240px' }}>
+                      <option value="">Elegí la pieza…</option>{candidatas.map(i => <option key={i.id} value={i.id}>{i.titulo || 'Sin título'}{i.fecha ? ` · ${nombreDia(i.fecha)}` : ''}</option>)}
+                    </select>
+                    <button className="al-boton al-boton-lleno" disabled={!pieza} onClick={() => usar(g.id)}><Check size={15}/> Usar</button>
+                  </>}
+                  <button className="al-boton" onClick={() => setUsando(null)}>Cancelar</button>
+                </div>
+              )}
+            </div>
+          ))}
+        </div>}
+    </section>
+  )
+}
+
+// ───────────────────────── Ficha de una pieza (hoja aparte: las tarjetas mantienen su tamaño)
+function Ficha({ pieza: p, d, set, editar, soloLectura, hoy, cerrar, duplicar }: {
+  pieza: PiezaContenido; d: DatosContenido; set: (nd: DatosContenido, g?: string) => void; editar: (id: string, c: Partial<PiezaContenido>, g?: string) => void
+  soloLectura: boolean; hoy: string; cerrar: () => void; duplicar: () => void
+}) {
+  const router = useRouter()
+  const { nivel } = useContext(PlanAltar)
+  const [creandoDoc, setCreandoDoc] = useState(false)
+  const [borrar, setBorrar] = useState(false)
+  const [elegirGancho, setElegirGancho] = useState(false)
+  const caja = useRef<HTMLDivElement | null>(null)
+  const area = useRef<HTMLTextAreaElement | null>(null)
+  const volverA = useRef<HTMLElement | null>(null)
+  // al abrir: foco adentro; al cerrar: el foco vuelve a la tarjeta que la abrió
+  useEffect(() => {
+    const antes = document.activeElement as HTMLElement | null
+    volverA.current = antes
+    caja.current?.querySelector<HTMLElement>('input,textarea,button')?.focus()
+    return () => { antes?.focus?.() }
+  }, [])
+  useEffect(() => {
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') cerrar() }
+    document.addEventListener('keydown', esc); return () => document.removeEventListener('keydown', esc)
+  }, [cerrar])
+  // la caja de texto crece sola mientras se escribe (mínimo 8 renglones)
+  useEffect(() => { const a = area.current; if (!a) return; a.style.height = 'auto'; a.style.height = Math.min(a.scrollHeight + 2, 560) + 'px' }, [p.nota])
+
+  const activos = pilaresActivos(d)
+  const archivadoActual = p.pilar && !activos.some(x => x.id === p.pilar) ? d.pilares.find(x => x.id === p.pilar) : null
+
+  async function abrirDoc() {
+    if (creandoDoc) return
+    const s = createClient()
+    if (p.doc) {
+      const { data } = await s.from('documentos').select('id, borrada_en').eq('id', p.doc).maybeSingle()
+      if (data && !data.borrada_en) { router.push(`/altar/documento/${p.doc}`); return }
+      toast(data ? 'Ese Documento está en la papelera. Recuperalo desde el Altar o creá otro.' : 'Ese Documento ya no está. Podés crear otro.', 'info')
+      editar(p.id, { doc: undefined }); return
+    }
+    if (soloLectura) return
+    if (nivel !== 'premium') { toast('El Documento es de Premium. Acá podés escribir el guion corto.', 'info'); return }
+    setCreandoDoc(true)
+    const html = p.nota ? `<p>${p.nota.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]!)).split(/\r?\n/).join('</p><p>')}</p>` : '<p><br></p>'
+    const { data, error } = await s.from('documentos').insert({ nombre: (p.titulo || 'Guion').slice(0, 80), datos: { html } }).select('id').single()
+    setCreandoDoc(false)
+    if (error || !data) { toast('No se pudo crear el Documento. Probá de nuevo.', 'error'); return }
+    editar(p.id, { doc: data.id })
+    toast('Documento creado y vinculado a la pieza.')
+    setTimeout(() => router.push(`/altar/documento/${data.id}`), 150)
+  }
+  function guardarComoGancho() {
+    const primera = (p.nota || '').split(/\r?\n/).find(l => l.trim()) || p.titulo
+    const nd = agregarGancho(d, primera, { ...(p.pilar ? { pilar: p.pilar } : {}), formato: p.formato })
+    if (!nd) { toast(primera.trim() ? 'Ese gancho ya lo tenés guardado.' : 'Escribí algo primero.', 'info'); return }
+    set(nd); toast('Guardado en Ganchos: la primera línea del guion (o el título).')
+  }
+
+  return (
+    <div className="co-hoja-fondo" onPointerDown={e => { if (e.target === e.currentTarget) cerrar() }}>
+      <div ref={caja} role="dialog" aria-modal="true" aria-label={`Ficha de ${p.titulo || 'la pieza'}`} className="co-hoja luma-desplegable">
+        <div style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}>
+          <input value={p.titulo} disabled={soloLectura} maxLength={TOPES.titulo} onChange={e => editar(p.id, { titulo: e.target.value }, 'pt:' + p.id)} aria-label="Título"
+            className="al-f" style={{ flex: 1, minWidth: 0, fontSize: 22, border: 'none', borderBottom: '2px solid var(--al-borde)', background: 'transparent', color: 'var(--al-texto)', padding: '6px 0', outline: 'none' }}/>
+          <button className="co-redondo" onClick={cerrar} aria-label="Cerrar la ficha"><X size={19}/></button>
+        </div>
+
+        {/* fecha y hora: una sola línea compacta */}
+        <div className="co-fila-compacta">
+          <input type="date" value={p.fecha || ''} disabled={soloLectura} aria-label="Fecha" onChange={e => { editar(p.id, { fecha: e.target.value || null }); if (!e.target.value) toast('Volvió a Ideas sin fecha.') }} className="al-campo co-chico"/>
+          <input type="time" value={p.hora || ''} disabled={soloLectura || !p.fecha} aria-label="Hora" onChange={e => editar(p.id, { hora: e.target.value || undefined })} className="al-campo co-chico" style={{ width: 112 }}/>
+          {p.fecha && !soloLectura && <button className="al-boton" style={{ minHeight: 40 }} onClick={() => { editar(p.id, { fecha: null, hora: undefined }); toast('Volvió a Ideas sin fecha.') }}>Sin fecha</button>}
+          {vencida(p as unknown as ItemPlanner, hoy) && <span style={{ fontSize: 12.5, fontWeight: 900, color: COLOR_VENCIDA }}>Se pasó la fecha</span>}
+        </div>
+
+        {/* etiquetas: 4 selectores chicos en vez de 9 botones */}
+        <div className="co-etiquetas">
+          <label><span>Formato</span><select className="al-campo co-chico" value={p.formato} disabled={soloLectura} onChange={e => editar(p.id, { formato: e.target.value as Formato })}>{FORMATOS.map(x => <option key={x.id} value={x.id}>{x.nombre}</option>)}</select></label>
+          <label><span>Canal</span><select className="al-campo co-chico" value={p.canal || ''} disabled={soloLectura} onChange={e => editar(p.id, { canal: (e.target.value || undefined) as Canal | undefined })}>
+            <option value="">Sin canal</option>{CANALES.map(x => <option key={x.id} value={x.id}>{x.nombre}</option>)}</select></label>
+          <label><span>Tipo</span><select className="al-campo co-chico" value={p.tipo || ''} disabled={soloLectura} onChange={e => editar(p.id, { tipo: (e.target.value || undefined) as TipoContenido | undefined })}>
+            <option value="">Sin tipo</option>{TIPOS.map(x => <option key={x.id} value={x.id}>{x.nombre}</option>)}</select></label>
+          <label><span>Pilar</span><select className="al-campo co-chico" value={p.pilar || ''} disabled={soloLectura} onChange={e => editar(p.id, { pilar: e.target.value || undefined })}>
+            <option value="">Sin pilar</option>{archivadoActual && <option value={archivadoActual.id}>{archivadoActual.nombre} (archivado)</option>}{activos.map(x => <option key={x.id} value={x.id}>{x.nombre}</option>)}</select></label>
+          <label><span>Embudo</span><select className="al-campo co-chico" value={p.embudo || ''} disabled={soloLectura} onChange={e => editar(p.id, { embudo: (e.target.value || undefined) as Embudo | undefined })}>
+            <option value="">Sin etapa</option>{EMBUDO.map(x => <option key={x.id} value={x.id}>{x.nombre} · {x.ayuda}</option>)}</select></label>
+          <label><span>Etapa</span><select className="al-campo co-chico" value={p.estado} disabled={soloLectura} onChange={e => { editar(p.id, { estado: e.target.value as EstadoPieza }); if (e.target.value === 'publicado') toast('Publicada. Bien ahí.') }}>{ESTADOS.map(x => <option key={x.id} value={x.id}>{x.nombre}</option>)}</select></label>
+        </div>
+
+        <textarea ref={area} value={p.nota || ''} disabled={soloLectura} maxLength={TOPES.nota} rows={8} placeholder="Guion corto, gancho, lo que se te ocurra…" aria-label="Guion corto"
+          onChange={e => editar(p.id, { nota: e.target.value }, 'pn:' + p.id)} className="co-guion"/>
+
+        <div className="co-fila-compacta">
+          <input value={p.recurso || ''} disabled={soloLectura} maxLength={TOPES.recurso} onChange={e => editar(p.id, { recurso: e.target.value || undefined }, 'pr:' + p.id)}
+            placeholder="Recurso o link (foto, canción, referencia…)" aria-label="Recurso o link" className="al-campo co-chico" style={{ flex: '1 1 240px' }}/>
+          {esLink(p.recurso) && <a href={p.recurso} target="_blank" rel="noopener noreferrer" className="al-boton" style={{ minHeight: 40, textDecoration: 'none' }}>Abrir</a>}
+        </div>
+
+        {!soloLectura && (
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+            {d.ganchos.length > 0 && <button className="al-boton" onClick={() => setElegirGancho(v => !v)} aria-expanded={elegirGancho}><Quote size={15}/> Usar un gancho</button>}
+            <button className="al-boton" onClick={guardarComoGancho}><Star size={15}/> Guardar como gancho</button>
+            <button className="al-boton" onClick={duplicar}><Copy size={15}/> Duplicar</button>
+          </div>
+        )}
+        {elegirGancho && (
+          <div className="luma-desplegable luma-desplegable-izq" style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 220, overflowY: 'auto', background: 'var(--al-bg)', borderRadius: 16, padding: 8 }}>
+            {filtrarGanchos(d.ganchos, {}).sort((a, b) => Number(!!b.fav) - Number(!!a.fav) || a.usos - b.usos).map(g => (
+              <button key={g.id} onClick={() => { const nd = usarGancho(d, g.id, p.id); setElegirGancho(false); if (!nd) { toast('Ese gancho ya está en esta pieza.', 'info'); return } set(nd); toast('Gancho pegado al principio del guion.') }}
+                style={{ textAlign: 'left', border: 'none', background: 'var(--al-tarjeta)', borderRadius: 12, padding: '10px 12px', minHeight: 44, font: '800 13.5px Nunito,sans-serif', color: 'var(--al-texto)', cursor: 'pointer', overflowWrap: 'anywhere' }}>
+                {g.fav ? '★ ' : ''}{g.texto}
+              </button>
+            ))}
+          </div>
+        )}
+        {(p.doc || !soloLectura) && <button className="al-boton" onClick={abrirDoc} disabled={creandoDoc} style={{ width: '100%' }}><FileText size={15}/> {p.doc ? 'Abrir el Documento (guion completo)' : 'Escribir el guion completo'}</button>}
+
+        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
+          {!soloLectura ? (borrar
+            ? <span style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}><span style={{ fontWeight: 800, fontSize: 13.5 }}>¿Borrar la pieza?</span>
+                <button className="al-boton" style={{ background: 'var(--al-peligro)', color: '#fff', borderColor: 'transparent' }} onClick={() => { set({ ...d, items: d.items.filter(x => x.id !== p.id) }); cerrar(); toast('Borrada. Si fue sin querer, tocá deshacer arriba.', 'info') }}>Sí, borrar</button>
+                <button className="al-boton" onClick={() => setBorrar(false)}>No</button></span>
+            : <button className="al-boton" style={{ color: 'var(--al-peligro)' }} onClick={() => setBorrar(true)}><Trash2 size={15}/> Borrar</button>) : <span/>}
+          <button className="al-boton al-boton-lleno" onClick={cerrar}><Check size={15}/> Listo</button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// ───────────────────────── Editar pilares (nombre, color, meta del mes; archivar en vez de borrar si tiene piezas)
+function EditorPilares({ d, set, cerrar }: { d: DatosContenido; set: (nd: DatosContenido, g?: string) => void; cerrar: () => void }) {
+  const [nuevo, setNuevo] = useState('')
+  const caja = useRef<HTMLDivElement | null>(null)
+  useEffect(() => { caja.current?.querySelector<HTMLElement>('input,button')?.focus() }, [])
+  useEffect(() => {
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') cerrar() }
+    document.addEventListener('keydown', esc); return () => document.removeEventListener('keydown', esc)
+  }, [cerrar])
+  const activos = pilaresActivos(d), archivados = d.pilares.filter(p => p.archivado)
+  const editarP = (id: string, c: Partial<DatosContenido['pilares'][number]>, g?: string) => set({ ...d, pilares: d.pilares.map(p => p.id === id ? { ...p, ...c } : p) }, g)
+  function sumar() {
+    const nd = agregarPilar(d, nuevo)
+    if (!nd) { toast(activos.length >= TOPES.pilares ? `Podés tener hasta ${TOPES.pilares} pilares.` : nuevo.trim() ? 'Ya tenés un pilar con ese nombre.' : 'Escribí el nombre del pilar.', 'info'); return }
+    set(nd); setNuevo('')
+  }
+  return (
+    <div className="co-hoja-fondo" onPointerDown={e => { if (e.target === e.currentTarget) cerrar() }}>
+      <div ref={caja} role="dialog" aria-modal="true" aria-label="Tus pilares" className="co-hoja luma-desplegable">
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <h2 className="al-f" style={{ margin: 0, fontSize: 24, flex: 1 }}>Tus pilares</h2>
+          <button className="co-redondo" onClick={cerrar} aria-label="Cerrar"><X size={19}/></button>
+        </div>
+        <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--al-texto2)', lineHeight: 1.5 }}>Los temas de los que hablás siempre (3 a 5 está bien). La meta es cuántas piezas querés de ese pilar por mes.</div>
+        {activos.map(p => {
+          const n = piezasDePilar(d, p.id)
+          return (
+            <div key={p.id} className="co-pilar-edit">
+              <input value={p.nombre} maxLength={TOPES.nombrePilar} onChange={e => editarP(p.id, { nombre: e.target.value }, 'pn:' + p.id)} onBlur={e => { if (!e.target.value.trim()) editarP(p.id, { nombre: 'Sin nombre' }) }} aria-label="Nombre del pilar" className="al-campo" style={{ flex: '1 1 180px' }}/>
+              <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 800, fontSize: 13 }}>Meta
+                <input type="number" min={0} max={TOPES.meta} inputMode="numeric" value={p.meta ?? ''} onChange={e => { const v = Math.max(0, Math.min(TOPES.meta, Math.round(Number(e.target.value) || 0))); editarP(p.id, { meta: v || undefined }, 'pm:' + p.id) }} className="al-campo" style={{ width: 76 }} aria-label={`Meta mensual de ${p.nombre}`}/>
+              </label>
+              <div role="radiogroup" aria-label={`Color de ${p.nombre}`} style={{ display: 'flex', gap: 4 }}>
+                {COLORES_PILAR.map(c => <button key={c.id} role="radio" aria-checked={p.color === c.id} aria-label={c.id} onClick={() => editarP(p.id, { color: c.id })}
+                  style={{ width: 30, height: 30, borderRadius: '50%', border: p.color === c.id ? '3px solid var(--al-texto)' : '2px solid var(--al-borde)', background: c.solid, cursor: 'pointer', padding: 0 }}/>)}
+              </div>
+              <button className="al-boton" onClick={() => { const r = quitarPilar(d, p.id); set(r.datos); toast(r.archivado ? `Archivado: sus ${n || ''} piezas lo siguen mostrando. Lo recuperás abajo.` : 'Pilar borrado.', 'info') }}>
+                {n > 0 || d.ganchos.some(g => g.pilar === p.id) ? <><Archive size={15}/> Archivar</> : <><Trash2 size={15}/> Borrar</>}
+              </button>
+            </div>
+          )
+        })}
+        {activos.length < TOPES.pilares && (
+          <form onSubmit={e => { e.preventDefault(); sumar() }} style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <input value={nuevo} maxLength={TOPES.nombrePilar} onChange={e => setNuevo(e.target.value)} placeholder="Ej: Rituales y ciclos lunares" aria-label="Nuevo pilar" className="al-campo" style={{ flex: '1 1 220px' }}/>
+            <button className="al-boton al-boton-lleno" disabled={!nuevo.trim()}><Plus size={15}/> Sumar pilar</button>
+          </form>
+        )}
+        {archivados.length > 0 && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+            <span className="co-mini-titulo">Archivados</span>
+            {archivados.map(p => (
+              <div key={p.id} style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                <span style={{ flex: 1, fontWeight: 800, overflowWrap: 'anywhere' }}>{p.nombre} <span style={{ color: 'var(--al-texto2)', fontWeight: 700 }}>· {piezasDePilar(d, p.id)} piezas</span></span>
+                <button className="al-boton" disabled={activos.length >= TOPES.pilares} onClick={() => editarP(p.id, { archivado: undefined })}><RotateCcw size={15}/> Recuperar</button>
+              </div>
+            ))}
+          </div>
+        )}
+        <button className="al-boton al-boton-lleno" onClick={cerrar} style={{ alignSelf: 'flex-end' }}><Check size={15}/> Listo</button>
+      </div>
+    </div>
+  )
+}
+
+const CSS = `
+.co-pagina{box-sizing:border-box;max-width:1280px;margin:0 auto;padding:28px 40px 120px;display:flex;flex-direction:column;gap:20px}
+@media(max-width:900px){.co-pagina{padding:18px 14px 120px;gap:16px}}
+.co-mini-titulo{font:900 12.5px Nunito,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:var(--al-texto2)}
+.co-franja{display:flex;flex-wrap:wrap;gap:10px 10px;align-items:center;background:var(--al-tarjeta);border:1.5px solid var(--al-borde);border-radius:22px;padding:12px 16px}
+.co-chip-pilar{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;border-radius:999px;border:none;font:900 14px Nunito,sans-serif;cursor:pointer;max-width:100%;overflow-wrap:anywhere;text-align:left}
+.co-redondo{width:44px;height:44px;flex-shrink:0;border-radius:50%;border:1.5px solid var(--al-borde);background:var(--al-tarjeta);color:var(--al-texto);display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
+.co-redondo:disabled{opacity:.4;cursor:default}
+.co-eligiendo{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:10px 14px;border-radius:18px;background:var(--al-suave);font:700 14px Nunito,sans-serif}
+.co-semana{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px}
+.co-dia{border:2px solid transparent;border-radius:22px;padding:10px;min-height:240px;display:flex;flex-direction:column;gap:8px;transition:background .15s}
+@media(max-width:900px){.co-semana{grid-template-columns:1fr}.co-dia{min-height:0}}
+.co-tarjeta{display:flex;flex-direction:column;gap:8px;width:100%;text-align:left;background:var(--al-tarjeta);border:1.5px solid transparent;border-radius:16px;padding:10px 11px;box-shadow:0 2px 8px rgba(39,52,74,.12);color:var(--al-texto);cursor:pointer;font-family:Nunito,sans-serif}
+.co-tarjeta[draggable="true"]{cursor:grab}
+.co-t-titulo{font-weight:900;font-size:13.5px;line-height:1.3;overflow-wrap:anywhere}
+.co-t-pie{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px;font-size:12px;font-weight:800;color:var(--al-texto2)}
+.co-soltar{flex:1;min-height:44px;display:flex;align-items:center;justify-content:center;gap:6px;border:2px dashed var(--al-borde);background:transparent;border-radius:14px;font:800 12.5px Nunito,sans-serif;color:var(--al-texto2);cursor:pointer}
+.co-soltar-on{border-color:var(--al-acento);background:var(--al-suave);color:var(--al-texto)}
+.co-mes{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}
+.co-celda{position:relative;border:2px solid var(--al-borde);border-radius:18px;padding:6px;min-height:104px;display:flex;flex-direction:column;gap:4px;min-width:0}
+.co-celda-num{display:flex;align-items:center;justify-content:space-between;gap:4px;border:none;background:transparent;padding:0;min-height:30px;cursor:pointer;color:inherit;text-align:left}
+.co-puntos{display:none;flex-wrap:wrap;gap:3px}
+.co-celda-pieza{border:none;border-radius:9px;padding:3px 7px;font:900 11.5px Nunito,sans-serif;text-align:left;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;cursor:pointer;min-height:24px}
+.co-celda-mas{border:none;background:transparent;font:900 11.5px Nunito,sans-serif;color:var(--al-texto2);text-align:left;padding:2px 4px;cursor:pointer}
+@media(max-width:620px){
+  .co-mes{gap:4px}.co-celda{min-height:60px;padding:4px;border-radius:14px}
+  .co-celda-pieza,.co-celda-mas{display:none}
+  .co-celda-num{position:absolute;inset:0;padding:5px;flex-direction:column;align-items:flex-start;justify-content:flex-start;border-radius:12px}
+  .co-puntos{display:flex}
+}
+.co-dia-abierto{display:flex;flex-direction:column;gap:10px;padding:16px;border-radius:22px;background:var(--al-bg);border:1.5px solid var(--al-borde)}
+.co-lista-dia{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px}
+.co-ideas{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+@media(max-width:900px){.co-ideas{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:620px){.co-ideas{grid-template-columns:1fr}}
+.co-idea{background:var(--al-bg);border:2px solid transparent;border-radius:18px;padding:12px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.co-fila-pilar{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center;padding:14px 0;border-top:1.5px solid var(--al-borde)}
+@media(max-width:900px){.co-fila-pilar>*{flex:1 1 100% !important}}
+.co-gancho{display:flex;flex-direction:column;gap:10px;padding:12px;border-radius:18px;background:var(--al-bg)}
+.co-gancho-texto{flex:1;min-width:0;border:none;background:transparent;color:var(--al-texto);font:800 15px/1.45 Nunito,sans-serif;resize:vertical;padding:8px 2px}
+.co-chico{min-height:40px;font-size:13px;padding:0 10px;border-radius:12px}
+.co-hoja-fondo{position:fixed;inset:0;z-index:300;background:rgba(26,34,50,.38);display:flex;align-items:center;justify-content:center;padding:16px}
+.co-hoja{width:100%;max-width:620px;max-height:calc(100dvh - 32px);overflow-y:auto;box-sizing:border-box;background:var(--al-tarjeta);color:var(--al-texto);border-radius:26px;padding:20px;display:flex;flex-direction:column;gap:12px;box-shadow:0 24px 60px rgba(26,34,50,.3)}
+@media(max-width:620px){.co-hoja-fondo{align-items:flex-end;padding:0}.co-hoja{border-radius:24px 24px 0 0;max-height:92dvh;padding:18px 16px calc(18px + env(safe-area-inset-bottom))}}
+.co-fila-compacta{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.co-etiquetas{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.co-etiquetas label{display:flex;flex-direction:column;gap:3px;min-width:0}
+.co-etiquetas span{font:900 11px Nunito,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--al-texto2)}
+.co-etiquetas select{width:100%}
+@media(max-width:620px){.co-etiquetas{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.co-guion{width:100%;box-sizing:border-box;min-height:190px;padding:12px 14px;border-radius:16px;border:1.5px solid var(--al-borde);background:var(--al-bg);color:var(--al-texto);font:600 14.5px/1.55 Nunito,sans-serif;resize:vertical}
+.co-pilar-edit{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px;border-radius:16px;background:var(--al-bg)}
+`
