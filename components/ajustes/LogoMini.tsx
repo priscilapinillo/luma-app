@@ -4,7 +4,7 @@
 // 3) tocar el círculo abre la galería del celular; 4) con logo, tocarlo muestra Cambiar y Quitar; 5) se guarda solo.
 // CÓMO SE PUEDE ROMPER Y CÓMO SE EVITA: doble toque o subir dos a la vez → se bloquea mientras sube, con ruedita · cancela el
 // selector → no pasa nada · elige dos veces el mismo archivo → el campo se limpia · foto rara, pesada o sin internet →
-// mensaje claro y queda el logo anterior · link roto → vuelve el ícono de cámara · logo transparente → fondo crema detrás ·
+// mensaje claro y queda el logo anterior · link roto → vuelve el ícono de cámara · logo transparente → queda transparente, sin fondo ni sombra ·
 // cierra la pregunta → no vuelve en ese dispositivo · sin localStorage → se puede cerrar igual · sale de la pantalla
 // mientras sube → no se rompe · quitar sin querer → se puede volver a subir; el archivo se borra recién al guardar ·
 // teclado y lector → botones con nombre, Escape cierra el menú · celular chico → la pregunta va abajo, no tapa campos.
@@ -58,6 +58,7 @@ export default function LogoMini({ foto, logo, alCambiar, children }: { foto: Re
         .lm-foto{position:relative;flex-shrink:0}
         .lm-btn{position:absolute;right:-9px;bottom:-9px;width:44px;height:44px;border:none;background:none;padding:0;cursor:pointer;display:flex;align-items:center;justify-content:center}
         .lm-btn>span{width:32px;height:32px;border-radius:50%;overflow:hidden;display:flex;align-items:center;justify-content:center;background:#FFFCF7;color:#27344A;border:2px solid var(--bg-card);box-shadow:0 3px 10px rgba(var(--shadow-rgb),.28);transition:transform .18s}
+        .lm-btn .lm-con{background:none;border-color:transparent;box-shadow:none}
         .lm-btn:active>span{transform:scale(.92)}
         .lm-btn:focus-visible{outline:none}.lm-btn:focus-visible>span{outline:2px solid var(--accent);outline-offset:1px}
         .lm-btn img{width:100%;height:100%;object-fit:cover;display:block}
@@ -79,7 +80,7 @@ export default function LogoMini({ foto, logo, alCambiar, children }: { foto: Re
         <button type="button" className="lm-btn" disabled={subiendo} aria-expanded={hay ? menu : undefined}
           aria-label={subiendo ? 'Subiendo tu logo' : hay ? 'Tu logo: cambiar o quitar' : 'Subir tu logo'}
           onClick={() => hay ? setMenu(m => !m) : campo.current?.click()}>
-          <span>{subiendo ? <i className="lm-gira"/> : hay ? <img src={logo} alt="" onError={() => setRoto(logo)}/> : <Camera size={15}/>}</span>
+          <span className={hay && !subiendo ? "lm-con" : undefined}>{subiendo ? <i className="lm-gira"/> : hay ? <img src={logo} alt="" onError={() => setRoto(logo)}/> : <Camera size={15}/>}</span>
         </button>
         <input ref={campo} type="file" accept="image/*" hidden onChange={elegir}/>
       </div>

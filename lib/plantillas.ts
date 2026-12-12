@@ -205,12 +205,12 @@ const DEGRADES: Record<string, [string, string, number]> = {
 
 // Claras: color más oscuro de la paleta + textos y botón claros para esa zona. Fuerza aprobada en la lámina (−10%)
 const PIES: Record<string, { color: string; fuerza: number; nombre: string; bio: string; boton: string; botonTxt: string; marco: string }> = {
-  luna: { color: '#191020', fuerza: 0.6, nombre: '#FFFFFF', bio: '#EEF2F5', boton: '#D8E2E8', botonTxt: '#191020', marco: '#E0A9CB' },
-  violeta: { color: '#2E3550', fuerza: 0.72, nombre: '#FFFFFF', bio: '#F3F1FD', boton: '#CBC3F8', botonTxt: '#2E3550', marco: '#E5C4FF' },
-  tierra: { color: '#371E13', fuerza: 0.67, nombre: '#FFF6E8', bio: '#F3EBD6', boton: '#E1D3A9', botonTxt: '#371E13', marco: '#F0A57C' },
-  verde: { color: '#33262A', fuerza: 0.65, nombre: '#FBF6DF', bio: '#F5ECBF', boton: '#C2DE9B', botonTxt: '#33262A', marco: '#D0EBAC' },
-  aura: { color: '#4A2412', fuerza: 0.64, nombre: '#FFFBE6', bio: '#FBF8E0', boton: '#FBF8E0', botonTxt: '#6E2F0C', marco: '#FFE08A' },
-  rosa: { color: '#4E2E22', fuerza: 0.72, nombre: '#FFFFFF', bio: '#FFF4F0', boton: '#FF9FC2', botonTxt: '#4E2E22', marco: '#FAFAE4' },
+  luna: { color: '#191020', fuerza: 0.52, nombre: '#FFFFFF', bio: '#FFFFFF', boton: '#D8E2E8', botonTxt: '#191020', marco: '#E0A9CB' },
+  violeta: { color: '#2E3550', fuerza: 0.63, nombre: '#FFFFFF', bio: '#FFFFFF', boton: '#CBC3F8', botonTxt: '#2E3550', marco: '#E5C4FF' },
+  tierra: { color: '#371E13', fuerza: 0.58, nombre: '#FFF6E8', bio: '#FFF6E8', boton: '#E1D3A9', botonTxt: '#371E13', marco: '#F0A57C' },
+  verde: { color: '#33262A', fuerza: 0.57, nombre: '#FBF6DF', bio: '#FBF6DF', boton: '#C2DE9B', botonTxt: '#33262A', marco: '#D0EBAC' },
+  aura: { color: '#4A2412', fuerza: 0.56, nombre: '#FFFBE6', bio: '#FFFBE6', boton: '#FBF8E0', botonTxt: '#6E2F0C', marco: '#FFE08A' },
+  rosa: { color: '#4E2E22', fuerza: 0.63, nombre: '#FFFFFF', bio: '#FFFFFF', boton: '#FF9FC2', botonTxt: '#4E2E22', marco: '#FAFAE4' },
 }
 
 // Oscuras con estilo Aura: velo medido sobre cada imagen para que el texto llegue a 4.5:1
@@ -278,10 +278,11 @@ function armarPortada(id: IdPlantilla, m: ModoPlantilla, c: Colores): Portada | 
 }
 
 // El degradé del pie, de transparente a pleno, en px desde que empieza (así acompaña al texto, sea corto o largo).
-// Sube suave (curva 1.9), está en su fuerza justa al llegar a la especialidad y termina en 90% abajo de todo.
+// Sube suave (curva 1.9), está en su fuerza justa al llegar a la especialidad y termina en 78% abajo de todo.
+const FIN_PIE = 0.78 // 13% más transparente que antes (0.9), pedido de Priscila
 export function degradePie(pie: { color: string; fuerza: number }, subida = 150): string {
   const pasos = [0, 0.15, 0.3, 0.45, 0.6, 0.75, 0.9, 1].map(t => `${alfa(pie.color, +(pie.fuerza * Math.pow(t, 1.9)).toFixed(3))} ${Math.round(subida * t)}px`)
-  return `linear-gradient(to bottom, ${pasos.join(', ')}, ${alfa(pie.color, +(pie.fuerza + (0.9 - pie.fuerza) * 0.7).toFixed(3))} ${subida + 110}px, ${alfa(pie.color, 0.9)} ${subida + 260}px)`
+  return `linear-gradient(to bottom, ${pasos.join(', ')}, ${alfa(pie.color, +(pie.fuerza + (FIN_PIE - pie.fuerza) * 0.7).toFixed(3))} ${subida + 110}px, ${alfa(pie.color, FIN_PIE)} ${subida + 260}px)`
 }
 
 // Video de presentación: solo YouTube. Devuelve el id o '' si el link no sirve.
