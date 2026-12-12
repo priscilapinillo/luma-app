@@ -25,17 +25,18 @@
 // · Pilar archivado → sus piezas lo siguen mostrando; no aparece para elegir en piezas nuevas.
 import { useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { ChevronLeft, ChevronRight, Plus, Copy, Trash2, Check, X, FileText, Star, Search, Settings2, CalendarPlus, Quote, Archive, RotateCcw, GripVertical } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Plus, Copy, Trash2, Check, X, FileText, Star, Search, Settings2, CalendarPlus, Quote, Archive, RotateCcw, GripVertical, Compass } from 'lucide-react'
 import { createClient } from '@/lib/supabase'
 import { toast } from '@/components/ToastProvider'
 import { PlanAltar } from './PlanAltar'
 import HojaInferior from '@/components/HojaInferior'
+import Link from 'next/link'
 import Pista from './Pista'
 import { SelectorAltar, MenuCrear, EstilosAltar } from './NavAltar'
 import { ESTADOS, COLOR_VENCIDA, nuevoId, fechaLocal, lunesDe, sumarDias, vencida, type EstadoPieza, type ItemPlanner } from '@/lib/altar'
 import {
   normalizarContenido, colorPilar, COLORES_PILAR, EMBUDO, pilaresActivos, agregarPilar, quitarPilar, piezasDePilar, duplicarPieza, filtrarPiezas,
-  celdasDelMes, ordenarDelDia, pilaresDelMes, avisoPilares, agregarGancho, usarGancho, filtrarGanchos, TOPES,
+  primeroLosPreferidos, celdasDelMes, ordenarDelDia, pilaresDelMes, avisoPilares, agregarGancho, usarGancho, filtrarGanchos, TOPES,
   FORMATOS, formatoDe, TIPOS, CANALES,
   type DatosContenido, type PiezaContenido, type Embudo, type Gancho, type FiltroGancho, type Formato, type TipoContenido, type Canal, type Filtro,
 } from '@/lib/contenidoAltar'
@@ -130,7 +131,10 @@ export default function Contenido({ datos, cambiar, soloLectura, limitePiezas, o
             )
           })}
           {pilarFiltro && <button className="al-boton" onClick={() => setPilarFiltro(null)}><X size={14}/> Ver todos</button>}
-          <button className="al-boton" style={{ marginLeft: 'auto' }} onClick={() => setVerPilares(true)} disabled={soloLectura}><Settings2 size={15}/> {activos.length ? 'Editar pilares' : 'Crear mis pilares'}</button>
+          <span style={{ marginLeft: 'auto', display: 'flex', gap: 6 }}>
+            <button className="al-boton" onClick={() => setVerPilares(true)} disabled={soloLectura}><Settings2 size={15}/> {activos.length ? 'Editar pilares' : 'Crear mis pilares'}</button>
+            <Link href="/altar/estrategia" className="al-boton al-boton-lleno" style={{ textDecoration: 'none' }}><Compass size={15}/> Ver mi estrategia</Link>
+          </span>
         </div>}
 
         {pestana !== 'ganchos' && (
@@ -629,9 +633,9 @@ function Ficha({ pieza: p, d, set, editar, soloLectura, hoy, cerrar, duplicar }:
         <div className="co-pildoras">
           <input type="date" value={p.fecha || ''} disabled={soloLectura} aria-label="Fecha" title="Fecha" onChange={e => { editar(p.id, { fecha: e.target.value || null }); if (!e.target.value) toast('Volvió a Ideas sin fecha.') }} className={'co-pildora' + (p.fecha ? '' : ' co-vacia')}/>
           {p.fecha && <input type="time" value={p.hora || ''} disabled={soloLectura} aria-label="Hora" title="Hora" onChange={e => editar(p.id, { hora: e.target.value || undefined })} className={'co-pildora' + (p.hora ? '' : ' co-vacia')}/>}
-          <select className={'co-pildora' + (true ? '' : ' co-vacia')} title="Formato" aria-label="Formato" value={p.formato} disabled={soloLectura} onChange={e => editar(p.id, { formato: e.target.value as Formato })}>{FORMATOS.map(x => <option key={x.id} value={x.id}>{x.nombre}</option>)}</select>
+          <select className={'co-pildora' + (true ? '' : ' co-vacia')} title="Formato" aria-label="Formato" value={p.formato} disabled={soloLectura} onChange={e => editar(p.id, { formato: e.target.value as Formato })}>{primeroLosPreferidos(FORMATOS, d.preferidos?.formatos).map(x => <option key={x.id} value={x.id}>{x.nombre}</option>)}</select>
           <select className={'co-pildora' + (p.canal ? '' : ' co-vacia')} title="Canal" aria-label="Canal" value={p.canal || ''} disabled={soloLectura} onChange={e => editar(p.id, { canal: (e.target.value || undefined) as Canal | undefined })}>
-            <option value="">Canal</option>{CANALES.map(x => <option key={x.id} value={x.id}>{x.nombre}</option>)}</select>
+            <option value="">Canal</option>{primeroLosPreferidos(CANALES, d.preferidos?.canales).map(x => <option key={x.id} value={x.id}>{x.nombre}</option>)}</select>
           <select className={'co-pildora' + (p.tipo ? '' : ' co-vacia')} title="Tipo de contenido" aria-label="Tipo de contenido" value={p.tipo || ''} disabled={soloLectura} onChange={e => editar(p.id, { tipo: (e.target.value || undefined) as TipoContenido | undefined })}>
             <option value="">Tipo</option>{TIPOS.map(x => <option key={x.id} value={x.id}>{x.nombre}</option>)}</select>
           {nivel === 'premium' && <select className={'co-pildora' + (p.pilar ? '' : ' co-vacia')} title="Pilar" aria-label="Pilar" value={p.pilar || ''} disabled={soloLectura} onChange={e => editar(p.id, { pilar: e.target.value || undefined })}>

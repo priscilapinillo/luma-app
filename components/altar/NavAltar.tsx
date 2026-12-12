@@ -23,8 +23,8 @@ import { datosIniciales, mensajeAltar, NOMBRES_PLANTILLA } from '@/lib/altar'
 import { PLANTILLAS_DOC, mensajeDocumento } from '@/lib/documento'
 import { cuadernoNuevo, mensajeCuaderno } from '@/lib/cuaderno'
 
-// La estrategia de contenido (Premium) se suma al menú cuando esté construida (falta el método de 7 pasos).
-export const ESTRATEGIA_LISTA = false
+// La estrategia de contenido (Premium): una sola por cuenta; «Crear estrategia» abre la que ya existe.
+export const ESTRATEGIA_LISTA = true
 
 export type PaginaAltar = 'contenido' | 'pizarras' | 'cursos'
 
@@ -120,7 +120,8 @@ export function useCrearAltar() {
     toast('Cuaderno creado.')
     router.push(`/altar/curso/${data.id}`)
   })
-  return { creando, premium, abrirContenido, crearPizarra, crearDocumento, crearCurso }
+  const abrirEstrategia = () => { if (!premium) { toast('La estrategia de contenido es de Premium.', 'info'); return } router.push('/altar/estrategia') }
+  return { creando, premium, abrirContenido, crearPizarra, crearDocumento, crearCurso, abrirEstrategia }
 }
 
 export function MenuCrear() {
@@ -155,13 +156,13 @@ export function MenuCrear() {
       {abierto && (
         <div className="luma-desplegable al-menu-crear" role="menu" style={{ position: 'absolute', top: 56, zIndex: 30, width: 'min(340px, calc(100vw - 36px))', background: 'var(--al-tarjeta)', border: '1px solid var(--al-borde)', borderRadius: 22, padding: 8, boxShadow: '0 18px 40px rgba(39,52,74,.22)' }}>
           {item(NotebookPen, '#E2EDE4', '#284633', 'Curso', 'Lo planificás de la idea a la ejecución', c.crearCurso, !c.premium)}
-          {ESTRATEGIA_LISTA && item(Compass, '#DFE5F2', '#27344A', 'Estrategia', 'Tu camino guiado de contenido, en 7 pasos', () => {}, !c.premium)}
+          {ESTRATEGIA_LISTA && item(Compass, '#DFE5F2', '#27344A', 'Estrategia', 'Tu camino guiado de contenido, en 7 pasos', c.abrirEstrategia, !c.premium)}
           {item(CalendarDays, 'var(--al-suave)', 'var(--al-acento)', 'Contenido', 'Calendario, banco de ideas y ganchos', c.abrirContenido)}
           {item(LayoutGrid, 'var(--al-suave)', 'var(--al-acento)', 'Pizarra', 'Notas, cartas, links y flechas, como en una mesa', c.crearPizarra)}
           {item(FileText, '#F7ECD3', '#8A6A22', 'Documento', 'Textos largos en hojas A4, con PDF', c.crearDocumento, !c.premium)}
           {!c.premium && (
             <div style={{ padding: '8px 10px', margin: '4px 0 2px', borderRadius: 14, background: 'var(--al-suave)', font: '700 12.5px Nunito,sans-serif' }}>
-              Curso y Documento son de Premium. <Link href="/suscripcion" style={{ color: 'var(--al-acento)', fontWeight: 900 }}>Ver Premium</Link>
+              Curso, Estrategia y Documento son de Premium. <Link href="/suscripcion" style={{ color: 'var(--al-acento)', fontWeight: 900 }}>Ver Premium</Link>
             </div>
           )}
         </div>

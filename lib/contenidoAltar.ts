@@ -62,12 +62,15 @@ export const COLORES_PILAR: { id: string; bg: string; tx: string; solid: string 
 ]
 export const colorPilar = (id?: string) => COLORES_PILAR.find(c => c.id === id) || COLORES_PILAR[0]
 
-export type Pilar = { id: string; nombre: string; color: string; meta?: number; archivado?: boolean }
+// descripcion y subtemas los completa la estación 4 del Cuaderno de estrategia (Premium)
+export type Pilar = { id: string; nombre: string; color: string; meta?: number; archivado?: boolean; descripcion?: string; subtemas?: string[] }
 export type Gancho = { id: string; texto: string; pilar?: string; formato?: Formato; fav?: boolean; usos: number; usadoEn?: string[]; nota?: string; creado: string }
 export type PiezaContenido = Omit<ItemPlanner, 'formato'> & { formato: Formato; pilar?: string; embudo?: Embudo; tipo?: TipoContenido; canal?: Canal }
-export type DatosContenido = Omit<DatosPlanner, 'items'> & { items: PiezaContenido[]; pilares: Pilar[]; ganchos: Gancho[] }
+// preferidos: canales y formatos que eligió en su estrategia (estación 6). Se muestran primero en los selectores de la ficha.
+export type Preferidos = { canales: Canal[]; formatos: Formato[] }
+export type DatosContenido = Omit<DatosPlanner, 'items'> & { items: PiezaContenido[]; pilares: Pilar[]; ganchos: Gancho[]; preferidos?: Preferidos }
 
-export const TOPES = { pilares: 8, nombrePilar: 40, meta: 60, ganchos: 300, textoGancho: 280, notaGancho: 600, titulo: 140, nota: 4000 }
+export const TOPES = { pilares: 8, nombrePilar: 40, meta: 60, ganchos: 300, textoGancho: 280, notaGancho: 600, titulo: 140, nota: 4000, descPilar: 300, subtemas: 8, subtema: 60 }
 const FORMATOS_OK: string[] = FORMATOS.map(f => f.id)
 const TIPOS_OK: string[] = TIPOS.map(t => t.id)
 const CANALES_OK: string[] = CANALES.map(c => c.id)
@@ -90,7 +93,9 @@ export function normalizarContenido(d: unknown): DatosContenido {
     const nombre = texto(p.nombre, TOPES.nombrePilar).trim(); if (!nombre) continue
     const meta = Number(p.meta)
     pilares.push({ id, nombre, color: COLORES_PILAR.some(c => c.id === p.color) ? p.color : COLORES_PILAR[pilares.length % COLORES_PILAR.length].id,
-      ...(Number.isFinite(meta) && meta > 0 ? { meta: Math.min(TOPES.meta, Math.round(meta)) } : {}), ...(p.archivado ? { archivado: true } : {}) })
+      ...(Number.isFinite(meta) && meta > 0 ? { meta: Math.min(TOPES.meta, Math.round(meta)) } : {}), ...(p.archivado ? { archivado: true } : {}),
+      ...(typeof p.descripcion === 'string' && p.descripcion.trim() ? { descripcion: p.descripcion.slice(0, TOPES.descPilar) } : {}),
+      ...(Array.isArray(p.subtemas) ? { subtemas: p.subtemas.filter((x: unknown) => typeof x === 'string' && x.trim()).map((x: string) => x.slice(0, TOPES.subtema)).slice(0, TOPES.subtemas) } : {}) })
     if (pilares.length >= TOPES.pilares * 2) break // archivados incluidos
   }
   const idsPilar = new Set(pilares.map(p => p.id))
@@ -128,7 +133,18 @@ export function normalizarContenido(d: unknown): DatosContenido {
       ...(typeof g.nota === 'string' && g.nota ? { nota: g.nota.slice(0, TOPES.notaGancho) } : {}) })
     if (ganchos.length >= TOPES.ganchos) break
   }
-  return { ...o, items, pilares, ganchos }
+  const pr = o.preferidos && typeof o.preferidos === 'object' ? o.preferidos : null
+  const preferidos: Preferidos | undefined = pr ? {
+    canales: (Array.isArray(pr.canales) ? pr.canales : []).filter((c: string) => CANALES_OK.includes(c)),
+    formatos: (Array.isArray(pr.formatos) ? pr.formatos : []).filter((c: string) => FORMATOS_OK.includes(c)),
+  } : undefined
+  return { ...o, items, pilares, ganchos, ...(preferidos ? { preferidos } : {}) }
+}
+
+// ordena una lista poniendo primero los elegidos en la estrategia (sin sacar ninguno: siempre se puede elegir otro)
+export function primeroLosPreferidos<T extends { id: string }>(lista: readonly T[], preferidos: readonly string[] | undefined): T[] {
+  if (!preferidos?.length) return [...lista]
+  return [...lista.filter(x => preferidos.includes(x.id)), ...lista.filter(x => !preferidos.includes(x.id))]
 }
 
 // ── pilares

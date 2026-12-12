@@ -10,7 +10,8 @@
     "test:promo": "node --test lib/promo.test.mjs",
     "test:cuaderno": "node --test lib/cuaderno.test.mjs",
     "test:capsula": "node --test lib/capsula.test.mjs",
-    "test:contenido-altar": "node --test lib/contenidoAltar.test.mjs"
+    "test:contenido-altar": "node --test lib/contenidoAltar.test.mjs",
+    "test:estrategia": "node --test lib/estrategia.test.mjs"
   },
   "dependencies": {
     "@breezystack/lamejs": "1.2.7",
