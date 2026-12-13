@@ -21,7 +21,7 @@ import { precioConDescuento } from '@/lib/cupones'
 //   cancelada        → cancelada (conserva el acceso hasta la fecha pagada)
 export const ESTADOS_VIVOS = ['creando', 'pendiente', 'esperando_cobro', 'activa', 'con_problemas', 'rechazada']
 
-const MONEDAS_MP = ['ARS', 'MXN', 'COP', 'CLP', 'PEN', 'UYU', 'BRL']
+export const MONEDAS_MP = ['ARS', 'MXN', 'COP', 'CLP', 'PEN', 'UYU', 'BRL']
 const DIAS_GRACIA = 5
 const HORAS_PENDIENTE = 24
 
@@ -42,7 +42,7 @@ export async function registrarEvento(enrollmentId: string, evento: string, deta
   catch (e) { console.error('No se pudo registrar el evento de suscripción', e) }
 }
 
-async function mp(token: string, path: string, opciones: { method?: string; body?: unknown; idem?: string } = {}) {
+export async function mp(token: string, path: string, opciones: { method?: string; body?: unknown; idem?: string } = {}) {
   let r = await mpUnaVez(token, path, opciones)
     // 429 = Mercado Pago dice "demasiados pedidos juntos": se espera un momento y se reintenta (hasta 2 veces).
     // Es seguro: con 429 Mercado Pago no hizo nada, y los pedidos que crean algo llevan clave de idempotencia.
@@ -73,12 +73,19 @@ async function mpUnaVez(token: string, path: string, opciones: { method?: string
   }
 }
 
-function sumarMeses(fecha: Date, meses: number) {
+export function sumarMeses(fecha: Date, meses: number) {
   const d = new Date(fecha)
   const dia = d.getDate()
   d.setMonth(d.getMonth() + meses)
   if (d.getDate() < dia) d.setDate(0) // 31 de enero + 1 mes = 28/29 de febrero, no 3 de marzo
   return d
+}
+
+// la fecha hasta la que pagó, sin los días de gracia (si la fecha actual es justo la de la gracia, se le restan)
+export function sinGracia(hasta: Date | null, graciaUsadaPara: string | null | undefined, diasGracia = DIAS_GRACIA): Date | null {
+  if (!hasta) return null
+  if (graciaUsadaPara && new Date(graciaUsadaPara).getTime() === hasta.getTime()) return new Date(hasta.getTime() - diasGracia * 86400000)
+  return hasta
 }
 
 export type Contexto = { e: any; curso: any; persona: any; perfil: any; token: string | null }
@@ -241,8 +248,10 @@ export async function revisarSuscripcion(enrollmentId: string): Promise<Contexto
       if (!error && fila) {
         registrados.set(String(pagoId), fila.id)
         aprobadosNuevos++
-        // un mes más, desde el vencimiento si todavía no venció (no pierde los días que le quedaban)
-        const base = venc && venc.getTime() > ahora ? venc : new Date()
+        // un mes más, desde el vencimiento si todavía no venció (no pierde los días que le quedaban).
+        // Si estaba en días de gracia, se cuenta desde lo que tenía pagado: la gracia no se suma como días pagos.
+        const pagado = sinGracia(venc, e.gracia_usada_para)
+        const base = pagado && pagado.getTime() > ahora ? pagado : new Date()
         venc = sumarMeses(base, 1)
         await registrarEvento(e.id, 'cobro_acreditado', { pago: String(pagoId), monto: pago.data?.transaction_amount, vence: venc.toISOString() })
       } else if (error && error.code === '23505') {

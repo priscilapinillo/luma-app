@@ -4,6 +4,7 @@ import { calcularAcceso, pareceDesactualizado } from '@/lib/acceso'
 import { tokenMPDeTerapeuta } from '@/lib/mpReservas'
 import { datosMembresia, faltaParaPublicarMembresia, faltaVenta } from '@/lib/membresia'
 import { slugLibre } from '@/lib/articulo'
+import { MONEDAS_MP } from '@/lib/suscripciones'
 
 // Membresías (idea 10), parte 1: publicar y despublicar. Lo decide el servidor, nunca el navegador.
 // POST {accion:'publicar'|'despublicar', id, updated_at}
@@ -65,6 +66,10 @@ export async function POST(req: NextRequest) {
     const falta = [...faltaParaPublicarMembresia(m, cursos.map(k => k!.id)), ...faltaVenta(m.venta).map(x => x.texto)]
     if (falta.length) return no(falta[0], 400, { falta })
     if (!await tokenMPDeTerapeuta(user.id)) return no('Conectá tu Mercado Pago en Ajustes: sin eso no se puede cobrar la membresía.', 400)
+    // el cobro automático necesita Mercado Pago prendido y una moneda que Mercado Pago cobre en automático
+    const { data: pf } = await s.from('therapist_profiles').select('moneda, mp_activo').eq('user_id', user.id).maybeSingle()
+    if (!pf?.mp_activo) return no('Prendé el cobro con Mercado Pago en Ajustes → Página de reservas → Cobros: sin eso no se puede cobrar la membresía.', 400)
+    if (!MONEDAS_MP.includes(String(pf.moneda || 'ARS'))) return no('Mercado Pago no cobra en automático en la moneda de tu página. Cambiala en Ajustes para publicar la membresía.', 400)
 
     for (let intento = 0; intento < 4; intento++) {
       let slug = fila.slug as string | null

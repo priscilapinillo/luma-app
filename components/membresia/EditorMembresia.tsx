@@ -25,12 +25,13 @@ import VistaPreviaMembresia, { type PerfilPrevia } from './VistaPreviaMembresia'
 import HojaInferior from '@/components/HojaInferior'
 import { toast } from '@/components/ToastProvider'
 import { createClient } from '@/lib/supabase'
+import PestanaMiembras from './PestanaMiembras'
 import PestanaVenta, { formAVenta, ventaAForm, type VentaForm } from './PestanaVenta'
 import { faltaVenta, MAX_DESCRIPCION_MEMBRESIA, MAX_NOMBRE_MEMBRESIA, ahorroAnual, datosMembresia, faltaParaPublicarMembresia, formatoPrecio, leerPrecio, linkGrupoWhatsapp, mailValido, type Membresia } from '@/lib/membresia'
 
 export type CursoPropio = { id: string; titulo: string; estado: string; tipo?: string | null; imagen_url?: string | null }
 type Form = { nombre: string; descripcion: string; precio_mensual: string; precio_anual: string; incluye_escritos: boolean; whatsapp_grupo: string; mail_contacto: string; venta: VentaForm }
-type Pestana = 'incluye' | 'venta' | 'comunidad'
+type Pestana = 'incluye' | 'venta' | 'comunidad' | 'miembras'
 type Falta = { texto: string; pestana: Pestana; campo?: string }
 type Hoja = null | 'sumar' | 'sacar' | 'mas' | 'borrar' | 'falta' | 'conflicto'
 
@@ -147,6 +148,8 @@ export default function EditorMembresia({ inicial, cursos, incluidosIniciales, m
   })
   const borrar = () => conCandado('otro', async () => {
     const { error, count } = await createClient().from('membresias').delete({ count: 'exact' }).eq('id', fila.id).eq('estado', 'borrador')
+    // con miembras (aunque hayan cancelado) no se borra: sus cobros y su historial dependen de ella
+    if (error?.code === '23503') { toast('Esta membresía tiene o tuvo miembras, así que no se puede borrar. Dejala sin publicar: nadie nuevo puede unirse.', 'error'); return }
     if (error || !count) { toast('No se pudo borrar. Si está publicada, despublicala primero.', 'error'); return }
     setGuardadoForm(f); toast('Membresía borrada.'); onSalir()
   })
@@ -203,7 +206,7 @@ export default function EditorMembresia({ inicial, cursos, incluidosIniciales, m
       {soloLectura && <div className="em-aviso">Tu plan es Básico: podés mirar tu membresía, pero para cambiarla o publicarla necesitás Premium. <Link href="/suscripcion">Ver Premium</Link></div>}
 
       <div role="tablist" aria-label="Partes de la membresía" className="em-tabs">
-        {([['incluye', 'Qué incluye'], ['venta', 'Página de ventas'], ['comunidad', 'Comunidad y contacto']] as [Pestana, string][]).map(([k, t]) => (
+        {([['incluye', 'Qué incluye'], ['venta', 'Página de ventas'], ['comunidad', 'Comunidad'], ['miembras', 'Miembras']] as [Pestana, string][]).map(([k, t]) => (
           <button key={k} role="tab" aria-selected={pestana === k} onClick={() => setPestana(k)}>{t}{faltaEn(k) > 0 && !publicada && <i className="em-punto" aria-label={`falta completar ${faltaEn(k)}`}/>}</button>
         ))}
       </div>
@@ -211,7 +214,8 @@ export default function EditorMembresia({ inicial, cursos, incluidosIniciales, m
         {pendientes.length ? <><span>{pendientes.length === 1 ? 'Falta 1 cosa para publicar' : `Faltan ${pendientes.length} cosas para publicar`}</span><button type="button" onClick={() => completar(pendientes[0])}>Completar</button></> : <span>Lista para publicar</span>}
       </div>}
 
-      {pestana === 'venta' ? <PestanaVenta v={f.venta} poner={ponerVenta} soloLectura={soloLectura} mensual={mensual} anual={anual} moneda={moneda} destacada={fila.destacada} onDestacar={destacar}/>
+      {pestana === 'miembras' ? <PestanaMiembras membresiaId={fila.id} soloLectura={soloLectura}/>
+      : pestana === 'venta' ? <PestanaVenta v={f.venta} poner={ponerVenta} soloLectura={soloLectura} mensual={mensual} anual={anual} moneda={moneda} destacada={fila.destacada} onDestacar={destacar}/>
       : pestana === 'incluye' ? <div className="em-col">
         <section className="em-caja">
           {campo('Nombre', `${[...f.nombre].length}/${MAX_NOMBRE_MEMBRESIA}`, <input className="em-in" value={f.nombre} maxLength={MAX_NOMBRE_MEMBRESIA} readOnly={soloLectura} placeholder="Ej.: Círculo de Luna" onChange={e => poner({ nombre: e.target.value })}/>)}
@@ -224,7 +228,7 @@ export default function EditorMembresia({ inicial, cursos, incluidosIniciales, m
             {campo(`Por mes (${moneda})`, mensual > 0 ? `${formatoPrecio(mensual, moneda)} cada mes` : null, <input className="em-in" inputMode="decimal" value={f.precio_mensual} readOnly={soloLectura} placeholder="Ej.: 12000" onChange={e => poner({ precio_mensual: e.target.value })}/>, !!f.precio_mensual.trim() && !mensual && 'Ese precio no se entiende.')}
             {campo(`Por año (${moneda}, opcional)`, ahorro > 0 ? `Ahorran ${ahorro}% pagando por año` : 'Vacío = solo pago mensual', <input className="em-in" inputMode="decimal" value={f.precio_anual} readOnly={soloLectura} placeholder={mensual ? `Menos de ${formatoPrecio(mensual * 12, moneda)}` : 'Ej.: 120000'} onChange={e => poner({ precio_anual: e.target.value })}/>, anualMal && `Tiene que ser menor que 12 meses (${formatoPrecio(mensual * 12, moneda)}).`)}
           </div>
-          <p className="em-nota">Sin días de prueba gratis. Luma no cobra comisión: va a tu Mercado Pago.</p>
+          <p className="em-nota">Sin días de prueba gratis. Luma no cobra comisión: va a tu Mercado Pago. Si cambiás el precio, las miembras que ya están siguen pagando el suyo; el nuevo es para las que se unan.</p>
         </section>
 
         <section className="em-caja">

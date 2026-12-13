@@ -145,7 +145,7 @@ export function faltaVenta(v: Venta): { campo: 'fotos' | 'titulo' | 'gancho' | '
 // preguntas que Luma responde siempre, con lo que de verdad hace el sistema
 export function preguntasDeLuma(m: Pick<Membresia, 'precio_anual'>, nombre: string): Pregunta[] {
   const q: Pregunta[] = [
-    { p: '¿Cómo entro después de pagar?', r: 'Te llega un mail y entrás desde tu cuenta en Luma, en «Mis cursos». Ahí están todos los cursos incluidos.' },
+    { p: '¿Cómo entro después de pagar?', r: 'Apenas Mercado Pago confirma el pago, entrás a tu cuenta en Luma con el mail y la contraseña que usaste al pagar. En «Mis cursos» están todos los cursos incluidos.' },
     { p: '¿Puedo cancelar cuando quiera?', r: 'Sí. Cancelás desde tu cuenta y no se te cobra más. Seguís entrando hasta el final del período que ya pagaste.' },
     { p: '¿Qué pasa con los cursos si me voy?', r: 'Dejás de verlos al terminar el período pagado. Si volvés, retomás donde estabas: tu progreso queda guardado.' },
     { p: '¿Y si ya compré uno de estos cursos aparte?', r: 'Lo conservás siempre. La membresía no toca lo que compraste por separado.' },

@@ -1,6 +1,7 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
+import MisMembresias, { type MiMembresia } from '@/components/aula/MisMembresias'
 import TarjetaDescargable from '@/components/TarjetaDescargable'
 import { createClient } from '@/lib/supabase'
 import { useRouter } from 'next/navigation'
@@ -30,6 +31,7 @@ type Inscripcion = {
   proximo_cobro: string | null
   mp_preapproval_id: string | null
   suscripcion_aviso: string | null
+  origen_membresia?: string | null // vino de una membresía: el acceso lo maneja la membresía, no se renueva suelto
   course: {
     id: string
     titulo: string
@@ -58,6 +60,9 @@ export default function MisCursosPage() {
   const [debugInfo, setDebugInfo] = useState('')
   const [datosAbiertos, setDatosAbiertos] = useState<string | null>(null)
   const [accionando, setAccionando] = useState<string | null>(null)
+  // membresías de la alumna: para cada una, adónde volver a unirse (los cursos que vienen de una membresía la usan)
+  const [volverAMembresia, setVolverAMembresia] = useState<Record<string, string | null>>({})
+  const alCargarMembresias = useCallback((l: MiMembresia[]) => setVolverAMembresia(Object.fromEntries(l.map(m => [m.membresia_id, m.checkout]))), [])
   const [mensajes, setMensajes] = useState<Record<string, string>>({})
   // ── aula nueva (si algo de esto falla, Mis cursos se ve igual que siempre)
   const [pestana, setPestana] = useState<'cursos' | 'favoritos' | 'cuadernos'>('cursos')
@@ -182,6 +187,13 @@ export default function MisCursosPage() {
         setLoading(false); return
       }
 
+      // de qué membresía vino cada inscripción (aparte: si la columna no existiera, la lista se ve igual)
+      const origen: Record<string, string | null> = {}
+      try {
+        const { data: og, error: eo } = await supabase.from('enrollments').select('id, origen_membresia').eq('person_id', persona.id)
+        if (!eo) for (const x of og || []) origen[x.id] = (x as { origen_membresia: string | null }).origen_membresia
+      } catch {}
+
       const courseIds = enrollments.map(e => e.course_id)
       const { data: cursos } = await supabase
         .from('courses').select('id, titulo, imagen_url, slug, user_id, cobro_automatico')
@@ -218,6 +230,7 @@ export default function MisCursosPage() {
           proximo_cobro: e.proximo_cobro || null,
           mp_preapproval_id: e.mp_preapproval_id || null,
           suscripcion_aviso: e.suscripcion_aviso || null,
+          origen_membresia: origen[e.id] || null,
           course: curso as Inscripcion['course'],
           terapeuta: terapeuta ? { nombre_profesional: terapeuta.nombre_profesional, slug: terapeuta.slug, whatsapp: terapeuta.whatsapp, alias_pago: terapeuta.alias_pago, cbu: terapeuta.cbu, titular_cuenta: terapeuta.titular_cuenta, banco: terapeuta.banco, mp_activo: terapeuta.mp_activo } : null,
           proximoEncuentro,
@@ -507,6 +520,7 @@ export default function MisCursosPage() {
           </div>
         )}
 
+        {pestana === 'cursos' && <MisMembresias onCargar={alCargarMembresias}/>}
         {pestana !== 'cursos' ? null : inscripciones.length === 0 ? (
           <div className="mc-empty">Todavía no compraste ningún curso ni descargable.</div>
         ) : (
@@ -521,7 +535,8 @@ export default function MisCursosPage() {
               const terminado = !!ln && ln.total > 0 && ln.hechas >= ln.total
               const sinEmpezarPago = !acceso && i.estado !== 'activa' && i.estado !== 'baja'
               const dias = diasParaVencer(i.fecha_vencimiento)
-              const proximoAVencer = acceso && i.modalidad === 'suscripcion' && dias !== null && dias <= DIAS_AVISO_VENCE &&
+              const deMembresia = !!i.origen_membresia
+              const proximoAVencer = !deMembresia && acceso && i.modalidad === 'suscripcion' && dias !== null && dias <= DIAS_AVISO_VENCE &&
                 !['activa', 'esperando_cobro', 'con_problemas'].includes(i.suscripcion_estado || '')
               return (
               <div key={i.id}
@@ -541,7 +556,7 @@ export default function MisCursosPage() {
                       : ln ? (terminado ? '🌕 ¡Curso terminado!' : `${ln.hechas} de ${ln.total} lecciones`) : ''}
                   </div>
                   {acceso ? (<>
-                    <span className="mc-badge activa">✓ Acceso activo</span>
+                    <span className="mc-badge activa">{deMembresia ? '✓ Incluido en tu membresía' : '✓ Acceso activo'}</span>
                     {i.proximoEncuentro && (
                       <div style={{fontSize:'11px',fontWeight:700,color:'#EC4899',marginTop:'6px'}}>
                         🔴 Encuentro: {new Date(i.proximoEncuentro.fecha_hora).toLocaleDateString('es-AR', { day:'numeric', month:'short' })}
@@ -594,7 +609,7 @@ export default function MisCursosPage() {
                         )}
                       </div>
                     )}
-                    {i.modalidad === 'suscripcion' && i.course.cobro_automatico && i.terapeuta?.mp_activo && !['activa', 'esperando_cobro', 'con_problemas', 'pendiente', 'creando'].includes(i.suscripcion_estado || '') && (
+                    {!deMembresia && i.modalidad === 'suscripcion' && i.course.cobro_automatico && i.terapeuta?.mp_activo && !['activa', 'esperando_cobro', 'con_problemas', 'pendiente', 'creando'].includes(i.suscripcion_estado || '') && (
                       <div className="mc-sus" onClick={e => e.stopPropagation()}>
                         ¿Querés que se renueve solo? El primer cobro es el día que vence tu acceso.
                         <button className="mc-link" disabled={accionando === i.id} onClick={() => irASuscripcion(i)}>
@@ -608,6 +623,10 @@ export default function MisCursosPage() {
                         ✦ {certificados[i.id] ? 'Compartir mi certificado' : 'Compartir mi logro'}
                       </button>
                     )}
+                  </>) : deMembresia && i.estado !== 'baja' ? (<>
+                    <span className="mc-badge pendiente_pago">Tu membresía terminó</span>
+                    <div className="mc-pendiente-txt">Este curso venía con tu membresía. Si volvés a unirte, lo retomás donde lo dejaste.</div>
+                    {volverAMembresia[i.origen_membresia!] && <div style={{marginTop:'10px'}}><a className="mc-btn-completar" href={volverAMembresia[i.origen_membresia!]!} onClick={e => e.stopPropagation()}>Volver a unirme →</a></div>}
                   </>) : i.estado === 'baja' ? (<>
                     <span className="mc-badge pendiente_pago">Acceso terminado</span>
                     <div className="mc-pendiente-txt">Tu acceso a este curso terminó. Si querés volver, escribile a {i.terapeuta?.nombre_profesional || 'la terapeuta'}.</div>

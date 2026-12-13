@@ -157,7 +157,7 @@ export default function PestanaVenta({ v, poner, soloLectura, mensual, anual, mo
 
       <section className="em-caja">
         <h2>Oferta <small className="mv-op">opcional</small></h2>
-        <p className="em-nota" style={{ marginTop: -4 }}>Un precio más bajo hasta una fecha. Se muestra con cuenta regresiva y se va sola cuando termina.</p>
+        <p className="em-nota" style={{ marginTop: -4 }}>Un precio más bajo hasta una fecha. Se muestra con cuenta regresiva y se va sola cuando termina. Quien se une durante la oferta sigue pagando ese precio mientras siga en la membresía.</p>
         <div className="em-fila2">
           {campo('mv-ofm', `Por mes en oferta (${moneda})`, mensual ? `Normal: ${formatoPrecio(mensual, moneda)}` : null, <input id="mv-ofm" className="em-in" inputMode="decimal" value={v.ofMensual} readOnly={soloLectura} onChange={e => poner({ ofMensual: e.target.value })}/>, err.mensual)}
           {campo('mv-ofa', `Por año en oferta (${moneda})`, anual ? `Normal: ${formatoPrecio(anual, moneda)}` : 'Solo si tenés precio anual', <input id="mv-ofa" className="em-in" inputMode="decimal" value={v.ofAnual} readOnly={soloLectura} onChange={e => poner({ ofAnual: e.target.value })}/>, err.anual)}
