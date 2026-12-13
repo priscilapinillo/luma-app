@@ -49,12 +49,26 @@ export default function EditorArticulo({ fila, autora, onSalir, local }: { fila:
   const rangoLink = useRef<Range | null>(null)
   const estadoRef = useRef(g.estado)
   useEffect(() => { estadoRef.current = g.estado }, [g.estado])
+  useEffect(() => {
+    if (local) return
+    let vivo = true
+    ;(async () => {
+      const sb = createClient()
+      const { data: { user } } = await sb.auth.getUser()
+      if (!user) return
+      const { data, error } = await sb.from('membresias').select('id').eq('user_id', user.id).eq('incluye_escritos', true).limit(1)
+      if (vivo && !error) setHayMembresia(!!data?.length)
+    })().catch(() => {})
+    return () => { vivo = false }
+  }, [local])
   const [activo, setActivo] = useState({ b: false, i: false, ul: false, ol: false, a: false, bloque: 'p' })
   const [hoja, setHoja] = useState<Hoja>(null)
   const [subiendo, setSubiendo] = useState(false)
   const [trabajando, setTrabajando] = useState<'' | 'publicar' | 'otro'>('')
   const [url, setUrl] = useState('')
-  const [pub, setPub] = useState({ estado: fila.estado, slug: fila.slug, fecha: fila.publicado_en, portada: (fila as { pub_portada?: string | null }).pub_portada || '', oculto: fila.oculto_google })
+  const [pub, setPub] = useState({ estado: fila.estado, slug: fila.slug, fecha: fila.publicado_en, portada: (fila as { pub_portada?: string | null }).pub_portada || '', oculto: fila.oculto_google, miembras: (fila as { acceso?: string }).acceso === 'membresia' })
+  // ¿tiene una membresía que incluya artículos? (sin eso, "solo para miembras" no tendría quién lo lea). null = no se sabe todavía
+  const [hayMembresia, setHayMembresia] = useState<boolean | null>(local ? true : null)
   const [falta, setFalta] = useState<'' | 'titulo' | 'texto'>('')
   const [sinPublicar, setSinPublicar] = useState(fila.estado === 'publicado' && fila.version !== fila.pub_version)
 
@@ -186,10 +200,10 @@ export default function EditorArticulo({ fila, autora, onSalir, local }: { fila:
     }
     return false
   }
-  async function pedir(accion: 'publicar' | 'despublicar'): Promise<{ ok: boolean; error?: string; slug?: string; publicado_en?: string }> {
+  async function pedir(accion: 'publicar' | 'despublicar' | 'acceso', valor?: 'libre' | 'membresia'): Promise<{ ok: boolean; error?: string; slug?: string; publicado_en?: string }> {
     if (local) return { ok: true, slug: pub.slug || 'ejemplo', publicado_en: pub.fecha || new Date().toISOString() }
     const { data: { session } } = await createClient().auth.getSession()
-    const r = await fetch('/api/articulos', { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${session?.access_token || ''}` }, body: JSON.stringify({ accion, id: fila.id, version: g.version.current }) })
+    const r = await fetch('/api/articulos', { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${session?.access_token || ''}` }, body: JSON.stringify({ accion, id: fila.id, version: g.version.current, ...(valor ? { valor } : {}) }) })
     return await r.json()
   }
   const publicar = () => conCandado('publicar', async () => {
@@ -214,6 +228,15 @@ export default function EditorArticulo({ fila, autora, onSalir, local }: { fila:
     if (!await guardado() || !await g.actualizar({ oculto_google: v })) { toast('No se pudo cambiar. Probá de nuevo.', 'error'); return }
     setPub(p => ({ ...p, oculto: v })); toast(v ? 'Oculto de Google. Con el link se sigue viendo.' : 'Google ya puede mostrarlo.')
   })
+  // SOLO PARA MIEMBRAS: se aplica al instante en el servidor (publicado o no). Doble toque → el candado deja uno solo.
+  // Sin membresía con artículos → el servidor lo frena y se explica. Volver a público → se ve en la página otra vez.
+  const cambiarMiembras = () => conCandado('otro', async () => {
+    const v = !pub.miembras
+    const r = await pedir('acceso', v ? 'membresia' : 'libre')
+    if (!r.ok) { toast(r.error || 'No se pudo cambiar. Probá de nuevo.', 'error'); return }
+    setPub(p => ({ ...p, miembras: v }))
+    toast(v ? 'Listo: solo lo leen tus miembras, en Mi cuenta. Ya no se ve en tu página ni en Google.' : 'Listo: vuelve a ser público.')
+  })
   const papelera = () => conCandado('otro', async () => {
     if (!await guardado() || !await g.actualizar({ borrada_en: new Date().toISOString() })) { toast('No se pudo mandar a la papelera. Probá de nuevo.', 'error'); return }
     toast('Está en la papelera 30 días. Desde ahí lo recuperás.', 'info'); onSalir()
@@ -231,7 +254,8 @@ export default function EditorArticulo({ fila, autora, onSalir, local }: { fila:
   const texto = useMemo(() => textoDe(limpio), [limpio])
   const palabras = palabrasDe(texto), minutos = minutosLectura(texto)
   const publicado = pub.estado === 'publicado'
-  const link = autora.slug && pub.slug ? `https://lumaapp.lat/p/${encodeURIComponent(autora.slug)}/blog/${pub.slug}` : ''
+  // el de miembras no tiene link público (se lee adentro de Mi cuenta)
+  const link = autora.slug && pub.slug && !pub.miembras ? `https://lumaapp.lat/p/${encodeURIComponent(autora.slug)}/blog/${pub.slug}` : ''
   const aca = link.replace('https://lumaapp.lat', '')
   const seVe = !!autora.slug && !!autora.pagina_activa
   const tema = useMemo(() => temaPagina(autora.template, autora.template_modo), [autora.template, autora.template_modo])
@@ -307,8 +331,8 @@ export default function EditorArticulo({ fila, autora, onSalir, local }: { fila:
           onChange={e => setUrl(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); aplicarLink(cerrar) } }}/>
       )}</HojaInferior>}
       {hoja === 'listo' && <HojaInferior titulo={<span className="al-f" style={{ fontSize: 23 }}>Tu artículo está publicado</span>} onCerrar={() => setHoja(null)}>
-        <div style={{ fontWeight: 700, fontSize: 14.5, lineHeight: 1.5, color: 'var(--al-texto2)' }}>{seVe ? 'Ya aparece en la sección Blog de tu página. Compartilo en tus historias o por WhatsApp.' : autora.slug ? 'Tu página está apagada: nadie puede verlo hasta que la actives en Ajustes.' : 'Todavía no elegiste la dirección de tu página. Cuando la tengas, tu artículo va a tener su link.'}</div>
-        {seVe && link ? <>
+        <div style={{ fontWeight: 700, fontSize: 14.5, lineHeight: 1.5, color: 'var(--al-texto2)' }}>{pub.miembras ? 'Lo leen solo tus miembras al día, adentro de su membresía en Mi cuenta. No aparece en tu página ni en Google.' : seVe ? 'Ya aparece en la sección Blog de tu página. Compartilo en tus historias o por WhatsApp.' : autora.slug ? 'Tu página está apagada: nadie puede verlo hasta que la actives en Ajustes.' : 'Todavía no elegiste la dirección de tu página. Cuando la tengas, tu artículo va a tener su link.'}</div>
+        {pub.miembras ? null : seVe && link ? <>
           <div className="ea-link">{link.replace('https://', '')}</div>
           <div className="ea-fila">
             <CompartirLink url={link} titulo={d.titulo} className="al-boton al-boton-lleno"/>
@@ -320,7 +344,8 @@ export default function EditorArticulo({ fila, autora, onSalir, local }: { fila:
       </HojaInferior>}
       {hoja === 'mas' && <HojaInferior titulo="Opciones del artículo" onCerrar={() => setHoja(null)}>{cerrar => <>
         {publicado && seVe && link && <div className="ea-fila"><CompartirLink url={link} titulo={d.titulo} className="al-boton"/><a className="al-boton" href={aca} target="_blank" rel="noopener noreferrer"><ExternalLink size={16}/> Ver publicado</a></div>}
-        <button type="button" className="ea-op" role="switch" aria-checked={pub.oculto} disabled={!!trabajando} onClick={ocultar}><span><b>Ocultar de Google</b><small>No aparece en los buscadores. Con el link se lee igual.</small></span><i className="ea-sw"/></button>
+        <button type="button" className="ea-op" role="switch" aria-checked={pub.miembras} disabled={!!trabajando || (!pub.miembras && hayMembresia === false)} onClick={cambiarMiembras}><span><b>Solo para miembras</b><small>{!pub.miembras && hayMembresia === false ? 'Primero sumá tus artículos a una membresía (Cursos → Membresías → Qué incluye).' : 'Lo leen solo tus miembras al día, en Mi cuenta. No sale en tu página ni en Google.'}</small></span><i className="ea-sw"/></button>
+        {!pub.miembras && <button type="button" className="ea-op" role="switch" aria-checked={pub.oculto} disabled={!!trabajando} onClick={ocultar}><span><b>Ocultar de Google</b><small>No aparece en los buscadores. Con el link se lee igual.</small></span><i className="ea-sw"/></button>}
         {publicado && <button type="button" className="ea-op" disabled={!!trabajando} onClick={() => despublicar(cerrar)}><span><b>Despublicar</b><small>Sale de tu página y el link deja de andar. Podés volver a publicarlo.</small></span></button>}
         <button type="button" className="ea-op" disabled={!!trabajando} onClick={papelera} style={{ color: 'var(--al-peligro)' }}><span><b>Mandar a la papelera</b><small>{publicado ? 'Deja de verse en tu página. ' : ''}Queda guardado 30 días.</small></span><Trash2 size={18}/></button>
       </>}</HojaInferior>}

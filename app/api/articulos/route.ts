@@ -10,6 +10,9 @@ import { rutaPropia } from '@/lib/galeria'
 // POST {accion:'publicar'|'despublicar', id, version} → lo decide el servidor, nunca el navegador:
 //   1) revisa la sesión y que sea Premium; 2) lee el borrador de la base (no acepta texto del pedido); 3) lo limpia;
 //   4) guarda una copia publicada. El link se arma la primera vez y después no cambia, así lo compartido no se rompe.
+// POST {accion:'acceso', id, valor:'libre'|'membresia'} → "solo para miembras" (membresía, parte 4). Se aplica al instante,
+//   publicado o no. Pasarlo a miembras pide tener una membresía que incluya artículos (si no, nadie lo podría leer).
+//   Volverlo libre se puede siempre. Un artículo de miembras nunca sale en la página, el blog, Google ni el mapa del sitio.
 // CÓMO SE PUEDE ROMPER Y CÓMO SE EVITA: doble toque → publicar dos veces deja lo mismo · artículo ajeno, borrado o en la
 // papelera → 404 · otro dispositivo guardó algo más nuevo → 409 y se avisa, no se publica a ciegas · sin título o sin texto →
 // 400 con el motivo · dos artículos con el mismo título → "-2", "-3"; si dos se publican a la vez, reintenta · portada de otra
@@ -38,9 +41,21 @@ export async function POST(req: NextRequest) {
     const { data: { user } } = await s.auth.getUser(token)
     if (!user) return no('Tu sesión venció. Volvé a entrar: lo que escribiste está guardado.', 401)
 
-    const c = await req.json().catch(() => null) as { accion?: unknown; id?: unknown; version?: unknown } | null
+    const c = await req.json().catch(() => null) as { accion?: unknown; id?: unknown; version?: unknown; valor?: unknown } | null
     const id = typeof c?.id === 'string' && /^[0-9a-f-]{36}$/i.test(c.id) ? c.id : ''
-    if (!id || (c?.accion !== 'publicar' && c?.accion !== 'despublicar')) return no('No entendimos el pedido. Actualizá la página.', 400)
+    if (!id || (c?.accion !== 'publicar' && c?.accion !== 'despublicar' && c?.accion !== 'acceso')) return no('No entendimos el pedido. Actualizá la página.', 400)
+
+    if (c.accion === 'acceso') {
+      if (c.valor !== 'libre' && c.valor !== 'membresia') return no('No entendimos el pedido. Actualizá la página.', 400)
+      if (c.valor === 'membresia') {
+        const { data: ms, error: em } = await s.from('membresias').select('id').eq('user_id', user.id).eq('incluye_escritos', true).limit(1)
+        if (em) throw em
+        if (!ms?.length) return no('Primero sumá tus artículos a una membresía (Cursos → Membresías → Qué incluye).', 400)
+      }
+      const { data, error } = await s.from('articulos').update({ acceso: c.valor }).eq('id', id).eq('user_id', user.id).select('acceso').maybeSingle()
+      if (error) throw error
+      return data ? NextResponse.json({ ok: true, acceso: data.acceso }, SIN_CACHE) : no('Este artículo ya no está.', 404)
+    }
 
     if (c.accion === 'despublicar') {
       // sacar algo de internet se puede siempre, aunque el plan haya vencido

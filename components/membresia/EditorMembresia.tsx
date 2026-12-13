@@ -26,12 +26,14 @@ import HojaInferior from '@/components/HojaInferior'
 import { toast } from '@/components/ToastProvider'
 import { createClient } from '@/lib/supabase'
 import PestanaMiembras from './PestanaMiembras'
+import PestanaNovedades from './PestanaNovedades'
+import PestanaIngresos from './PestanaIngresos'
 import PestanaVenta, { formAVenta, ventaAForm, type VentaForm } from './PestanaVenta'
 import { faltaVenta, MAX_DESCRIPCION_MEMBRESIA, MAX_NOMBRE_MEMBRESIA, ahorroAnual, datosMembresia, faltaParaPublicarMembresia, formatoPrecio, leerPrecio, linkGrupoWhatsapp, mailValido, type Membresia } from '@/lib/membresia'
 
 export type CursoPropio = { id: string; titulo: string; estado: string; tipo?: string | null; imagen_url?: string | null }
 type Form = { nombre: string; descripcion: string; precio_mensual: string; precio_anual: string; precio_usd_mensual: string; precio_usd_anual: string; incluye_escritos: boolean; whatsapp_grupo: string; mail_contacto: string; venta: VentaForm }
-type Pestana = 'incluye' | 'venta' | 'comunidad' | 'miembras'
+type Pestana = 'incluye' | 'venta' | 'comunidad' | 'miembras' | 'novedades' | 'ingresos'
 type Falta = { texto: string; pestana: Pestana; campo?: string }
 type Hoja = null | 'sumar' | 'sacar' | 'mas' | 'borrar' | 'falta' | 'conflicto'
 // cambió el precio de un plan que ya tiene miembras: se le pregunta qué pagan ellas (igual que en los cursos mensuales)
@@ -258,7 +260,7 @@ export default function EditorMembresia({ inicial, cursos, incluidosIniciales, m
       {soloLectura && <div className="em-aviso">Tu plan es Básico: podés mirar tu membresía, pero para cambiarla o publicarla necesitás Premium. <Link href="/suscripcion">Ver Premium</Link></div>}
 
       <div role="tablist" aria-label="Partes de la membresía" className="em-tabs">
-        {([['incluye', 'Qué incluye'], ['venta', 'Página de ventas'], ['comunidad', 'Comunidad'], ['miembras', 'Miembras']] as [Pestana, string][]).map(([k, t]) => (
+        {([['incluye', 'Qué incluye'], ['venta', 'Página de ventas'], ['comunidad', 'Comunidad'], ['miembras', 'Miembras'], ['novedades', 'Novedades'], ['ingresos', 'Ingresos']] as [Pestana, string][]).map(([k, t]) => (
           <button key={k} role="tab" aria-selected={pestana === k} onClick={() => setPestana(k)}>{t}{faltaEn(k) > 0 && !publicada && <i className="em-punto" aria-label={`falta completar ${faltaEn(k)}`}/>}</button>
         ))}
       </div>
@@ -267,6 +269,8 @@ export default function EditorMembresia({ inicial, cursos, incluidosIniciales, m
       </div>}
 
       {pestana === 'miembras' ? <PestanaMiembras membresiaId={fila.id} soloLectura={soloLectura}/>
+      : pestana === 'novedades' ? <PestanaNovedades membresiaId={fila.id} soloLectura={soloLectura}/>
+      : pestana === 'ingresos' ? <PestanaIngresos membresiaId={fila.id} moneda={moneda}/>
       : pestana === 'venta' ? <PestanaVenta v={f.venta} poner={ponerVenta} soloLectura={soloLectura} mensual={mensual} anual={anual} moneda={moneda} destacada={fila.destacada} onDestacar={destacar}/>
       : pestana === 'incluye' ? <div className="em-col">
         <section className="em-caja">

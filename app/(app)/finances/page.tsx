@@ -73,6 +73,7 @@ export default function FinanzasPage() {
   const [detalleAbierto, setDetalleAbierto] = useState(false)
   const [pagosCursos, setPagosCursos] = useState<PagoCurso[]>([])
   const [cursosMap, setCursosMap] = useState<Record<string, string>>({})
+  const [hayMembresias, setHayMembresias] = useState(false)
   const [meta, setMeta] = useState<number>(0)
   const [metaInput, setMetaInput] = useState<string>('')
   const [editandoMeta, setEditandoMeta] = useState(false)
@@ -95,10 +96,26 @@ export default function FinanzasPage() {
         supabase.from('courses').select('id,titulo').eq('user_id', user.id),
       ])
 
-      if (pagosC) setPagosCursos(pagosC)
-      if (misCursos) {
-        const mapC: Record<string, string> = {}
-        misCursos.forEach((c: { id: string; titulo: string }) => { mapC[c.id] = c.titulo })
+      // MEMBRESÍAS: sus cobros se suman a los de cursos con su propio nombre ("Membresía · …").
+      // No se cuentan dos veces: dar acceso a los cursos de una membresía no anota nada en course_payments.
+      // Si la tabla todavía no existe o falla, Finanzas sigue igual sin ellas (nunca se rompe la página).
+      let pagosM: PagoCurso[] = []
+      const mapM: Record<string, string> = {}
+      try {
+        const [{ data: pm, error: epm }, { data: mm }] = await Promise.all([
+          supabase.from('membresia_pagos').select('id, membresia_id, monto, monto_usd, fecha, metodo').eq('user_id', user.id),
+          supabase.from('membresias').select('id, nombre').eq('user_id', user.id),
+        ])
+        if (!epm && pm) {
+          ;(mm || []).forEach((m: { id: string; nombre: string }) => { mapM['memb:' + m.id] = 'Membresía · ' + (m.nombre || 'sin nombre') })
+          pagosM = pm.map((p: any) => ({ ...p, course_id: 'memb:' + p.membresia_id, membresia: true }))
+        }
+      } catch {}
+      setPagosCursos([...(pagosC || []), ...pagosM])
+      setHayMembresias(pagosM.length > 0)
+      if (misCursos || pagosM.length) {
+        const mapC: Record<string, string> = { ...mapM }
+        ;(misCursos || []).forEach((c: { id: string; titulo: string }) => { mapC[c.id] = c.titulo })
         setCursosMap(mapC)
       }
 
@@ -254,7 +271,7 @@ export default function FinanzasPage() {
   const porCurso = useMemo(() => {
     const mapa: Record<string, { pagos: number; cobrado: number }> = {}
     pagosActual.forEach(p => {
-      const nombre = (p.course_id && cursosMap[p.course_id]) || 'Curso eliminado'
+      const nombre = (p.course_id && cursosMap[p.course_id]) || (String(p.course_id || '').startsWith('memb:') ? 'Membresía eliminada' : 'Curso eliminado')
       if (!mapa[nombre]) mapa[nombre] = { pagos: 0, cobrado: 0 }
       mapa[nombre].pagos++
       mapa[nombre].cobrado += Number(p.monto) || 0
@@ -547,7 +564,7 @@ export default function FinanzasPage() {
                 : <><ChevronDown size={12} className="delta-down"/><span className="delta-down">{pct(cobrado, cobradoAnterior)}%</span></>}
               <span className="delta-neutral">{textoAnterior}</span>
             </div>
-            {cursosCobrado > 0 && <div className="r-card-sub">Sesiones {formatPesos(cobradoSesiones)} · Cursos {formatPesos(cursosCobrado)}</div>}
+            {cursosCobrado > 0 && <div className="r-card-sub">Sesiones {formatPesos(cobradoSesiones)} · {hayMembresias ? 'Cursos y membresías' : 'Cursos'} {formatPesos(cursosCobrado)}</div>}
           </div>
           <div className="r-card">
             <div className="r-card-label">Pendiente de cobro</div>
@@ -614,11 +631,11 @@ export default function FinanzasPage() {
         {hayCursos && (
           <div className="serv-section">
             <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:'10px',flexWrap:'wrap'}}>
-              <div className="z-label" style={{margin:0}}><GraduationCap size={12}/>Cursos · {formatPesos(cursosCobrado)}</div>
+              <div className="z-label" style={{margin:0}}><GraduationCap size={12}/>{hayMembresias ? 'Cursos y membresías' : 'Cursos'} · {formatPesos(cursosCobrado)}</div>
               <Link href="/finances/cursos" className="meta-edit-btn" style={{textDecoration:'none'}}>Ver historial →</Link>
             </div>
             {porCurso.length === 0 ? (
-              <div style={{fontSize:'12px',color:'var(--text-muted)',textAlign:'center',padding:'20px 0'}}>Sin ventas de cursos en este período</div>
+              <div style={{fontSize:'12px',color:'var(--text-muted)',textAlign:'center',padding:'20px 0'}}>Sin ventas de cursos{hayMembresias ? ' ni membresías' : ''} en este período</div>
             ) : (
               <div className="rk-list">
                 {porCurso.slice(0, 5).map((c, i) => (

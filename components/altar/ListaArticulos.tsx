@@ -17,7 +17,7 @@ import { borrarImagenesPerfil } from '@/lib/imagenesPerfil'
 import { fechaLarga, mensajeArticulo, type ArticuloFila } from '@/lib/articulo'
 
 type Fila = Pick<ArticuloFila, 'id' | 'user_id' | 'nombre' | 'estado' | 'version' | 'pub_version' | 'oculto_google' | 'publicado_en' | 'borrada_en' | 'updated_at'> & { portada: string | null; pub_portada: string | null }
-const COLUMNAS = 'id, user_id, nombre, estado, version, pub_version, oculto_google, publicado_en, borrada_en, updated_at, pub_portada, portada:datos->>portada'
+const COLUMNAS = 'id, user_id, nombre, estado, version, pub_version, oculto_google, acceso, publicado_en, borrada_en, updated_at, pub_portada, portada:datos->>portada'
 
 export default function ListaArticulos() {
   const { crearArticulo, creando } = useCrearAltar()
@@ -97,6 +97,7 @@ export default function ListaArticulos() {
             {f.portada ? <PortadaArticulo key={f.portada} url={f.portada} clase="la-f" perezosa respaldo={dibujo}/> : dibujo}
             <span style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: '14px 16px 16px' }}>
               <span className={`la-est${cambios ? ' cam' : f.estado === 'publicado' ? ' pub' : ''}`}>{cambios ? 'Con cambios sin publicar' : f.estado === 'publicado' ? 'Publicado' : 'Borrador'}</span>
+              {(f as { acceso?: string }).acceso === 'membresia' && <span className="la-est">Solo miembras</span>}
               <span className="al-f la-n">{f.nombre}</span>
               <span style={{ fontWeight: 700, fontSize: 12.5, color: 'var(--al-texto2)' }}>{f.estado === 'publicado' ? `Publicado el ${fechaLarga(f.publicado_en)}` : `Última edición: ${fechaLarga(f.updated_at)}`}{f.estado === 'publicado' && f.oculto_google ? ' · Oculto de Google' : ''}</span>
             </span>

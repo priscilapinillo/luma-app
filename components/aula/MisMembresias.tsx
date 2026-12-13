@@ -118,6 +118,7 @@ export default function MisMembresias({ onCargar }: { onCargar?: (l: MiMembresia
             <p className="mm-est" aria-live="polite">{texto(m)}</p>
             {m.aviso && m.estado !== 'cancelada' && <p className="mm-aviso" role="note">{m.aviso}</p>}
             <div className="mm-acc">
+              {m.acceso && <a className="mm-b lleno" href={`/mi-cuenta/membresias/${m.membresia_id}`}>Entrar: novedades y artículos</a>}
               {m.whatsapp && <a className="mm-b" href={m.whatsapp} target="_blank" rel="noopener noreferrer">Grupo de WhatsApp</a>}
               {m.mail && <a className="mm-b" href={`mailto:${m.mail}`}>Escribirle</a>}
               {m.estado === 'pendiente' && m.link && <a className="mm-b lleno" href={m.link}>Completar el pago</a>}

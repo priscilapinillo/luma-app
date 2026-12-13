@@ -35,7 +35,11 @@ export async function POST(req: NextRequest) {
     let enviadas = 0
     let fallidas = 0
     if (body.notificar !== false) {
-      const { data: subs } = await sb.from('push_subscriptions').select('user_id, subscription')
+      // solo a terapeutas: desde la membresía, las miembras también pueden activar avisos (y esto no es para ellas)
+      const { data: todasSubs } = await sb.from('push_subscriptions').select('user_id, subscription, endpoint')
+      const { data: terapeutas } = await sb.from('subscriptions').select('user_id')
+      const esTerapeuta = new Set((terapeutas || []).map((x: any) => x.user_id))
+      const subs = (todasSubs || []).filter((x: any) => esTerapeuta.has(x.user_id))
       const payload = JSON.stringify({
         title: '✦ Novedad en Luma',
         body: titulo,
@@ -53,7 +57,8 @@ export async function POST(req: NextRequest) {
             fallidas++
             // suscripción vencida (el celular la dio de baja): la limpiamos
             if (e?.statusCode === 404 || e?.statusCode === 410) {
-              await sb.from('push_subscriptions').delete().eq('user_id', s.user_id)
+              // solo ese dispositivo: los otros de la misma persona siguen andando
+              if (s.endpoint) await sb.from('push_subscriptions').delete().eq('user_id', s.user_id).eq('endpoint', s.endpoint)
             }
           }
         }))

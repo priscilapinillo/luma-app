@@ -18,8 +18,9 @@ export function supabaseServidor() {
   return createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!)
 }
 
-// Devuelve a cuántos dispositivos llegó (0 si no tiene avisos activados)
-export async function enviarAviso(userId: string, titulo: string, cuerpo: string): Promise<number> {
+// Devuelve a cuántos dispositivos llegó (0 si no tiene avisos activados).
+// `url` (opcional): la página de Luma que se abre al tocar el aviso (el service worker solo acepta páginas de Luma).
+export async function enviarAviso(userId: string, titulo: string, cuerpo: string, url?: string): Promise<number> {
   if (!userId || !titulo) return 0
   configurar()
   const supabase = supabaseServidor()
@@ -33,7 +34,7 @@ export async function enviarAviso(userId: string, titulo: string, cuerpo: string
     try { sub = typeof fila.subscription === 'string' ? JSON.parse(fila.subscription) : fila.subscription } catch { continue }
     if (!sub?.endpoint) continue
     try {
-      await webpush.sendNotification(sub, JSON.stringify({ title: titulo, body: cuerpo, icon: '/favicon.ico' }))
+      await webpush.sendNotification(sub, JSON.stringify({ title: titulo, body: cuerpo, icon: '/favicon.ico', ...(url ? { url } : {}) }))
       enviados++
     } catch (e: any) {
       if (e?.statusCode === 404 || e?.statusCode === 410) {
