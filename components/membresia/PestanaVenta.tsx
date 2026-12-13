@@ -24,7 +24,7 @@ import { subirImagenPerfil } from '@/lib/imagenesPerfil'
 import { BOTON_POR_DEFECTO, TOPES_VENTA, formatoPrecio, leerPrecio, type Venta } from '@/lib/membresia'
 
 export type VentaForm = {
-  fotos: string[]; titulo: string; gancho: string; beneficios: string[]; paraQuien: string
+  fotos: string[]; titulo: string; gancho: string; sobre: string; beneficios: string[]; paraQuien: string
   preguntas: { p: string; r: string }[]; ofMensual: string; ofAnual: string; ofHasta: string; boton: string; reembolsos: string
 }
 
@@ -33,13 +33,13 @@ const aLocal = (iso: string) => { const d = new Date(iso); return Number.isNaN(d
 const aIso = (local: string) => { const d = new Date(local); return local && !Number.isNaN(d.getTime()) ? d.toISOString() : '' }
 
 export const ventaAForm = (v: Venta): VentaForm => ({
-  fotos: [...v.fotos], titulo: v.titulo, gancho: v.gancho, beneficios: [0, 1, 2].map(i => v.beneficios[i] || ''), paraQuien: v.paraQuien.join('\n'),
+  fotos: [...v.fotos], titulo: v.titulo, gancho: v.gancho, sobre: v.sobre, beneficios: [0, 1, 2].map(i => v.beneficios[i] || ''), paraQuien: v.paraQuien.join('\n'),
   preguntas: v.preguntas.map(q => ({ ...q })), ofMensual: v.oferta?.mensual ? String(v.oferta.mensual) : '', ofAnual: v.oferta?.anual ? String(v.oferta.anual) : '',
   ofHasta: v.oferta ? aLocal(v.oferta.hasta) : '', boton: v.boton, reembolsos: v.reembolsos,
 })
 // lo que se manda a la base (después lo limpia datosVenta al leerlo, así que nada raro llega a la página)
 export const formAVenta = (f: VentaForm) => ({
-  fotos: f.fotos, titulo: f.titulo.trim(), gancho: f.gancho.trim(), beneficios: f.beneficios.map(b => b.trim()).filter(Boolean),
+  fotos: f.fotos, titulo: f.titulo.trim(), gancho: f.gancho.trim(), sobre: f.sobre.trim(), beneficios: f.beneficios.map(b => b.trim()).filter(Boolean),
   paraQuien: f.paraQuien.split('\n').map(x => x.trim()).filter(Boolean), preguntas: f.preguntas.map(q => ({ p: q.p.trim(), r: q.r.trim() })).filter(q => q.p && q.r),
   oferta: aIso(f.ofHasta) && (leerPrecio(f.ofMensual) || leerPrecio(f.ofAnual)) ? { mensual: leerPrecio(f.ofMensual) || null, anual: leerPrecio(f.ofAnual) || null, hasta: aIso(f.ofHasta) } : null,
   boton: f.boton.trim(), reembolsos: f.reembolsos.trim(),
@@ -140,6 +140,12 @@ export default function PestanaVenta({ v, poner, soloLectura, mensual, anual, mo
           ))}
           <span className="em-ay">Cortos: hasta {TOPES_VENTA.beneficio} letras cada uno.</span>
         </div>
+      </section>
+
+      <section className="em-caja">
+        <h2>Sobre la membresía <small className="mv-op">opcional</small></h2>
+        {campo('mv-sobre', 'El texto largo de tu página', `${cuenta(v.sobre, TOPES_VENTA.sobre)} · Contá con tus palabras qué es, cómo funciona y qué va a vivir quien se una. Dejá un renglón en blanco entre párrafos.`,
+          <textarea id="mv-sobre" className="em-in em-ta" rows={9} value={v.sobre} maxLength={TOPES_VENTA.sobre} readOnly={soloLectura} onChange={e => poner({ sobre: e.target.value })}/>)}
       </section>
 
       <section className="em-caja">

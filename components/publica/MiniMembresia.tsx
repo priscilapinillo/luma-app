@@ -1,15 +1,14 @@
 'use client'
 // Mini sección de la página de reservas que avisa que hay una membresía e invita a ver la página completa (idea 10).
 // Usa los MISMOS datos que la página de ventas: no se carga nada aparte. Se mueve de lugar desde Ajustes.
-// QUÉ HACE: marco con el Aura y grano de la plantilla (hermana de las tarjetas del blog), la primera foto, y una hoja
+// QUÉ HACE: marco con el Aura y grano de la plantilla (hermana de las tarjetas del blog; arriba, solo el Aura), y una hoja
 // blanca con "Membresía", título corto, frase gancho, hasta 3 beneficios, el precio por mes, la etiqueta de ahorro anual,
 // la oferta con cuenta regresiva si hay, y el botón "Conocer la membresía". Toda la tarjeta es un solo link.
-// CÓMO SE PUEDE ROMPER Y CÓMO SE EVITA: sin foto o rota → el Aura con la inicial · oferta vencida o mal cargada → no
+// CÓMO SE PUEDE ROMPER Y CÓMO SE EVITA: Aura que no carga o plantilla sin Aura → el color de la plantilla · oferta vencida o mal cargada → no
 // aparece (preciosHoy) · la oferta vence mirando → el reloj la saca · título largo → 3 renglones · gancho → 3 renglones ·
 // sin anual → sin etiqueta · plantilla oscura → hoja blanca con el oscuro de la plantilla · 320 px → todo en una columna ·
 // compu → foto al costado · teclado → un solo foco visible · reducir movimiento → sin animación · hora del servidor distinta
 // → primer dibujo con la hora del servidor.
-import { useState } from 'react'
 import Link from 'next/link'
 import { ArrowRight, Check } from 'lucide-react'
 import type { TemaPagina } from '@/lib/plantillas'
@@ -22,15 +21,13 @@ export default function MiniMembresia({ d, tema, href, ahoraServidor }: { d: Min
   const v = d.venta
   const ahora = useAhora(ahoraServidor, !!v.oferta)
   const p = preciosHoy(d, v.oferta, ahora)
-  const [rota, setRota] = useState(false)
-  const foto = !rota ? v.fotos[0] : null
   const titulo = v.titulo || d.nombre
   const ahorro = ahorroAnual(p.mensual, p.anual)
   const r = p.hasta ? faltaPara(p.hasta, ahora) : null
   return (
     <Link href={href} className="mi" style={varsMembresia(tema)} aria-label={`${titulo}: conocer la membresía`}>
       <style>{CSS}</style>
-      {foto ? <img className="mi-f" src={foto} alt="" loading="lazy" onError={() => setRota(true)}/> : <div className="mi-f mi-sin" aria-hidden><span>{titulo.charAt(0).toUpperCase()}</span></div>}
+      <div className="mi-f" aria-hidden/>
       <div className="mi-c">
         <span className="mi-tag">Membresía</span>
         <h3>{titulo}</h3>
@@ -55,8 +52,7 @@ const CSS = `
   .mi::before{content:'';position:absolute;inset:0;z-index:-1;background:url(/fondos/grano.png) 0 0/100px;opacity:.4}
   .mi *{box-sizing:border-box}
   .mi:focus-visible{outline:3px solid var(--m-acento);outline-offset:3px}
-  .mi-f{display:flex;align-items:center;justify-content:center;width:100%;aspect-ratio:16/10;object-fit:cover;border-radius:22px;flex-shrink:0}
-  .mi-sin span{font:600 88px/1 var(--m-tit),Georgia,serif;color:#fff;text-shadow:0 2px 18px rgba(0,0,0,.2)}
+  .mi-f{width:100%;height:118px;flex-shrink:0}
   .mi-c{position:relative;display:flex;flex-direction:column;margin-top:-24px;padding:18px 18px 16px;background:#FFFEFC;border-radius:22px}
   .mi-tag{align-self:flex-start;font-size:10.5px;font-weight:800;letter-spacing:1.5px;text-transform:uppercase;padding:4px 10px;border-radius:99px;background:color-mix(in srgb,var(--m-acento) 14%,#fff)}
   .mi h3{font-family:var(--m-tit),Georgia,serif;font-size:26px;font-weight:700;line-height:1.1;margin:10px 0 0;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;text-wrap:balance}

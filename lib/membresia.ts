@@ -88,12 +88,12 @@ export function formatoPrecio(n: number, moneda = 'ARS'): string {
 // CÓMO SE PUEDE ROMPER Y CÓMO SE EVITA: textos larguísimos → topes · listas con renglones vacíos → se limpian ·
 // más ítems de la cuenta → se cortan · fotos de afuera o raras → solo https · oferta sin fecha, vencida, o más cara que el
 // precio normal → no hay oferta · fecha inválida → no hay oferta · cambia la hora mientras mira → ofertaVigente usa "ahora".
-export const TOPES_VENTA = { titulo: 40, gancho: 90, beneficio: 45, beneficios: 3, paraQuien: 5, renglon: 90, preguntas: 6, pregunta: 120, respuesta: 600, boton: 25, reembolsos: 800, fotos: 3 }
+export const TOPES_VENTA = { titulo: 40, gancho: 90, beneficio: 45, beneficios: 3, paraQuien: 5, renglon: 90, preguntas: 6, pregunta: 120, respuesta: 600, boton: 25, reembolsos: 800, fotos: 3, sobre: 5000 }
 export const BOTON_POR_DEFECTO = 'Quiero unirme'
 
 export type Pregunta = { p: string; r: string }
 export type Oferta = { mensual: number | null; anual: number | null; hasta: string }
-export type Venta = { fotos: string[]; titulo: string; gancho: string; beneficios: string[]; paraQuien: string[]; preguntas: Pregunta[]; oferta: Oferta | null; boton: string; reembolsos: string }
+export type Venta = { fotos: string[]; titulo: string; gancho: string; sobre: string; beneficios: string[]; paraQuien: string[]; preguntas: Pregunta[]; oferta: Oferta | null; boton: string; reembolsos: string }
 
 const txt = (v: unknown, max: number) => (typeof v === 'string' ? v : '').replace(/\s+/g, ' ').trim().slice(0, max)
 const lista = (v: unknown, cant: number, max: number) => (Array.isArray(v) ? v : []).map(x => txt(x, max)).filter(Boolean).slice(0, cant)
@@ -107,6 +107,8 @@ export function datosVenta(v: unknown): Venta {
   return {
     fotos: (Array.isArray(x.fotos) ? x.fotos : []).filter((u): u is string => typeof u === 'string' && /^https:\/\//.test(u)).slice(0, TOPES_VENTA.fotos),
     titulo: txt(x.titulo, TOPES_VENTA.titulo), gancho: txt(x.gancho, TOPES_VENTA.gancho),
+    // texto largo: conserva los párrafos (como máximo un renglón en blanco seguido)
+    sobre: String(x.sobre ?? '').replace(/\r/g, '').replace(/\n{3,}/g, '\n\n').trim().slice(0, TOPES_VENTA.sobre),
     beneficios: lista(x.beneficios, TOPES_VENTA.beneficios, TOPES_VENTA.beneficio),
     paraQuien: lista(x.paraQuien, TOPES_VENTA.paraQuien, TOPES_VENTA.renglon),
     preguntas: (Array.isArray(x.preguntas) ? x.preguntas : []).map(q => ({ p: txt((q as Pregunta)?.p, TOPES_VENTA.pregunta), r: String((q as Pregunta)?.r ?? '').trim().slice(0, TOPES_VENTA.respuesta) }))

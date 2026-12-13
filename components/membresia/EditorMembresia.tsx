@@ -35,7 +35,7 @@ type Hoja = null | 'sumar' | 'sacar' | 'mas' | 'borrar' | 'falta' | 'conflicto'
 
 const aForm = (m: Membresia): Form => ({
   nombre: m.nombre, descripcion: m.descripcion, precio_mensual: m.precio_mensual ? String(m.precio_mensual) : '', precio_anual: m.precio_anual ? String(m.precio_anual) : '',
-  incluye_escritos: m.incluye_escritos, whatsapp_grupo: m.whatsapp_grupo, mail_contacto: m.mail_contacto, venta: ventaAForm(m.venta),
+  incluye_escritos: m.incluye_escritos, whatsapp_grupo: m.whatsapp_grupo, mail_contacto: m.mail_contacto, venta: { ...ventaAForm(m.venta), sobre: m.venta.sobre || m.descripcion },
 })
 const aFila = (f: Form) => ({
   nombre: f.nombre.trim().slice(0, MAX_NOMBRE_MEMBRESIA), descripcion: f.descripcion.slice(0, MAX_DESCRIPCION_MEMBRESIA),
@@ -208,7 +208,7 @@ export default function EditorMembresia({ inicial, cursos, incluidosIniciales, m
       : pestana === 'incluye' ? <div className="em-col">
         <section className="em-caja">
           {campo('Nombre', `${[...f.nombre].length}/${MAX_NOMBRE_MEMBRESIA}`, <input className="em-in" value={f.nombre} maxLength={MAX_NOMBRE_MEMBRESIA} readOnly={soloLectura} placeholder="Ej.: Círculo de Luna" onChange={e => poner({ nombre: e.target.value })}/>)}
-          {campo('Descripción', `${[...f.descripcion].length}/${MAX_DESCRIPCION_MEMBRESIA} · Para quién es y qué va a encontrar.`, <textarea className="em-in em-ta" value={f.descripcion} maxLength={MAX_DESCRIPCION_MEMBRESIA} readOnly={soloLectura} rows={4} onChange={e => poner({ descripcion: e.target.value })}/>)}
+          <p className="em-nota" style={{ margin: 0 }}>El texto que presenta la membresía se escribe en la pestaña «Página de ventas».</p>
         </section>
 
         <section className="em-caja">
