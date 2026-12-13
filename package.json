@@ -16,7 +16,8 @@
     "test:galeria": "node --test lib/galeria.test.mjs",
     "test:articulo": "node --test lib/articulo.test.mjs",
     "test:secciones": "node --test lib/seccionesPagina.test.mjs",
-    "test:historia": "node --test lib/historiaArticulo.test.mjs"
+    "test:historia": "node --test lib/historiaArticulo.test.mjs",
+    "test:membresia": "node --test lib/membresia.test.mjs"
   },
   "dependencies": {
     "@breezystack/lamejs": "1.2.7",

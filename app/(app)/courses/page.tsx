@@ -1,10 +1,11 @@
 'use client'
 
-import { useEffect, useState, useContext, useRef } from 'react'
+import { useEffect, useState, useContext, useRef, useSyncExternalStore } from 'react'
 import { createClient } from '@/lib/supabase'
 import { Plus, BookOpen, Edit2, Download, Pause, Tag } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { PlanCursos } from '@/lib/planCursos'
+import ListaMembresias from '@/components/membresia/ListaMembresias'
 
 type Curso = {
   id: string
@@ -28,6 +29,13 @@ export default function CoursesPage() {
   const { pausa } = useContext(PlanCursos)
   const [menu, setMenu] = useState(false)
   const menuRef = useRef<HTMLDivElement | null>(null)
+  // pestañas Cursos / Membresías: se recuerda la última (y ?ver=membresias abre esa)
+  const guardada = useSyncExternalStore(() => () => {}, () => {
+    try { return new URLSearchParams(location.search).get('ver') === 'membresias' || localStorage.getItem('luma-cursos-vista') === 'membresias' ? 'membresias' : 'cursos' } catch { return 'cursos' }
+  }, () => 'cursos' as const)
+  const [elegida, setElegida] = useState<'cursos' | 'membresias' | null>(null)
+  const vista = elegida ?? guardada
+  const elegirVista = (v: 'cursos' | 'membresias') => { setElegida(v); try { localStorage.setItem('luma-cursos-vista', v) } catch {} }
 
   useEffect(() => { cargarCursos() }, [])
   // el menú "Nuevo" se cierra tocando afuera o con Escape (sin crear nada)
@@ -107,17 +115,20 @@ export default function CoursesPage() {
         .nuevo-ico{width:36px;height:36px;border-radius:10px;background:var(--accent-light);color:var(--accent);display:flex;align-items:center;justify-content:center;flex-shrink:0}
         .nuevo-op-t{display:block;font-size:14px;font-weight:700}
         .nuevo-op-d{display:block;font-size:12px;color:var(--text-muted);line-height:1.45;margin-top:2px}
+        .cm-tabs{display:inline-flex;gap:4px;padding:4px;border-radius:99px;background:var(--bg-input);border:.5px solid var(--border-light);margin:-8px 0 16px}
+        .cm-tabs button{min-height:40px;padding:0 18px;border:none;border-radius:99px;background:none;color:var(--text-muted);font:700 13px inherit;font-family:inherit;cursor:pointer;transition:background .2s,color .2s}
+        .cm-tabs button[aria-selected=true]{background:var(--bg-card);color:var(--text-primary);box-shadow:0 2px 8px var(--shadow)}
         .badge-tipo{background:var(--accent-light);color:var(--accent);display:inline-flex;align-items:center;gap:4px}
       `}</style>
 
       <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:'24px'}}>
         <div>
-          <h1 style={{fontSize:'22px',fontWeight:800,color:'var(--text-primary)',fontFamily:'Manrope,sans-serif',marginBottom:'4px'}}>Mis cursos</h1>
-          <p style={{fontSize:'13px',color:'var(--text-muted)'}}>
+          <h1 style={{fontSize:'22px',fontWeight:800,color:'var(--text-primary)',fontFamily:'Manrope,sans-serif',marginBottom:'4px'}}>{vista === 'membresias' ? 'Mis membresías' : 'Mis cursos'}</h1>
+          {vista === 'cursos' && <p style={{fontSize:'13px',color:'var(--text-muted)'}}>
             {publicados.length} publicado{publicados.length !== 1 ? 's' : ''} · {borradores.length} borrador{borradores.length !== 1 ? 'es' : ''}
-          </p>
+          </p>}
         </div>
-        <div style={{display:'flex',gap:'8px',alignItems:'center'}}>
+        {vista === 'cursos' && <div style={{display:'flex',gap:'8px',alignItems:'center'}}>
           <button onClick={() => router.push('/services?ver=cupones')} title="Cupones de descuento"
             style={{display:'flex',alignItems:'center',gap:'6px',padding:'10px 14px',background:'var(--bg-card)',color:'var(--text-secondary)',border:'0.5px solid var(--border)',borderRadius:'12px',fontSize:'13px',fontWeight:600,cursor:'pointer',fontFamily:'inherit'}}>
             <Tag size={14}/> Cupones
@@ -143,9 +154,15 @@ export default function CoursesPage() {
               )}
             </div>
           )}
-        </div>
+        </div>}
       </div>
 
+      <div role="tablist" aria-label="Qué ver" className="cm-tabs">
+        <button role="tab" aria-selected={vista === 'cursos'} onClick={() => elegirVista('cursos')}>Cursos</button>
+        <button role="tab" aria-selected={vista === 'membresias'} onClick={() => elegirVista('membresias')}>Membresías</button>
+      </div>
+
+      {vista === 'membresias' ? <ListaMembresias pausa={pausa}/> : <>
       {pausa && (
         <div style={{display:'flex',gap:'10px',padding:'14px',borderRadius:'14px',background:'#FFFBEB',border:'0.5px solid #FDE68A',color:'#92400E',fontSize:'13px',lineHeight:1.55,marginBottom:'8px'}}>
           <Pause size={16} style={{flexShrink:0,marginTop:'2px'}}/>
@@ -187,6 +204,7 @@ export default function CoursesPage() {
           </div>
         </>
       )}
+      </>}
     </div>
   )
 }
