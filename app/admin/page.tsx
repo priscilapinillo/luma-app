@@ -7,6 +7,7 @@ import type React from 'react'
 import { createClient } from '@/lib/supabase'
 import { toast } from '@/components/ToastProvider'
 import AdminPromo from '@/components/promo/AdminPromo'
+import VisitasLuma from '@/components/admin/VisitasLuma'
 
 const ADMIN_EMAIL = 'priscilapinillo78@gmail.com'
 type Pestana = 'resumen' | 'pagos' | 'clientas' | 'errores' | 'guardia' | 'promo'
@@ -177,6 +178,8 @@ export default function AdminPanel() {
               <div style={tarjeta}><div className="ad-kpi-n">{d.uso?.alumnas ?? '—'}</div><div className="ad-kpi-t">Alumnas</div></div>
               <div style={tarjeta}><div className="ad-kpi-n">{(d.planes?.basico || 0)} / {(d.planes?.premium || 0)}</div><div className="ad-kpi-t">Básico / Premium con acceso</div></div>
             </div>
+
+            <VisitasLuma v={d.visitas}/>
 
             {d.espacio && (<>
               <div className="ad-sec">Espacio de archivos</div>

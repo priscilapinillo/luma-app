@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { esAdmin, servicio } from '@/lib/adminServidor'
 import { estadoPlan } from '@/lib/acceso'
+import { diaArgentina, resumirVisitas } from '@/lib/visitas'
 
 // Todo lo que muestra el panel de Admin, en un solo pedido. Solo Priscila (se verifica con su sesión en el servidor).
 // Cada bloque va por separado: si una tabla todavía no existe o falla, el resto del panel se ve igual.
@@ -184,6 +185,17 @@ export async function GET(req: NextRequest) {
         return { id, nombre: u?.nombre || '', email: u?.email || '', usadoMb: Math.round(x.usado / MB * 10) / 10, archivos: x.archivos, extraMb: extra, totalMb: 100 + extra }
       }).sort((a, b) => b.usadoMb - a.usadoMb),
     }
+  })
+
+  // visitas a la página principal de lumaapp.lat (idea 4): últimos 12 meses, resumidos en lib/visitas.
+  // Si falta el SQL, se avisa en el bloque (no cuenta como falla del panel).
+  await intentar('visitas', async () => {
+    const hoy = diaArgentina()
+    const [a, m] = hoy.split('-').map(Number)
+    const desde = new Date(Date.UTC(a, m - 12, 1)).toISOString().slice(0, 10)
+    const { data, error } = await s.from('luma_visitas_dia').select('dia, origen, visitas').gte('dia', desde).limit(10000)
+    if (error) { if (['42P01', 'PGRST205'].includes(String(error.code))) { r.visitas = { faltaSql: true }; return } throw error }
+    r.visitas = resumirVisitas(data || [], hoy)
   })
 
   return NextResponse.json(r)

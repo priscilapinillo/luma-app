@@ -9,6 +9,7 @@ import MenuEntradas from '@/components/MenuEntradas'
 import InstagramFlotante from '@/components/InstagramFlotante'
 import VideoPresentacion from '@/components/VideoPresentacion'
 import MetaPixel from '@/components/MetaPixel'
+import ContarVisita from '@/components/landing/ContarVisita'
 import { F_CURSOS, F_EBOOKS, F_DOCUMENTOS, F_PLANNER, F_PIZARRA, F_AUDIOS, F_ZOOM, F_CUPONES, F_CUADERNO_CURSO, esNueva } from '@/lib/funcionesPremium'
 import { BloqueDiagnostico, LinkDiagnosticoPlanes, PopupDiagnostico } from '@/components/landing/AvisosDiagnostico'
 import TelefonoLuma, { ESTILOS_TELEFONO } from '@/components/landing/TelefonoLuma'
@@ -742,6 +743,7 @@ export default function LandingPage() {
 
       <InstagramFlotante />
       <MetaPixel medirClicsRegistro />
+      <ContarVisita />
 
       <section className="ln-cierre" aria-label="Empezá hoy">
         <span className="ln-estrella ln-titila" aria-hidden="true" style={{ top: 80, left: '18%', fontSize: 16 }}>✦</span>
