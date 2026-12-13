@@ -20,6 +20,9 @@ export type MiMembresia = {
   id: string; membresia_id: string; estado: string | null; plan: 'mensual' | 'anual'; acceso: boolean
   acceso_hasta: string | null; proximo_cobro: string | null; link: string | null
   nombre: string; autora: string; url: string | null; checkout: string | null; whatsapp: string | null; mail: string | null
+  // paga a mano (transferencia, dólares, WhatsApp): como en los cursos mensuales, renueva mandando el comprobante
+  metodo?: 'mercadopago' | 'transferencia' | 'usd' | 'whatsapp'
+  pago?: { whatsapp: string | null; alias: string | null; cbu: string | null; titular: string | null; banco: string | null } | null
 }
 
 const dia = (v: string | null) => {
@@ -28,7 +31,22 @@ const dia = (v: string | null) => {
   return Number.isFinite(d.getTime()) ? d.toLocaleDateString('es-AR', { day: 'numeric', month: 'long' }) : ''
 }
 
+// días que le quedan (negativo = venció; null = sin fecha)
+const quedan = (v: string | null) => { const t = v ? new Date(v).getTime() : NaN; return Number.isFinite(t) ? Math.ceil((t - Date.now()) / 86400000) : null }
+const DIAS_AVISO = 5
+const venceManual = (m: MiMembresia) => { const d = quedan(m.acceso_hasta); return m.estado === 'manual' && m.acceso && d !== null && d <= DIAS_AVISO }
 function texto(m: MiMembresia): string {
+  const quien = m.autora || 'la terapeuta'
+  if (m.estado === 'por_confirmar') return m.acceso
+    ? `Avisaste que pagaste la renovación. Apenas ${quien} lo confirme, se suma a tu acceso (hoy entrás hasta el ${dia(m.acceso_hasta)}).`
+    : m.metodo === 'whatsapp' ? `Coordiná el pago con ${quien} por WhatsApp. Cuando lo confirme, entrás a los cursos.`
+    : `Avisaste que pagaste. Apenas ${quien} confirme tu ${m.metodo === 'usd' ? 'pago en dólares' : 'transferencia'}, entrás a los cursos.`
+  if (m.estado === 'manual') {
+    if (!m.acceso) return 'Tu acceso venció. Renová para volver a entrar: tu progreso quedó guardado.'
+    const d = quedan(m.acceso_hasta)
+    if (venceManual(m)) return `Tu acceso vence ${d !== null && d <= 0 ? 'hoy' : d === 1 ? 'mañana' : `en ${d} días`} (${dia(m.acceso_hasta)}). Renová por transferencia para no perder el acceso.`
+    return `Al día · entrás hasta el ${dia(m.acceso_hasta)}`
+  }
   if (m.estado === 'activa' || (m.estado === 'esperando_cobro' && m.acceso)) return `Al día${m.proximo_cobro ? ` · próximo cobro el ${dia(m.proximo_cobro)}` : ''}`
   if (m.estado === 'esperando_cobro') return 'Mercado Pago está confirmando tu pago. Apenas se confirme, entrás a los cursos.'
   if (m.estado === 'con_problemas') return `No se pudo cobrar tu cuota. Actualizá tu tarjeta en Mercado Pago (Tu perfil → Suscripciones).${m.acceso ? ` Entrás hasta el ${dia(m.acceso_hasta)}.` : ''}`
@@ -42,6 +60,7 @@ export default function MisMembresias({ onCargar }: { onCargar?: (l: MiMembresia
   const [lista, setLista] = useState<MiMembresia[] | null>(null)
   const [fallo, setFallo] = useState(false)
   const [cancelar, setCancelar] = useState<MiMembresia | null>(null)
+  const [datosAbiertos, setDatosAbiertos] = useState<string | null>(null)
   const [trabajando, setTrabajando] = useState(false)
   const candado = useRef(false)
 
@@ -87,7 +106,10 @@ export default function MisMembresias({ onCargar }: { onCargar?: (l: MiMembresia
       <style>{CSS}</style>
       <h2 className="mm-tit">Mis membresías</h2>
       {lista.map(m => {
-        const viva = ['activa', 'esperando_cobro', 'con_problemas', 'pendiente', 'rechazada'].includes(m.estado || '')
+        const viva = ['activa', 'esperando_cobro', 'con_problemas', 'pendiente', 'rechazada', 'manual'].includes(m.estado || '')
+        // a mano: datos de pago y comprobante cuando avisó, cuando le quedan pocos días o cuando venció
+        const renovarAMano = !!m.pago && (m.estado === 'por_confirmar' || venceManual(m) || (m.estado === 'manual' && !m.acceso))
+        const tel = (m.pago?.whatsapp || '').replace(/\D/g, '').replace(/^0+/, '')
         return (
           <article key={m.id} className="mm-caja">
             <b className="mm-nom">{m.nombre}</b>
@@ -97,21 +119,34 @@ export default function MisMembresias({ onCargar }: { onCargar?: (l: MiMembresia
               {m.whatsapp && <a className="mm-b" href={m.whatsapp} target="_blank" rel="noopener noreferrer">Grupo de WhatsApp</a>}
               {m.mail && <a className="mm-b" href={`mailto:${m.mail}`}>Escribirle</a>}
               {m.estado === 'pendiente' && m.link && <a className="mm-b lleno" href={m.link}>Completar el pago</a>}
-              {(m.estado === 'rechazada' || (!viva && m.estado !== null)) && m.checkout && <a className="mm-b lleno" href={m.checkout}>{m.estado === 'rechazada' ? 'Probar con otra tarjeta' : 'Volver a unirme'}</a>}
+              {renovarAMano && (m.pago?.alias || m.pago?.cbu) && <button type="button" className="mm-b" aria-expanded={datosAbiertos === m.id} onClick={() => setDatosAbiertos(datosAbiertos === m.id ? null : m.id)}>Ver datos de pago</button>}
+              {renovarAMano && tel && <a className="mm-b lleno" href={`https://wa.me/${tel}?text=${encodeURIComponent(m.estado === 'por_confirmar' && !m.acceso ? `Hola! Te paso el comprobante de mi pago de "${m.nombre}".` : `Hola! Te paso el comprobante del próximo ${m.plan === 'anual' ? 'año' : 'mes'} de "${m.nombre}" para renovar mi acceso.`)}`} target="_blank" rel="noopener noreferrer">Enviar comprobante</a>}
+              {(m.estado === 'rechazada' || (!viva && m.estado !== null && m.estado !== 'por_confirmar') || (m.estado === 'manual' && !m.acceso)) && m.checkout && <a className="mm-b lleno" href={m.checkout}>{m.estado === 'rechazada' ? 'Probar con otra tarjeta' : 'Volver a unirme'}</a>}
               {viva && <button type="button" className="mm-b suave" onClick={() => setCancelar(m)}>Cancelar</button>}
             </div>
+            {datosAbiertos === m.id && m.pago && (
+              <dl className="mm-datos">
+                {m.pago.alias && <div><dt>Alias</dt><dd>{m.pago.alias}</dd></div>}
+                {m.pago.cbu && <div><dt>CBU</dt><dd>{m.pago.cbu}</dd></div>}
+                {m.pago.titular && <div><dt>Titular</dt><dd>{m.pago.titular}</dd></div>}
+                {m.pago.banco && <div><dt>Banco</dt><dd>{m.pago.banco}</dd></div>}
+              </dl>
+            )}
           </article>
         )
       })}
       {cancelar && <HojaInferior titulo="¿Cancelar tu membresía?" onCerrar={() => setCancelar(null)}
         pie={cerrar => <><button type="button" className="mm-b lleno" disabled={trabajando} onClick={() => confirmarCancelar(cancelar, cerrar)}>{trabajando ? 'Cancelando…' : 'Sí, cancelar'}</button><button type="button" className="mm-b" onClick={cerrar}>Volver</button></>}>
-        <p style={{ margin: 0, lineHeight: 1.55, fontSize: 14 }}>No se te cobra más.{cancelar.acceso ? ` Seguís entrando a los cursos hasta el ${dia(cancelar.acceso_hasta)}, que ya pagaste.` : ''} Tu progreso queda guardado si algún día volvés.</p>
+        <p style={{ margin: 0, lineHeight: 1.55, fontSize: 14 }}>{cancelar.metodo && cancelar.metodo !== 'mercadopago' ? 'No se te pide más la renovación.' : 'No se te cobra más.'}{cancelar.acceso ? ` Seguís entrando a los cursos hasta el ${dia(cancelar.acceso_hasta)}, que ya pagaste.` : ''} Tu progreso queda guardado si algún día volvés.</p>
       </HojaInferior>}
     </section>
   )
 }
 
 const CSS = `
+.mm-datos{display:flex;flex-direction:column;gap:6px;margin:10px 0 0;padding:10px 12px;border-radius:12px;border:1px solid currentColor;font-size:13px}
+.mm-datos div{display:flex;justify-content:space-between;gap:12px;min-width:0}
+.mm-datos dt{opacity:.75}.mm-datos dd{margin:0;font-weight:700;text-align:right;overflow-wrap:anywhere;min-width:0}
 .mm{display:flex;flex-direction:column;gap:10px;margin:0 0 18px}
 .mm-tit{margin:0;font-size:13px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;opacity:.75}
 .mm-caja{border-radius:18px;padding:14px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);display:flex;flex-direction:column;gap:4px;min-width:0}

@@ -31,7 +31,8 @@ export async function POST(req: NextRequest) {
     const mIds = [...new Set((todas || []).map(f => f.membresia_id))]
     const { data: ms } = await s.from('membresias').select('id, nombre, slug, estado, user_id, whatsapp_grupo, mail_contacto, venta').in('id', mIds)
     const uIds = [...new Set((ms || []).map(m => m.user_id))]
-    const { data: perfiles } = await s.from('therapist_profiles').select('user_id, slug, nombre_profesional').in('user_id', uIds)
+    // los datos de pago son los mismos que ya muestra su checkout público; solo se mandan a quien paga a mano
+    const { data: perfiles } = await s.from('therapist_profiles').select('user_id, slug, nombre_profesional, whatsapp, alias_pago, cbu, titular_cuenta, banco, acepta_transferencia').in('user_id', uIds)
     const ahora = Date.now()
     const membresias = (todas || []).map(f => {
       const m = (ms || []).find(x => x.id === f.membresia_id)
@@ -44,6 +45,11 @@ export async function POST(req: NextRequest) {
         url, checkout: url ? `${url}/checkout` : null,
         whatsapp: r.acceso && m?.whatsapp_grupo ? linkGrupoWhatsapp(m.whatsapp_grupo) || null : null,
         mail: r.acceso && m?.mail_contacto ? m.mail_contacto : null,
+        pago: r.metodo !== 'mercadopago' && p ? {
+          whatsapp: p.whatsapp || null,
+          alias: p.acepta_transferencia ? p.alias_pago || null : null, cbu: p.acepta_transferencia ? p.cbu || null : null,
+          titular: p.titular_cuenta || null, banco: p.banco || null,
+        } : null,
       }
     })
     return NextResponse.json({ membresias }, { headers: { 'Cache-Control': 'no-store' } })

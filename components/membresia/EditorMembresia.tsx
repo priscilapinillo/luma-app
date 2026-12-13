@@ -30,18 +30,21 @@ import PestanaVenta, { formAVenta, ventaAForm, type VentaForm } from './PestanaV
 import { faltaVenta, MAX_DESCRIPCION_MEMBRESIA, MAX_NOMBRE_MEMBRESIA, ahorroAnual, datosMembresia, faltaParaPublicarMembresia, formatoPrecio, leerPrecio, linkGrupoWhatsapp, mailValido, type Membresia } from '@/lib/membresia'
 
 export type CursoPropio = { id: string; titulo: string; estado: string; tipo?: string | null; imagen_url?: string | null }
-type Form = { nombre: string; descripcion: string; precio_mensual: string; precio_anual: string; incluye_escritos: boolean; whatsapp_grupo: string; mail_contacto: string; venta: VentaForm }
+type Form = { nombre: string; descripcion: string; precio_mensual: string; precio_anual: string; precio_usd_mensual: string; precio_usd_anual: string; incluye_escritos: boolean; whatsapp_grupo: string; mail_contacto: string; venta: VentaForm }
 type Pestana = 'incluye' | 'venta' | 'comunidad' | 'miembras'
 type Falta = { texto: string; pestana: Pestana; campo?: string }
 type Hoja = null | 'sumar' | 'sacar' | 'mas' | 'borrar' | 'falta' | 'conflicto'
 
 const aForm = (m: Membresia): Form => ({
   nombre: m.nombre, descripcion: m.descripcion, precio_mensual: m.precio_mensual ? String(m.precio_mensual) : '', precio_anual: m.precio_anual ? String(m.precio_anual) : '',
+  precio_usd_mensual: m.precio_usd_mensual ? String(m.precio_usd_mensual) : '', precio_usd_anual: m.precio_usd_anual ? String(m.precio_usd_anual) : '',
   incluye_escritos: m.incluye_escritos, whatsapp_grupo: m.whatsapp_grupo, mail_contacto: m.mail_contacto, venta: { ...ventaAForm(m.venta), sobre: m.venta.sobre || m.descripcion },
 })
 const aFila = (f: Form) => ({
   nombre: f.nombre.trim().slice(0, MAX_NOMBRE_MEMBRESIA), descripcion: f.descripcion.slice(0, MAX_DESCRIPCION_MEMBRESIA),
   precio_mensual: leerPrecio(f.precio_mensual), precio_anual: leerPrecio(f.precio_anual) || null, incluye_escritos: f.incluye_escritos,
+  // en dólares: opcional, como en los cursos (el anual en USD solo si hay plan anual)
+  precio_usd_mensual: leerPrecio(f.precio_usd_mensual) || null, precio_usd_anual: (leerPrecio(f.precio_anual) && leerPrecio(f.precio_usd_anual)) || null,
   whatsapp_grupo: linkGrupoWhatsapp(f.whatsapp_grupo) || f.whatsapp_grupo.trim(), mail_contacto: f.mail_contacto.trim(), venta: formAVenta(f.venta),
 })
 // todo lo que falta para publicar, con la pestaña (y el campo) donde se completa
@@ -228,7 +231,11 @@ export default function EditorMembresia({ inicial, cursos, incluidosIniciales, m
             {campo(`Por mes (${moneda})`, mensual > 0 ? `${formatoPrecio(mensual, moneda)} cada mes` : null, <input className="em-in" inputMode="decimal" value={f.precio_mensual} readOnly={soloLectura} placeholder="Ej.: 12000" onChange={e => poner({ precio_mensual: e.target.value })}/>, !!f.precio_mensual.trim() && !mensual && 'Ese precio no se entiende.')}
             {campo(`Por año (${moneda}, opcional)`, ahorro > 0 ? `Ahorran ${ahorro}% pagando por año` : 'Vacío = solo pago mensual', <input className="em-in" inputMode="decimal" value={f.precio_anual} readOnly={soloLectura} placeholder={mensual ? `Menos de ${formatoPrecio(mensual * 12, moneda)}` : 'Ej.: 120000'} onChange={e => poner({ precio_anual: e.target.value })}/>, anualMal && `Tiene que ser menor que 12 meses (${formatoPrecio(mensual * 12, moneda)}).`)}
           </div>
-          <p className="em-nota">Sin días de prueba gratis. Luma no cobra comisión: va a tu Mercado Pago. Si cambiás el precio, las miembras que ya están siguen pagando el suyo; el nuevo es para las que se unan.</p>
+          <div className="em-fila2">
+            {campo('Por mes en dólares (opcional)', leerPrecio(f.precio_usd_mensual) ? `USD ${leerPrecio(f.precio_usd_mensual)} cada mes` : 'Para quien te paga en dólares', <input className="em-in" inputMode="decimal" value={f.precio_usd_mensual} readOnly={soloLectura} placeholder="Ej.: 15" onChange={e => poner({ precio_usd_mensual: e.target.value })}/>, !!f.precio_usd_mensual.trim() && !leerPrecio(f.precio_usd_mensual) && 'Ese precio no se entiende.')}
+            {anual > 0 && campo('Por año en dólares (opcional)', leerPrecio(f.precio_usd_anual) ? `USD ${leerPrecio(f.precio_usd_anual)} cada año` : 'Vacío = el anual solo en tu moneda', <input className="em-in" inputMode="decimal" value={f.precio_usd_anual} readOnly={soloLectura} placeholder="Ej.: 150" onChange={e => poner({ precio_usd_anual: e.target.value })}/>, !!f.precio_usd_anual.trim() && !leerPrecio(f.precio_usd_anual) && 'Ese precio no se entiende.')}
+          </div>
+          <p className="em-nota">Se cobra con lo que tengas en Ajustes → Página de reservas → Cobros, igual que tus cursos: Mercado Pago (se renueva solo), transferencia o dólares (los confirmás vos en Miembras). Sin días de prueba gratis. Luma no cobra comisión. Si cambiás el precio, las miembras que ya están siguen pagando el suyo; el nuevo es para las que se unan.</p>
         </section>
 
         <section className="em-caja">

@@ -27,6 +27,30 @@ type Curso = {
 type CuponVista = { codigo: string; porcentaje: number; precioFinal: number; precioFinalUsd: number; meses: string | null }
 
 type EstadoSuscripcion = { suscripcion_estado: string | null; acceso: boolean; fecha_vencimiento: string | null; proximo_cobro: string | null; link: string | null }
+
+// ── MEMBRESÍAS: este mismo checkout cobra las membresías (/p/<slug>/membresia/<m>/checkout) ──
+// QUÉ HACE: con la dirección de una membresía, en vez de un curso carga la membresía (/api/membresias/checkout) y la muestra
+// como un curso mensual: mismos métodos (Mercado Pago automático, transferencia, dólares, WhatsApp), mismos textos y pantallas.
+// Suma un selector Mensual / Anual. El cobro y el acceso los decide el servidor (/api/membresias/unirme y /estado).
+// CÓMO SE PUEDE ROMPER Y CÓMO SE EVITA:
+//  1 doble toque o 100 toques → los botones se bloquean mientras procesa y el servidor reclama la creación una sola vez.
+//  2 no cargó / se cae la red → "Cargando…" y, si falla, mensaje con "Reintentar" (no "no existe").
+//  3 membresía despublicada o link viejo → "Membresía no encontrada".  4 sin plan anual → no aparece el selector.
+//  5 cambia de plan con un link de Mercado Pago sin terminar → el servidor da de baja el viejo antes de armar el nuevo.
+//  6 recarga o vuelve atrás después de avisar que transfirió → ve "¡Ya casi!" otra vez (lo dice la base), no paga dos veces.
+//  7 ya es miembra → "Ya sos parte" (y puede activar la renovación automática sin pagar hoy: sus días van gratis).
+//  8 dos pestañas → la base tiene una fila por persona y membresía: nunca dos suscripciones cobrando.
+//  9 oferta que vence mientras mira → el precio lo vuelve a calcular el servidor al cobrar.
+// 10 moneda que Mercado Pago no cobra en automático → no se ofrece Mercado Pago, sí transferencia y dólares.
+// 11 sesión vencida → el servidor responde 401 y se ve el mensaje para volver a entrar.  12 nombre larguísimo → se corta con "…".
+// 13 la cuenta es de terapeuta o es su propia membresía → el servidor lo explica y no cobra.
+type PlanM = { precio: number; normal: number; usd: number }
+type Memb = { id: string; nombre: string; user_id: string; slug: string; imagen: string; planes: { mensual: PlanM; anual: PlanM | null }; mpAutomatico: boolean }
+// la membresía vista como un curso mensual (así sirven todas las pantallas y textos que ya existen)
+const cursoDeMembresia = (m: Memb, plan: 'mensual' | 'anual'): Curso => {
+  const p = (plan === 'anual' && m.planes.anual) || m.planes.mensual
+  return { id: m.id, titulo: m.nombre, slug: m.slug, imagen_url: m.imagen, precio: p.precio, modalidad: 'suscripcion', user_id: m.user_id, cobro_automatico: true, precio_usd: p.usd || null, tipo: 'membresia', bonusCant: 0 }
+}
 const fechaCorta = (f: string | null) => f ? new Date(f).toLocaleDateString('es-AR', { day: 'numeric', month: 'long' }) : ''
 
 // plantillas: lib/plantillas.ts
@@ -36,6 +60,9 @@ export default function CheckoutCursoPage() {
   const router = useRouter()
   const slug = params.slug as string
   const slugCurso = params.slugCurso as string
+  // si la dirección es de una membresía, este checkout cobra la membresía
+  const slugMembresia = (params.membresia as string) || ''
+  const esMembresia = !!slugMembresia
 
   const [terapeuta, setTerapeuta] = useState<Terapeuta | null>(null)
   const [curso, setCurso] = useState<Curso | null>(null)
@@ -68,6 +95,10 @@ export default function CheckoutCursoPage() {
   const [cuponError, setCuponError] = useState('')
   const [validandoCupon, setValidandoCupon] = useState(false)
   const [ventasAbiertas, setVentasAbiertas] = useState(true)
+  // membresía: los datos y el plan elegido (mensual o anual)
+  const [memb, setMemb] = useState<Memb | null>(null)
+  const [plan, setPlan] = useState<'mensual' | 'anual'>('mensual')
+  const [errorCarga, setErrorCarga] = useState(false)
 
   // ¿viene de Mercado Pago después de suscribirse? Mercado Pago a veces le agrega cosas
   // al link de vuelta, así que se reconoce de dos formas
@@ -87,6 +118,7 @@ export default function CheckoutCursoPage() {
         .eq('slug', slug).maybeSingle()
       if (!perfil) { setLoading(false); return }
       setTerapeuta(perfil)
+      if (esMembresia) { await cargarMembresia(); return }
 
       const { data: cursoData } = await supabase
         .from('courses').select('id,titulo,slug,imagen_url,precio,modalidad,user_id,cobro_automatico')
@@ -191,10 +223,68 @@ export default function CheckoutCursoPage() {
     finally { setLoading(false) }
   }
 
+  // MEMBRESÍA: carga, sesión y vuelta de Mercado Pago (mismo orden que los cursos)
+  async function cargarMembresia() {
+    try {
+      setErrorCarga(false)
+      const r = await fetch(`/api/membresias/checkout?slug=${encodeURIComponent(slug)}&m=${encodeURIComponent(slugMembresia)}`, { cache: 'no-store' })
+      if (r.status === 404) return // → "Membresía no encontrada"
+      if (!r.ok) { setErrorCarga(true); return }
+      const d: Memb = await r.json()
+      const p0 = new URLSearchParams(window.location.search).get('plan') === 'anual' && d.planes.anual ? 'anual' : 'mensual'
+      setMemb(d); setPlan(p0); setCurso(cursoDeMembresia(d, p0))
+      try {
+        const rv = await fetch(`/api/pagina-disponible?slug=${encodeURIComponent(slug)}`, { cache: 'no-store' })
+        if (rv.ok) { const j = await rv.json(); if (j?.ventas === false || j?.disponible === false) setVentasAbiertas(false) }
+      } catch {}
+      const supabase = createClient()
+      const { data: { user } } = await supabase.auth.getUser()
+      if (user) {
+        const { data: sub } = await supabase.from('subscriptions').select('user_id').eq('user_id', user.id).maybeSingle()
+        const { data: persona } = sub ? { data: null } : await supabase.from('persons').select('id, nombre, apellido').eq('auth_user_id', user.id).maybeSingle()
+        if (persona) {
+          setSesionAlumna({ userId: user.id, personaId: persona.id, email: user.email || '', nombre: `${persona.nombre || ''} ${persona.apellido || ''}`.trim() })
+          setInscripcion({ id: d.id, suscripcion_estado: null })
+          if (volvioDeSuscripcion()) {
+            window.history.replaceState(null, '', window.location.pathname)
+            setVolvioDeMP(true); setConsultando(true)
+            let info = await consultarSuscripcion(d.id)
+            for (let i = 0; i < 6 && (!info || info.suscripcion_estado === 'pendiente' || info.suscripcion_estado === 'creando'); i++) {
+              await new Promise(ok => setTimeout(ok, 4000))
+              info = await consultarSuscripcion(d.id)
+            }
+            setConsultando(false)
+            return
+          }
+          // cómo está hoy (sin mostrar pantallas de Mercado Pago: eso es solo al volver de pagar)
+          const { data: { session } } = await supabase.auth.getSession()
+          const re = await fetch('/api/membresias/estado', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ membresiaId: d.id, accessToken: session?.access_token }) })
+          const e = re.ok ? await re.json().catch(() => null) : null
+          if (e?.estado !== undefined) {
+            setInscripcion({ id: d.id, suscripcion_estado: e.estado || null })
+            if (e.plan === 'anual' && d.planes.anual) { setPlan('anual'); setCurso(cursoDeMembresia(d, 'anual')) }
+            if (e.acceso) setYaTieneAcceso(true)
+            else if (e.estado === 'por_confirmar') { // ya avisó que pagó: se le muestra eso, no el formulario (así no paga dos veces)
+              setMetodoPago(e.metodo === 'usd' ? 'usd' : e.metodo === 'transferencia' ? 'transferencia' : null)
+              setEnviado(true)
+            }
+          }
+          return
+        }
+      }
+      if (volvioDeSuscripcion()) { window.history.replaceState(null, '', window.location.pathname); setVolvioSinSesion(true) }
+    } catch (e) { console.error(e); setErrorCarga(true) }
+  }
+  function elegirPlan(p: 'mensual' | 'anual') {
+    if (!memb || (p === 'anual' && !memb.planes.anual)) return
+    setPlan(p); setCurso(cursoDeMembresia(memb, p)); setErrorMsg('')
+  }
+
   const t = temaPagina(terapeuta?.template, terapeuta?.template_modo)
   // piel de Luma Emprende: solo cambia el aspecto, nunca la lógica de pago
   const esEmprende = t.id === 'emprende'
-  const tieneMP = !!terapeuta?.mp_activo
+  // membresía: Mercado Pago solo si cobra en automático en la moneda de la página (si no, transferencia o dólares)
+  const tieneMP = !!terapeuta?.mp_activo && (!esMembresia || !!memb?.mpAutomatico)
   const tieneTransferencia = !!(terapeuta?.acepta_transferencia && terapeuta?.alias_pago)
   // en dólares: el curso tiene precio en USD y la terapeuta configuró alguna forma de cobrar en dólares
   const tieneUSD = Number(curso?.precio_usd) > 0 && !!(terapeuta?.usd_link || terapeuta?.usd_cuenta || terapeuta?.usd_usdt)
@@ -207,9 +297,11 @@ export default function CheckoutCursoPage() {
   const esDescargable = curso?.tipo === 'descargable'
   const precioFinal = cupon ? cupon.precioFinal : Number(curso?.precio || 0)
   const precioFinalUsd = cupon && cupon.precioFinalUsd ? cupon.precioFinalUsd : Number(curso?.precio_usd || 0)
+  const periodo = esMembresia && plan === 'anual' ? 'año' : 'mes'
+  const planM = memb ? (plan === 'anual' && memb.planes.anual) || memb.planes.mensual : null
   const textoMensual = cupon && cupon.meses === 'primero' && curso?.modalidad === 'suscripcion'
     ? `El primer mes $${precioFinal.toLocaleString('es-AR')}, después $${Number(curso?.precio).toLocaleString('es-AR')} por mes`
-    : `Se cobra $${precioFinal.toLocaleString('es-AR')} por mes`
+    : `Se cobra $${precioFinal.toLocaleString('es-AR')} por ${periodo}`
 
   async function autenticarAlumna(): Promise<string | null> {
     if (sesionAlumna) return sesionAlumna.userId
@@ -268,6 +360,19 @@ export default function CheckoutCursoPage() {
   async function crearOActualizarInscripcion(_personaId: string, _estado: string, metodo: 'usd' | 'mercadopago' | 'transferencia' | 'whatsapp' = 'mercadopago') {
     const supabase = createClient()
     const { data: { session } } = await supabase.auth.getSession()
+    if (esMembresia) {
+      // Mercado Pago: la suscripción la arma irASuscripcion. A mano: se avisa que pagó y queda por confirmar
+      if (metodo === 'mercadopago') return { id: curso!.id, suscripcion_estado: inscripcion?.suscripcion_estado || null }
+      const rm = await fetch('/api/membresias/unirme', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ membresiaId: curso!.id, plan, metodo, accessToken: session?.access_token }),
+      })
+      const j = await rm.json().catch(() => ({ estado: 'error' }))
+      if (j.estado === 'por_confirmar') return { id: curso!.id, suscripcion_estado: 'por_confirmar' }
+      mensajeInscripcion.current = j.mensaje || ''
+      if (j.estado === 'no_disponible' && j.mensaje === 'No disponible por ahora.') setVentasAbiertas(false)
+      return null
+    }
     const res = await fetch('/api/cursos/inscribir', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ courseId: curso!.id, accessToken: session?.access_token, metodo, ...(cupon ? { cupon: cupon.codigo } : {}) }),
@@ -444,12 +549,16 @@ export default function CheckoutCursoPage() {
     try {
       const supabase = createClient()
       const { data: { session } } = await supabase.auth.getSession()
-      const res = await fetch('/api/cursos/suscripcion/estado', {
+      const res = await fetch(esMembresia ? '/api/membresias/estado' : '/api/cursos/suscripcion/estado', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ enrollmentId, accessToken: session?.access_token }),
+        body: JSON.stringify(esMembresia ? { membresiaId: enrollmentId, accessToken: session?.access_token } : { enrollmentId, accessToken: session?.access_token }),
       })
       if (!res.ok) return null
-      const info: EstadoSuscripcion = await res.json()
+      const j = await res.json()
+      // la membresía responde con sus nombres: se traducen a los de los cursos
+      const info: EstadoSuscripcion = esMembresia
+        ? { suscripcion_estado: j.estado ?? null, acceso: !!j.acceso, fecha_vencimiento: j.acceso_hasta ?? null, proximo_cobro: j.proximo_cobro ?? null, link: j.link ?? null }
+        : j
       setSuscripcionInfo(info)
       setInscripcion(prev => prev ? { ...prev, suscripcion_estado: info.suscripcion_estado } : prev)
       if (info.acceso) { setYaTieneAcceso(false); setEnviado(true) }
@@ -462,16 +571,16 @@ export default function CheckoutCursoPage() {
     const supabase = createClient()
     for (let intento = 0; intento < 4; intento++) {
       const { data: { session } } = await supabase.auth.getSession()
-      const res = await fetch('/api/cursos/suscripcion/crear', {
+      const res = await fetch(esMembresia ? '/api/membresias/unirme' : '/api/cursos/suscripcion/crear', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ enrollmentId, accessToken: session?.access_token }),
+        body: JSON.stringify(esMembresia ? { membresiaId: enrollmentId, plan, accessToken: session?.access_token } : { enrollmentId, accessToken: session?.access_token }),
       })
       const r = await res.json().catch(() => ({ estado: 'error' }))
       if (r.link) { window.location.href = r.link; return true }
       if (r.estado === 'en_proceso') { await new Promise(ok => setTimeout(ok, 2500)); continue }
       if (r.estado === 'activa' || r.estado === 'esperando_cobro') { await consultarSuscripcion(enrollmentId); return false }
       if (r.estado === 'con_problemas') {
-        setErrorMsg('Ya tenés una suscripción a este curso con una cuota sin cobrar. Actualizá tu tarjeta desde Mi cuenta → Mis cursos.')
+        setErrorMsg(`Ya tenés una suscripción a ${esMembresia ? 'esta membresía' : 'este curso'} con una cuota sin cobrar. Actualizá tu tarjeta en Mercado Pago (Tu perfil → Suscripciones).`)
         return false
       }
       setErrorMsg(r.mensaje || 'No se pudo conectar con Mercado Pago. Intentá de nuevo.')
@@ -519,9 +628,16 @@ export default function CheckoutCursoPage() {
     </div>
   )
 
+  if (errorCarga && !curso) return (
+    <div role="alert" style={{display:'flex',flexDirection:'column',gap:'12px',alignItems:'center',justifyContent:'center',height:'100vh',fontSize:'14px',color:'#6B7280',fontFamily:'sans-serif',padding:'20px',textAlign:'center'}}>
+      No pudimos cargar esta página. Revisá tu conexión.
+      <button onClick={() => { setLoading(true); cargarDatos() }} style={{padding:'12px 22px',minHeight:'44px',borderRadius:'50px',border:'1px solid #D1D5DB',background:'white',fontSize:'14px',fontWeight:700,cursor:'pointer'}}>Reintentar</button>
+    </div>
+  )
+
   if (!curso || !terapeuta) return (
     <div style={{display:'flex',alignItems:'center',justifyContent:'center',height:'100vh',fontSize:'14px',color:'#6B7280',fontFamily:'sans-serif'}}>
-      Curso no encontrado
+      {esMembresia ? 'Membresía no encontrada' : 'Curso no encontrado'}
     </div>
   )
 
@@ -562,6 +678,13 @@ export default function CheckoutCursoPage() {
         .error-msg{font-size:13px;color:#F87171;padding:10px 14px;background:rgba(248,113,113,0.1);border-radius:10px;border:1px solid rgba(248,113,113,0.3);margin-bottom:12px}
         .exito-wrap{text-align:center;padding:40px 0}
         .exito-circle{width:72px;height:72px;border-radius:50%;background:linear-gradient(135deg,#10B981,#34D399);display:flex;align-items:center;justify-content:center;margin:0 auto 20px}
+        .plan-opts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:-8px 0 20px}
+        .plan-opt{padding:12px;border-radius:12px;border:1px solid var(--border);background:var(--card-bg);color:var(--cream);cursor:pointer;text-align:left;font-family:inherit;min-height:44px}
+        .plan-opt.sel{border-color:var(--primary);box-shadow:0 0 0 1px var(--primary)}
+        .plan-opt:disabled{opacity:.6;cursor:not-allowed}
+        .plan-opt b{display:block;font-size:13px}
+        .plan-opt span{display:block;font-size:11px;color:var(--text-dim);margin-top:2px}
+        .resumen-titulo{overflow-wrap:anywhere}
         .exito-btn{display:inline-block;margin-top:16px;padding:14px 30px;background:var(--btn-bg);color:var(--btn-color);border-radius:50px;font-size:14px;font-weight:700;text-decoration:none}
         ${esEmprende ? `
         /* ── piel Luma Emprende ── */
@@ -619,13 +742,13 @@ export default function CheckoutCursoPage() {
               <h2 style={{fontSize:'22px',fontWeight:800,color:'var(--cream)',marginBottom:'10px'}}>Tu suscripción está activa ✦</h2>
               <p style={{fontSize:'14px',color:'var(--text-dim)',lineHeight:1.6}}>
                 El acceso a <strong>{curso.titulo}</strong> se habilita apenas se acredite el primer cobro. Suele tardar unos minutos (a veces hasta una hora).
-                Podés cerrar esta página: el curso te va a aparecer en Mi cuenta. <strong>No hace falta que pagues de nuevo.</strong>
+                Podés cerrar esta página: {esMembresia ? 'los cursos te van a aparecer' : 'el curso te va a aparecer'} en Mi cuenta. <strong>No hace falta que pagues de nuevo.</strong>
               </p>
               <a className="exito-btn" href="/mi-cuenta/cursos">Ir a mi cuenta</a>
             </>) : volvioDeMP && suscripcionInfo.suscripcion_estado === 'pendiente' ? (<>
               <h2 style={{fontSize:'22px',fontWeight:800,color:'var(--cream)',marginBottom:'10px'}}>Estamos confirmando tu pago</h2>
               <p style={{fontSize:'14px',color:'var(--text-dim)',lineHeight:1.6}}>
-                Mercado Pago todavía no nos avisó. Si completaste el pago, <strong>no pagues de nuevo</strong>: a veces tarda unos minutos. El curso te va a aparecer en Mi cuenta apenas se confirme.
+                Mercado Pago todavía no nos avisó. Si completaste el pago, <strong>no pagues de nuevo</strong>: a veces tarda unos minutos. {esMembresia ? 'Los cursos te van a aparecer' : 'El curso te va a aparecer'} en Mi cuenta apenas se confirme.
               </p>
               <a className="exito-btn" href="/mi-cuenta/cursos">Ir a mi cuenta</a>
               {suscripcionInfo.link && (
@@ -664,11 +787,11 @@ export default function CheckoutCursoPage() {
         ) : !enviado && yaTieneAcceso ? (
           <div className="exito-wrap">
             <div className="exito-circle"><Check size={32} color="white"/></div>
-            <h2 style={{fontSize:'24px',fontWeight:800,color:'var(--cream)',marginBottom:'10px'}}>{esDescargable ? 'Ya tenés este descargable ✦' : 'Ya tenés este curso ✦'}</h2>
+            <h2 style={{fontSize:'24px',fontWeight:800,color:'var(--cream)',marginBottom:'10px'}}>{esMembresia ? 'Ya sos parte ✦' : esDescargable ? 'Ya tenés este descargable ✦' : 'Ya tenés este curso ✦'}</h2>
             <p style={{fontSize:'14px',color:'var(--text-dim)',lineHeight:1.6}}>
               Tu acceso a <strong>{curso.titulo}</strong> está activo. No hace falta que pagues de nuevo.
             </p>
-            <a className="exito-btn" href={esDescargable ? '/mi-cuenta/cursos' : `/mi-cuenta/cursos/${curso.id}`}>{esDescargable ? 'Ir a descargarlo' : 'Entrar al curso'}</a>
+            <a className="exito-btn" href={esDescargable || esMembresia ? '/mi-cuenta/cursos' : `/mi-cuenta/cursos/${curso.id}`}>{esMembresia ? 'Ir a mis cursos' : esDescargable ? 'Ir a descargarlo' : 'Entrar al curso'}</a>
             {usaSuscripcion && inscripcion && (
               ['activa', 'esperando_cobro'].includes(inscripcion.suscripcion_estado || '') ? (
                 <p style={{fontSize:'13px',color:'var(--text-dim)',marginTop:'18px'}}>🔁 Tenés la renovación automática activada.</p>
@@ -694,12 +817,13 @@ export default function CheckoutCursoPage() {
         ) : !enviado ? (
           <>
             <div className="resumen-curso">
-              {curso.imagen_url && <img src={curso.imagen_url} className="resumen-img"/>}
+              {curso.imagen_url && <img src={curso.imagen_url} alt="" className="resumen-img" onError={e => { e.currentTarget.style.display = 'none' }}/>}
               <div style={{flex:1,minWidth:0}}>
                 <div className="resumen-titulo">{curso.titulo}{esDescargable && <span style={{fontSize:'11px',fontWeight:600,opacity:.75}}> · descargable</span>}</div>
                 <div className="resumen-precio">
                   {cupon && !esGratis && <span style={{fontSize:'13px',opacity:.6,textDecoration:'line-through',marginRight:'6px'}}>${curso.precio.toLocaleString()}</span>}
-                  {esGratis ? 'Gratis' : `$${precioFinal.toLocaleString('es-AR')}`}{tieneUSD && !esGratis && <span style={{fontSize:'13px',fontWeight:600,opacity:.85}}> · o USD {precioFinalUsd.toLocaleString('es-AR')}</span>}
+                  {esMembresia && planM && planM.normal > precioFinal && <span style={{fontSize:'13px',opacity:.6,textDecoration:'line-through',marginRight:'6px'}}>${planM.normal.toLocaleString('es-AR')}</span>}
+                  {esGratis ? 'Gratis' : `$${precioFinal.toLocaleString('es-AR')}`}{esMembresia && <span style={{fontSize:'13px',fontWeight:600,opacity:.85}}> por {periodo}</span>}{tieneUSD && !esGratis && <span style={{fontSize:'13px',fontWeight:600,opacity:.85}}> · o USD {precioFinalUsd.toLocaleString('es-AR')}</span>}
                 </div>
                 {cupon && <div style={{fontSize:'12px',color:'#34D399',marginTop:'2px'}}>Cupón {cupon.codigo} · −{cupon.porcentaje}%{cupon.meses === 'primero' && curso.modalidad === 'suscripcion' ? ' el primer mes' : ''}</div>}
                 {!!curso.bonusCant && <div style={{fontSize:'12px',color:'var(--primary-light)',marginTop:'2px'}}>+ {curso.bonusCant} bonus de regalo</div>}
@@ -714,7 +838,24 @@ export default function CheckoutCursoPage() {
               </div>
             )}
 
-            {!esGratis && (
+            {esMembresia && memb?.planes.anual && (
+              <div className="plan-opts" role="radiogroup" aria-label="Elegí cómo pagar la membresía">
+                {(['mensual', 'anual'] as const).map(p => {
+                  const x = p === 'anual' ? memb.planes.anual! : memb.planes.mensual
+                  const baseMes = memb.planes.mensual.normal || memb.planes.mensual.precio // contra el precio normal (no la oferta)
+                  const ahorro = p === 'anual' && baseMes > 0 ? Math.round((1 - x.precio / (baseMes * 12)) * 100) : 0
+                  return (
+                    <button key={p} type="button" role="radio" aria-checked={plan === p} className={`plan-opt${plan === p ? ' sel' : ''}`}
+                      disabled={preparandoMP || enviandoTransferencia} onClick={() => elegirPlan(p)}>
+                      <b>{p === 'anual' ? 'Anual' : 'Mensual'}</b>
+                      <span>${x.precio.toLocaleString('es-AR')} por {p === 'anual' ? 'año' : 'mes'}{ahorro > 0 ? ` · ahorrás ${ahorro}%` : ''}</span>
+                    </button>
+                  )
+                })}
+              </div>
+            )}
+
+            {!esGratis && !esMembresia && (
               <div className="field">
                 <label>¿Tenés un cupón?</label>
                 <div style={{display:'flex',gap:'8px'}}>
@@ -752,7 +893,7 @@ export default function CheckoutCursoPage() {
               <div className="field">
                 <label>WhatsApp</label>
                 <input type="tel" value={celular} onChange={e => setCelular(e.target.value)} placeholder="Ej: 2236789012 (sin 0 ni 15)"/>
-                <div className="field-hint">Este curso es de suscripción mensual — lo usamos para avisarte cuando se acerque el vencimiento.</div>
+                <div className="field-hint">{esMembresia ? 'Lo usamos para avisarte cuando se acerque el vencimiento.' : 'Este curso es de suscripción mensual — lo usamos para avisarte cuando se acerque el vencimiento.'}</div>
               </div>
             )}
             <div className="field">
@@ -875,11 +1016,12 @@ export default function CheckoutCursoPage() {
                 ? <>Registramos tu inscripción a <strong>{curso.titulo}</strong>. En cuanto {terapeuta.nombre_profesional} confirme tu transferencia, tenés acceso.</>
                 : sinMetodoPago
                   ? <>Registramos tu inscripción a <strong>{curso.titulo}</strong>. Coordiná el pago por WhatsApp para que te den acceso.</>
+                  : esMembresia ? <>Ya sos parte de <strong>{curso.titulo}</strong>. Los cursos incluidos ya están en tu cuenta.</>
                   : <>Tu pago de <strong>{curso.titulo}</strong> se acreditó. Ya podés entrar a ver el curso.</>}
             </p>
             {suscripcionInfo?.acceso && ['activa', 'esperando_cobro'].includes(suscripcionInfo.suscripcion_estado || '') && (
               <p style={{fontSize:'13px',color:'var(--text-dim)',lineHeight:1.6,marginTop:'10px'}}>
-                🔁 Se renueva solo cada mes{suscripcionInfo.proximo_cobro ? ` (próximo cobro: ${fechaCorta(suscripcionInfo.proximo_cobro)})` : ''}. Podés cancelarlo cuando quieras desde Mi cuenta.
+                🔁 Se renueva solo cada {periodo}{suscripcionInfo.proximo_cobro ? ` (próximo cobro: ${fechaCorta(suscripcionInfo.proximo_cobro)})` : ''}. Podés cancelarlo cuando quieras desde Mi cuenta.
               </p>
             )}
             {(metodoPago === 'transferencia' && terapeuta.whatsapp) && (
@@ -891,7 +1033,7 @@ export default function CheckoutCursoPage() {
             )}
             {sinMetodoPago && !esGratis && terapeuta.whatsapp && (
               <a className="exito-btn" style={{background:'#25D366',display:'block',marginBottom:'10px'}}
-                href={`https://wa.me/${terapeuta.whatsapp.replace(/\D/g,'').replace(/^0+/,'')}?text=${encodeURIComponent(`Hola! Quiero inscribirme al curso ${curso.titulo}, ¿cómo pago?`)}`}
+                href={`https://wa.me/${terapeuta.whatsapp.replace(/\D/g,'').replace(/^0+/,'')}?text=${encodeURIComponent(esMembresia ? `Hola! Quiero unirme a ${curso.titulo}, ¿cómo pago?` : `Hola! Quiero inscribirme al curso ${curso.titulo}, ¿cómo pago?`)}`}
                 target="_blank" rel="noopener noreferrer">
                 💬 Coordinar pago por WhatsApp
               </a>

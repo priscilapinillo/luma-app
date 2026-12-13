@@ -15,6 +15,8 @@ export const MAX_PRECIO = 100_000_000
 export type Membresia = {
   id: string; user_id: string; nombre: string; descripcion: string
   precio_mensual: number; precio_anual: number | null; incluye_escritos: boolean
+  // precio en dólares (opcional, como en los cursos): solo para pagar por fuera (link, cuenta en USD o USDT)
+  precio_usd_mensual: number | null; precio_usd_anual: number | null
   whatsapp_grupo: string; mail_contacto: string
   estado: 'borrador' | 'publicada'; slug: string | null; updated_at: string; created_at: string
   venta: Venta; destacada: boolean
@@ -55,6 +57,7 @@ export function datosMembresia(f: Partial<Membresia> | null | undefined): Membre
     id: String(x.id || ''), user_id: String(x.user_id || ''),
     nombre: String(x.nombre || '').slice(0, MAX_NOMBRE_MEMBRESIA), descripcion: String(x.descripcion || '').slice(0, MAX_DESCRIPCION_MEMBRESIA),
     precio_mensual: leerPrecio(x.precio_mensual), precio_anual: anual || null, incluye_escritos: !!x.incluye_escritos,
+    precio_usd_mensual: leerPrecio(x.precio_usd_mensual) || null, precio_usd_anual: leerPrecio(x.precio_usd_anual) || null,
     whatsapp_grupo: String(x.whatsapp_grupo || ''), mail_contacto: String(x.mail_contacto || ''),
     estado: x.estado === 'publicada' ? 'publicada' : 'borrador', slug: x.slug || null,
     updated_at: String(x.updated_at || ''), created_at: String(x.created_at || ''),
@@ -145,11 +148,11 @@ export function faltaVenta(v: Venta): { campo: 'fotos' | 'titulo' | 'gancho' | '
 // preguntas que Luma responde siempre, con lo que de verdad hace el sistema
 export function preguntasDeLuma(m: Pick<Membresia, 'precio_anual'>, nombre: string): Pregunta[] {
   const q: Pregunta[] = [
-    { p: '¿Cómo entro después de pagar?', r: 'Apenas Mercado Pago confirma el pago, entrás a tu cuenta en Luma con el mail y la contraseña que usaste al pagar. En «Mis cursos» están todos los cursos incluidos.' },
-    { p: '¿Puedo cancelar cuando quiera?', r: 'Sí. Cancelás desde tu cuenta y no se te cobra más. Seguís entrando hasta el final del período que ya pagaste.' },
+    { p: '¿Cómo entro después de pagar?', r: 'Apenas se confirma tu pago (con Mercado Pago es al momento; por transferencia o en dólares, cuando lo confirma quien te lo vende), entrás a tu cuenta en Luma con el mail y la contraseña que usaste al pagar. En «Mis cursos» están todos los cursos incluidos.' },
+    { p: '¿Puedo cancelar cuando quiera?', r: 'Sí. Cancelás desde tu cuenta y no se te cobra más (si pagás por transferencia, simplemente no renovás). Seguís entrando hasta el final del período que ya pagaste.' },
     { p: '¿Qué pasa con los cursos si me voy?', r: 'Dejás de verlos al terminar el período pagado. Si volvés, retomás donde estabas: tu progreso queda guardado.' },
     { p: '¿Y si ya compré uno de estos cursos aparte?', r: 'Lo conservás siempre. La membresía no toca lo que compraste por separado.' },
   ]
-  if (m.precio_anual) q.splice(2, 0, { p: '¿Cuál es la diferencia entre el pago mensual y el anual?', r: `Incluyen lo mismo. Con el anual pagás una vez por año y te sale más barato. Los dos se renuevan solos hasta que canceles.` })
+  if (m.precio_anual) q.splice(2, 0, { p: '¿Cuál es la diferencia entre el pago mensual y el anual?', r: `Incluyen lo mismo. Con el anual pagás una vez por año y te sale más barato. Con Mercado Pago los dos se renuevan solos hasta que canceles.` })
   return q
 }

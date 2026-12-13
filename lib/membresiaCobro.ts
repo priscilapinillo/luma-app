@@ -22,6 +22,36 @@ export const ESTADOS_VIVOS_MEMBRESIA = ['creando', 'pendiente', 'esperando_cobro
 
 export const esPlan = (v: unknown): v is Plan => v === 'mensual' || v === 'anual'
 
+// cómo paga: Mercado Pago automático, o a mano (transferencia, dólares o coordinando por WhatsApp) y la terapeuta lo confirma
+export type Metodo = 'mercadopago' | 'transferencia' | 'usd' | 'whatsapp'
+export type MetodoManual = Exclude<Metodo, 'mercadopago'>
+export const esMetodoManual = (v: unknown): v is MetodoManual => v === 'transferencia' || v === 'usd' || v === 'whatsapp'
+// 'por_confirmar': avisó que pagó y la terapeuta todavía no lo confirmó · 'manual': al día con un pago que confirmó la terapeuta
+export const ESTADOS_MANUALES = ['por_confirmar', 'manual']
+
+// precio en dólares del plan (0 = ese plan no se puede pagar en dólares). Las ofertas son en la moneda de la página, no en USD.
+export function precioUsdDelPlan(m: Pick<Membresia, 'precio_usd_mensual' | 'precio_usd_anual'>, plan: Plan): number {
+  const n = Number(plan === 'anual' ? m.precio_usd_anual : m.precio_usd_mensual) || 0
+  return n > 0 && Number.isFinite(n) ? Math.round(n * 100) / 100 : 0
+}
+
+// "pagado hasta" después de un pago que confirma la terapeuta: desde lo pagado (sin la gracia) o desde hoy si ya venció
+export const hastaConPagoManual = (hasta: string | null | undefined, graciaUsadaPara: string | null | undefined, meses: number, ahora = Date.now()) =>
+  extender(pagadoHasta(hasta, graciaUsadaPara), meses, ahora)
+
+// monto que escribe la terapeuta al confirmar: en pesos los puntos son de miles ("12.000"); en dólares se aceptan centavos ("40,50").
+// null = no es un número válido (no se cambia nada)
+export function leerMontoManual(texto: unknown, enUSD: boolean): number | null {
+  if (typeof texto === 'number') return Number.isFinite(texto) && texto >= 0 && texto <= 100000000 ? Math.round(texto * 100) / 100 : null
+  if (typeof texto !== 'string') return null
+  const limpio = enUSD
+    ? texto.replace(/[^\d.,]/g, '').replace(',', '.')
+    : texto.replace(/[^\d.,]/g, '').replace(/\./g, '').replace(',', '.')
+  if (limpio === '') return null
+  const n = Number(limpio)
+  return Number.isFinite(n) && n >= 0 && n <= 100000000 ? Math.round(n * 100) / 100 : null
+}
+
 // cuánto se cobra hoy (0 = ese plan no existe)
 export function precioDelPlan(m: Pick<Membresia, 'precio_mensual' | 'precio_anual'>, oferta: Oferta | null, plan: Plan, ahora = Date.now()): number {
   const p = preciosHoy(m, oferta, ahora)
@@ -96,12 +126,13 @@ export function diasYaPagados(hasta: string | null | undefined, ahora = Date.now
 
 export type ResumenMiembra = {
   estado: string | null; plan: Plan; acceso: boolean; acceso_hasta: string | null; proximo_cobro: string | null
-  link: string | null; monto: number | null; moneda: string | null
+  link: string | null; monto: number | null; moneda: string | null; metodo: Metodo
 }
-export function resumenMiembra(s: { estado: string | null; plan: string; acceso_hasta: string | null; proximo_cobro: string | null; link: string | null; monto: number | string | null; moneda: string | null }, ahora = Date.now()): ResumenMiembra {
+export function resumenMiembra(s: { estado: string | null; plan: string; acceso_hasta: string | null; proximo_cobro: string | null; link: string | null; monto: number | string | null; moneda: string | null; metodo?: string | null }, ahora = Date.now()): ResumenMiembra {
   return {
     estado: s.estado, plan: s.plan === 'anual' ? 'anual' : 'mensual', acceso: tieneAccesoMembresia(s.acceso_hasta, ahora),
     acceso_hasta: s.acceso_hasta, proximo_cobro: s.proximo_cobro, link: s.estado === 'pendiente' ? s.link : null,
     monto: s.monto == null ? null : Number(s.monto), moneda: s.moneda,
+    metodo: esMetodoManual(s.metodo) ? s.metodo : 'mercadopago',
   }
 }

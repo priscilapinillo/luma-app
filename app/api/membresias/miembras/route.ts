@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db, usuarioDeToken } from '@/lib/suscripciones'
 import { revisarMembresia } from '@/lib/membresiaCobrosServidor'
-import { tieneAccesoMembresia } from '@/lib/membresiaCobro'
+import { tieneAccesoMembresia, esMetodoManual } from '@/lib/membresiaCobro'
 
 // Pestaña Miembras: la lista de una membresía, solo para su dueña.
 // POST {membresiaId, accessToken, revisar?: suscripcionId} → {miembras:[…], total, alDia}.
@@ -23,7 +23,7 @@ export async function POST(req: NextRequest) {
       if (f) await revisarMembresia(f.id)
     }
     const { data, error } = await s.from('membresia_suscripciones')
-      .select('id, plan, estado, monto, moneda, acceso_hasta, proximo_cobro, cancelada_por, created_at, persons(nombre, apellido, email, celular)')
+      .select('id, plan, estado, monto, moneda, acceso_hasta, proximo_cobro, cancelada_por, created_at, metodo, monto_usd, aviso_pago_at, persons(nombre, apellido, email, celular)')
       .eq('membresia_id', id).or('estado.is.null,estado.neq.creando').order('created_at', { ascending: false }).limit(500)
     if (error) throw error
     const ahora = Date.now()
@@ -35,10 +35,11 @@ export async function POST(req: NextRequest) {
           id: f.id, plan: f.plan, estado: f.estado, monto: f.monto == null ? null : Number(f.monto), moneda: f.moneda,
           acceso_hasta: f.acceso_hasta, proximo_cobro: f.proximo_cobro, cancelada_por: f.cancelada_por, desde: f.created_at,
           acceso: tieneAccesoMembresia(f.acceso_hasta, ahora),
+          metodo: esMetodoManual(f.metodo) ? f.metodo : 'mercadopago', monto_usd: f.monto_usd == null ? null : Number(f.monto_usd), aviso_pago_at: f.aviso_pago_at,
           nombre: `${p?.nombre || ''} ${p?.apellido || ''}`.trim() || 'Sin nombre', email: p?.email || '', celular: p?.celular || '',
         }
       })
-    return NextResponse.json({ miembras, total: miembras.length, alDia: miembras.filter(x => x.acceso).length }, { headers: { 'Cache-Control': 'no-store' } })
+    return NextResponse.json({ miembras, total: miembras.length, alDia: miembras.filter(x => x.acceso).length, porConfirmar: miembras.filter(x => x.estado === 'por_confirmar').length }, { headers: { 'Cache-Control': 'no-store' } })
   } catch (err) {
     console.error('membresias/miembras:', err)
     return NextResponse.json({ error: 'No se pudo cargar. Probá de nuevo.' }, { status: 500 })
