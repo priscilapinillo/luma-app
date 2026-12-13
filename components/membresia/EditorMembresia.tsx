@@ -1,6 +1,7 @@
 'use client'
-// Panel de UNA membresía (idea 10, parte 1). Pestañas: "Qué incluye" y "Comunidad y contacto".
-// (Miembras, Novedades e Ingresos llegan con el cobro, en las partes 3 y 4.)
+// Panel de UNA membresía (idea 10). Pestañas: "Qué incluye", "Página de ventas" y "Comunidad y contacto".
+// Arriba, un indicador dice qué falta para publicar; "Completar" lleva al campo justo. (Miembras, Novedades e Ingresos
+// se suman con el cobro.)
 // QUÉ HACE, PASO A PASO
 // 1) carga la membresía, los cursos de la terapeuta y cuáles están incluidos; 2) nombre, descripción y precios se editan
 // y se guardan con "Guardar cambios" (también Ctrl+S); 3) el % de ahorro del anual se calcula solo; 4) sumar o sacar un
@@ -23,21 +24,32 @@ import { ArrowLeft, BookOpen, Mail, MessageCircle, MoreHorizontal, Trash2 } from
 import HojaInferior from '@/components/HojaInferior'
 import { toast } from '@/components/ToastProvider'
 import { createClient } from '@/lib/supabase'
-import { MAX_DESCRIPCION_MEMBRESIA, MAX_NOMBRE_MEMBRESIA, ahorroAnual, datosMembresia, faltaParaPublicarMembresia, formatoPrecio, leerPrecio, linkGrupoWhatsapp, mailValido, type Membresia } from '@/lib/membresia'
+import PestanaVenta, { formAVenta, ventaAForm, type VentaForm } from './PestanaVenta'
+import { faltaVenta, MAX_DESCRIPCION_MEMBRESIA, MAX_NOMBRE_MEMBRESIA, ahorroAnual, datosMembresia, faltaParaPublicarMembresia, formatoPrecio, leerPrecio, linkGrupoWhatsapp, mailValido, type Membresia } from '@/lib/membresia'
 
 export type CursoPropio = { id: string; titulo: string; estado: string; tipo?: string | null; imagen_url?: string | null }
-type Form = { nombre: string; descripcion: string; precio_mensual: string; precio_anual: string; incluye_escritos: boolean; whatsapp_grupo: string; mail_contacto: string }
+type Form = { nombre: string; descripcion: string; precio_mensual: string; precio_anual: string; incluye_escritos: boolean; whatsapp_grupo: string; mail_contacto: string; venta: VentaForm }
+type Pestana = 'incluye' | 'venta' | 'comunidad'
+type Falta = { texto: string; pestana: Pestana; campo?: string }
 type Hoja = null | 'sumar' | 'sacar' | 'mas' | 'borrar' | 'falta' | 'conflicto'
 
 const aForm = (m: Membresia): Form => ({
   nombre: m.nombre, descripcion: m.descripcion, precio_mensual: m.precio_mensual ? String(m.precio_mensual) : '', precio_anual: m.precio_anual ? String(m.precio_anual) : '',
-  incluye_escritos: m.incluye_escritos, whatsapp_grupo: m.whatsapp_grupo, mail_contacto: m.mail_contacto,
+  incluye_escritos: m.incluye_escritos, whatsapp_grupo: m.whatsapp_grupo, mail_contacto: m.mail_contacto, venta: ventaAForm(m.venta),
 })
 const aFila = (f: Form) => ({
   nombre: f.nombre.trim().slice(0, MAX_NOMBRE_MEMBRESIA), descripcion: f.descripcion.slice(0, MAX_DESCRIPCION_MEMBRESIA),
   precio_mensual: leerPrecio(f.precio_mensual), precio_anual: leerPrecio(f.precio_anual) || null, incluye_escritos: f.incluye_escritos,
-  whatsapp_grupo: linkGrupoWhatsapp(f.whatsapp_grupo) || f.whatsapp_grupo.trim(), mail_contacto: f.mail_contacto.trim(),
+  whatsapp_grupo: linkGrupoWhatsapp(f.whatsapp_grupo) || f.whatsapp_grupo.trim(), mail_contacto: f.mail_contacto.trim(), venta: formAVenta(f.venta),
 })
+// todo lo que falta para publicar, con la pestaña (y el campo) donde se completa
+function todoLoQueFalta(m: Membresia, f: Form, incluidos: string[]): Falta[] {
+  const fila = { ...m, ...aFila(f), venta: datosMembresia({ venta: formAVenta(f.venta) }).venta }
+  return [
+    ...faltaParaPublicarMembresia(fila, incluidos).map(texto => ({ texto, pestana: (/WhatsApp|mail/i.test(texto) ? 'comunidad' : 'incluye') as Pestana })),
+    ...faltaVenta(fila.venta).map(x => ({ texto: x.texto, pestana: 'venta' as Pestana, campo: x.campo })),
+  ]
+}
 
 export default function EditorMembresia({ inicial, cursos, incluidosIniciales, moneda, soloLectura, onSalir }: {
   inicial: Membresia; cursos: CursoPropio[]; incluidosIniciales: string[]; moneda: string; soloLectura: boolean; onSalir: () => void
@@ -46,10 +58,10 @@ export default function EditorMembresia({ inicial, cursos, incluidosIniciales, m
   const [f, setF] = useState<Form>(() => aForm(inicial))
   const [guardadoForm, setGuardadoForm] = useState<Form>(() => aForm(inicial))
   const [incluidos, setIncluidos] = useState<Set<string>>(() => new Set(incluidosIniciales))
-  const [pestana, setPestana] = useState<'incluye' | 'comunidad'>('incluye')
+  const [pestana, setPestana] = useState<Pestana>('incluye')
   const [hoja, setHoja] = useState<Hoja>(null)
   const [cursoHoja, setCursoHoja] = useState<CursoPropio | null>(null)
-  const [falta, setFalta] = useState<string[]>([])
+  const [falta, setFalta] = useState<Falta[]>([])
   const [trabajando, setTrabajando] = useState('')
   const candado = useRef(false)
 
@@ -62,6 +74,11 @@ export default function EditorMembresia({ inicial, cursos, incluidosIniciales, m
   const mailMal = !!f.mail_contacto.trim() && !mailValido(f.mail_contacto)
   const elegibles = useMemo(() => cursos.filter(c => c.tipo !== 'descargable'), [cursos])
   const poner = (c: Partial<Form>) => setF(x => ({ ...x, ...c }))
+  const ponerVenta = (c: Partial<VentaForm>) => setF(x => ({ ...x, venta: { ...x.venta, ...c } }))
+  const pendientes = todoLoQueFalta(fila, f, [...incluidos])
+  const faltaEn = (p: Pestana) => pendientes.filter(x => x.pestana === p).length
+  // lleva a la pestaña y al campo justo (los campos de la pestaña de ventas tienen id mv-<campo>)
+  const completar = (x: Falta) => { setHoja(null); setPestana(x.pestana); setTimeout(() => { const el = x.campo && document.getElementById(`mv-${x.campo}`); if (el) { el.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); el.focus({ preventScroll: true }) } else window.scrollTo({ top: 0 }) }, 320) }
 
   useEffect(() => {
     if (!sucio) return
@@ -100,20 +117,19 @@ export default function EditorMembresia({ inicial, cursos, incluidosIniciales, m
     const m = datosMembresia(data); setFila(m); setF(aForm(m)); setGuardadoForm(aForm(m)); toast('Trajimos lo último guardado.')
   }
 
-  async function pedir(accion: 'publicar' | 'despublicar', updatedAt: string) {
+  async function pedir(accion: 'publicar' | 'despublicar' | 'destacar', updatedAt: string, valor?: boolean) {
     const s = createClient()
     const { data: { session } } = await s.auth.getSession()
-    const r = await fetch('/api/membresias', { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${session?.access_token || ''}` }, body: JSON.stringify({ accion, id: fila.id, updated_at: updatedAt }) })
+    const r = await fetch('/api/membresias', { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${session?.access_token || ''}` }, body: JSON.stringify({ accion, id: fila.id, updated_at: updatedAt, valor }) })
     return await r.json().catch(() => ({ ok: false, error: 'No se pudo. Probá de nuevo.' })) as { ok: boolean; error?: string; falta?: string[]; slug?: string; updated_at?: string }
   }
   const publicar = () => conCandado('publicar', async () => {
-    const local = faltaParaPublicarMembresia({ ...fila, ...aFila(f) }, [...incluidos])
-    if (local.length) { setFalta(local); setHoja('falta'); return }
+    if (pendientes.length) { setFalta(pendientes); setHoja('falta'); return }
     if (!await guardar()) return
     // la fecha cambió al guardar: se lee la última de la base justo antes de pedir
     const { data: ultima } = await createClient().from('membresias').select('updated_at').eq('id', fila.id).maybeSingle()
     const r = await pedir('publicar', ultima?.updated_at || fila.updated_at)
-    if (!r.ok) { if (r.falta?.length) { setFalta(r.falta); setHoja('falta') } else toast(r.error || 'No se pudo publicar.', 'error'); return }
+    if (!r.ok) { if (r.falta?.length) { setFalta(r.falta.map(texto => ({ texto, pestana: 'incluye' as Pestana }))); setHoja('falta') } else toast(r.error || 'No se pudo publicar.', 'error'); return }
     setFila(x => ({ ...x, estado: 'publicada', slug: r.slug || x.slug, updated_at: r.updated_at || x.updated_at }))
     toast('Tu membresía está publicada.')
   })
@@ -128,6 +144,18 @@ export default function EditorMembresia({ inicial, cursos, incluidosIniciales, m
     if (error || !count) { toast('No se pudo borrar. Si está publicada, despublicala primero.', 'error'); return }
     setGuardadoForm(f); toast('Membresía borrada.'); onSalir()
   })
+
+  // "Mostrar en mi página de reservas": se guarda en el momento (lo hace el servidor, que apaga la que estaba)
+  async function destacar(valor: boolean) {
+    if (candado.current || soloLectura) return
+    candado.current = true
+    try {
+      const r = await pedir('destacar', fila.updated_at, valor)
+      if (!r.ok) { toast(r.error || 'No se pudo. Probá de nuevo.', 'error'); return }
+      setFila(x => ({ ...x, destacada: valor, updated_at: r.updated_at || x.updated_at }))
+      toast(valor ? (publicada ? 'Ya se ve en tu página de reservas.' : 'Se va a ver en tu página cuando la publiques.') : 'Ya no se ve en tu página de reservas.')
+    } catch { toast('No se pudo. Revisá tu conexión y probá de nuevo.', 'error') } finally { candado.current = false }
+  }
 
   function tocarCurso(c: CursoPropio) {
     if (soloLectura || trabajando) return
@@ -168,11 +196,16 @@ export default function EditorMembresia({ inicial, cursos, incluidosIniciales, m
       {soloLectura && <div className="em-aviso">Tu plan es Básico: podés mirar tu membresía, pero para cambiarla o publicarla necesitás Premium. <Link href="/suscripcion">Ver Premium</Link></div>}
 
       <div role="tablist" aria-label="Partes de la membresía" className="em-tabs">
-        <button role="tab" aria-selected={pestana === 'incluye'} onClick={() => setPestana('incluye')}>Qué incluye</button>
-        <button role="tab" aria-selected={pestana === 'comunidad'} onClick={() => setPestana('comunidad')}>Comunidad y contacto</button>
+        {([['incluye', 'Qué incluye'], ['venta', 'Página de ventas'], ['comunidad', 'Comunidad y contacto']] as [Pestana, string][]).map(([k, t]) => (
+          <button key={k} role="tab" aria-selected={pestana === k} onClick={() => setPestana(k)}>{t}{faltaEn(k) > 0 && !publicada && <i className="em-punto" aria-label={`falta completar ${faltaEn(k)}`}/>}</button>
+        ))}
       </div>
+      {!publicada && <div className={`em-avance${pendientes.length ? '' : ' listo'}`} role="status">
+        {pendientes.length ? <><span>{pendientes.length === 1 ? 'Falta 1 cosa para publicar' : `Faltan ${pendientes.length} cosas para publicar`}</span><button type="button" onClick={() => completar(pendientes[0])}>Completar</button></> : <span>Lista para publicar</span>}
+      </div>}
 
-      {pestana === 'incluye' ? <div className="em-col">
+      {pestana === 'venta' ? <PestanaVenta v={f.venta} poner={ponerVenta} soloLectura={soloLectura} mensual={mensual} anual={anual} moneda={moneda} destacada={fila.destacada} onDestacar={destacar}/>
+      : pestana === 'incluye' ? <div className="em-col">
         <section className="em-caja">
           {campo('Nombre', `${[...f.nombre].length}/${MAX_NOMBRE_MEMBRESIA}`, <input className="em-in" value={f.nombre} maxLength={MAX_NOMBRE_MEMBRESIA} readOnly={soloLectura} placeholder="Ej.: Círculo de Luna" onChange={e => poner({ nombre: e.target.value })}/>)}
           {campo('Descripción', `${[...f.descripcion].length}/${MAX_DESCRIPCION_MEMBRESIA} · Para quién es y qué va a encontrar.`, <textarea className="em-in em-ta" value={f.descripcion} maxLength={MAX_DESCRIPCION_MEMBRESIA} readOnly={soloLectura} rows={4} onChange={e => poner({ descripcion: e.target.value })}/>)}
@@ -231,7 +264,7 @@ export default function EditorMembresia({ inicial, cursos, incluidosIniciales, m
           : 'Las miembras dejan de ver este curso. Quien lo compró aparte lo conserva: solo se quita el acceso que venía de la membresía.'}</p>
       </HojaInferior>}
       {hoja === 'falta' && <HojaInferior titulo="Antes de publicar" onCerrar={() => setHoja(null)} pie={cerrar => <button type="button" className="em-b lleno" onClick={cerrar}>Entendido</button>}>
-        <ul className="em-falta">{falta.map(x => <li key={x}>{x}</li>)}</ul>
+        <ul className="em-falta">{falta.map(x => <li key={x.texto}><span>{x.texto}</span><button type="button" onClick={() => completar(x)}>Completar</button></li>)}</ul>
       </HojaInferior>}
       {hoja === 'mas' && <HojaInferior titulo="Opciones de la membresía" onCerrar={() => setHoja(null)}>{cerrar => <>
         {publicada && <button type="button" className="em-op" disabled={!!trabajando} onClick={() => despublicar(cerrar)}><span><b>Despublicar</b><small>Deja de estar a la venta. Lo que cargaste queda guardado.</small></span></button>}
@@ -248,6 +281,12 @@ export default function EditorMembresia({ inicial, cursos, incluidosIniciales, m
 }
 
 const CSS = `
+.em-punto{display:inline-block;width:7px;height:7px;border-radius:50%;background:#D97706;margin-left:6px;vertical-align:middle}
+.em-avance{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 8px 8px 14px;margin:-4px 0 14px;border-radius:14px;background:#FFF7ED;color:#9A3412;font-size:13px;font-weight:700}
+.em-avance.listo{background:#ECFDF5;color:#166534;padding:12px 14px}
+.em-avance button,.em-falta button{flex-shrink:0;min-height:36px;padding:0 14px;border:none;border-radius:10px;background:rgba(255,255,255,.85);color:inherit;font:800 12.5px inherit;font-family:inherit;cursor:pointer}
+.em-falta li{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.em-falta button{background:var(--bg-input);color:var(--text-primary)}
 .em{max-width:760px;margin:0 auto;padding:0 16px 140px;color:var(--text-primary)}
 .em-top{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:6px;padding:10px 0;background:var(--bg-app,var(--bg-primary,#F4F1EC))}
 .em-i{width:44px;height:44px;flex-shrink:0;border:none;border-radius:50%;background:none;color:inherit;display:flex;align-items:center;justify-content:center;cursor:pointer}
@@ -298,7 +337,7 @@ const CSS = `
 .em-b.lleno{background:#27344A;color:#F0E6D8;border:none}.em-b.peligro{background:#A24B47;color:#fff;border:none}
 .em-b:disabled{opacity:.6}
 .em-hp{margin:0;font-size:14px;line-height:1.55}
-.em-falta{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:8px;font-size:14px;line-height:1.5}
+.em-falta{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:8px;font-size:14px;line-height:1.5}
 .em-op{display:flex;align-items:center;gap:12px;width:100%;min-height:58px;flex-shrink:0;padding:10px 14px;border:1px solid var(--al-borde,#E4DCCF);border-radius:18px;background:none;color:inherit;text-align:left;font-family:inherit;cursor:pointer}
 .em-op span{flex:1}.em-op b{display:block;font-size:15px;font-weight:800}.em-op small{display:block;font-size:12.5px;line-height:1.4;opacity:.75}
 .em-op.peligro{color:#A24B47}.em-op:disabled{opacity:.55}

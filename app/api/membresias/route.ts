@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/planLuma'
 import { calcularAcceso, pareceDesactualizado } from '@/lib/acceso'
 import { tokenMPDeTerapeuta } from '@/lib/mpReservas'
-import { datosMembresia, faltaParaPublicarMembresia } from '@/lib/membresia'
+import { datosMembresia, faltaParaPublicarMembresia, faltaVenta } from '@/lib/membresia'
 import { slugLibre } from '@/lib/articulo'
 
 // Membresías (idea 10), parte 1: publicar y despublicar. Lo decide el servidor, nunca el navegador.
@@ -27,7 +27,19 @@ export async function POST(req: NextRequest) {
 
     const c = await req.json().catch(() => null) as { accion?: unknown; id?: unknown; updated_at?: unknown } | null
     const id = typeof c?.id === 'string' && /^[0-9a-f-]{36}$/i.test(c.id) ? c.id : ''
-    if (!id || (c?.accion !== 'publicar' && c?.accion !== 'despublicar')) return no('No entendimos el pedido. Actualizá la página.', 400)
+    if (!id || (c?.accion !== 'publicar' && c?.accion !== 'despublicar' && c?.accion !== 'destacar')) return no('No entendimos el pedido. Actualizá la página.', 400)
+
+    // "Mostrar en mi página de reservas": una sola por cuenta. Primero se apagan las otras (el índice único no deja dos).
+    if (c.accion === 'destacar') {
+      const valor = (c as { valor?: unknown }).valor === true
+      if (valor) {
+        const { error: e0 } = await s.from('membresias').update({ destacada: false }).eq('user_id', user.id).eq('destacada', true).neq('id', id)
+        if (e0) throw e0
+      }
+      const { data, error } = await s.from('membresias').update({ destacada: valor }).eq('id', id).eq('user_id', user.id).select('updated_at').maybeSingle()
+      if (error) throw error
+      return data ? NextResponse.json({ ok: true, updated_at: data.updated_at }, SIN_CACHE) : no('Esta membresía ya no está.', 404)
+    }
 
     if (c.accion === 'despublicar') {
       const { data, error } = await s.from('membresias').update({ estado: 'borrador' }).eq('id', id).eq('user_id', user.id).select('updated_at').maybeSingle()
@@ -50,7 +62,7 @@ export async function POST(req: NextRequest) {
     const malos = cursos.filter(k => !k || k.user_id !== user.id || k.estado !== 'publicado' || k.tipo === 'descargable')
     if (malos.length) return no(`Estos cursos no están publicados, así que no pueden ir en la membresía: ${malos.map(k => k?.titulo || 'un curso borrado').join(', ')}. Publicalos o sacalos.`, 400)
 
-    const falta = faltaParaPublicarMembresia(m, cursos.map(k => k!.id))
+    const falta = [...faltaParaPublicarMembresia(m, cursos.map(k => k!.id)), ...faltaVenta(m.venta).map(x => x.texto)]
     if (falta.length) return no(falta[0], 400, { falta })
     if (!await tokenMPDeTerapeuta(user.id)) return no('Conectá tu Mercado Pago en Ajustes: sin eso no se puede cobrar la membresía.', 400)
 
