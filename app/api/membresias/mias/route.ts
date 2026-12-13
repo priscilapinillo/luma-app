@@ -45,6 +45,7 @@ export async function POST(req: NextRequest) {
         url, checkout: url ? `${url}/checkout` : null,
         whatsapp: r.acceso && m?.whatsapp_grupo ? linkGrupoWhatsapp(m.whatsapp_grupo) || null : null,
         mail: r.acceso && m?.mail_contacto ? m.mail_contacto : null,
+        aviso: typeof f.aviso === 'string' && f.aviso ? f.aviso : null, // "el precio de tu membresía cambia a…"
         pago: r.metodo !== 'mercadopago' && p ? {
           whatsapp: p.whatsapp || null,
           alias: p.acepta_transferencia ? p.alias_pago || null : null, cbu: p.acepta_transferencia ? p.cbu || null : null,

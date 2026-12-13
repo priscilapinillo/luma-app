@@ -23,6 +23,7 @@ export type MiMembresia = {
   // paga a mano (transferencia, dólares, WhatsApp): como en los cursos mensuales, renueva mandando el comprobante
   metodo?: 'mercadopago' | 'transferencia' | 'usd' | 'whatsapp'
   pago?: { whatsapp: string | null; alias: string | null; cbu: string | null; titular: string | null; banco: string | null } | null
+  aviso?: string | null // la terapeuta cambió el precio: desde cuándo y cuánto
 }
 
 const dia = (v: string | null) => {
@@ -115,6 +116,7 @@ export default function MisMembresias({ onCargar }: { onCargar?: (l: MiMembresia
             <b className="mm-nom">{m.nombre}</b>
             {m.autora && <small className="mm-aut">{m.autora} · {m.plan === 'anual' ? 'Anual' : 'Mensual'}</small>}
             <p className="mm-est" aria-live="polite">{texto(m)}</p>
+            {m.aviso && m.estado !== 'cancelada' && <p className="mm-aviso" role="note">{m.aviso}</p>}
             <div className="mm-acc">
               {m.whatsapp && <a className="mm-b" href={m.whatsapp} target="_blank" rel="noopener noreferrer">Grupo de WhatsApp</a>}
               {m.mail && <a className="mm-b" href={`mailto:${m.mail}`}>Escribirle</a>}
@@ -144,6 +146,7 @@ export default function MisMembresias({ onCargar }: { onCargar?: (l: MiMembresia
 }
 
 const CSS = `
+.mm-aviso{margin:8px 0 0;padding:9px 11px;border-radius:10px;border:1px dashed currentColor;font-size:13px;line-height:1.5;overflow-wrap:anywhere}
 .mm-datos{display:flex;flex-direction:column;gap:6px;margin:10px 0 0;padding:10px 12px;border-radius:12px;border:1px solid currentColor;font-size:13px}
 .mm-datos div{display:flex;justify-content:space-between;gap:12px;min-width:0}
 .mm-datos dt{opacity:.75}.mm-datos dd{margin:0;font-weight:700;text-align:right;overflow-wrap:anywhere;min-width:0}

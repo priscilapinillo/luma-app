@@ -34,6 +34,8 @@ type Form = { nombre: string; descripcion: string; precio_mensual: string; preci
 type Pestana = 'incluye' | 'venta' | 'comunidad' | 'miembras'
 type Falta = { texto: string; pestana: Pestana; campo?: string }
 type Hoja = null | 'sumar' | 'sacar' | 'mas' | 'borrar' | 'falta' | 'conflicto'
+// cambió el precio de un plan que ya tiene miembras: se le pregunta qué pagan ellas (igual que en los cursos mensuales)
+type PreguntaPrecio = { plan: 'mensual' | 'anual'; antes: number; ahora: number; miembras: number }
 
 const aForm = (m: Membresia): Form => ({
   nombre: m.nombre, descripcion: m.descripcion, precio_mensual: m.precio_mensual ? String(m.precio_mensual) : '', precio_anual: m.precio_anual ? String(m.precio_anual) : '',
@@ -71,6 +73,16 @@ export default function EditorMembresia({ inicial, cursos, incluidosIniciales, m
   const [falta, setFalta] = useState<Falta[]>([])
   const [trabajando, setTrabajando] = useState('')
   const candado = useRef(false)
+  // CAMBIO DE PRECIO — QUÉ HACE: al guardar un precio distinto, si ese plan ya tiene miembras, aparece una hoja con dos opciones:
+  // «Mantienen su precio» (recomendado, no se toca nada) o «Pasan a pagar el nuevo» (desde su próxima cuota, con aviso en su cuenta).
+  // Cambian los dos planes → una pregunta por plan, de a una. CÓMO SE PUEDE ROMPER Y CÓMO SE EVITA: doble toque → candado y botón
+  // "Aplicando…" · sin red al contar → no se pregunta y nada cambia (siguen con su precio) · falla al aplicar → mensaje y la
+  // hoja sigue abierta para reintentar · algunas fallan en Mercado Pago → se dice cuántas siguen con el precio anterior ·
+  // cierra la hoja → es "mantienen su precio" (lo más seguro) · borrador sin miembras → no aparece nada.
+  const [preguntas, setPreguntas] = useState<PreguntaPrecio[]>([])
+  const [aplicando, setAplicando] = useState(false)
+  const candadoPrecio = useRef(false) // el estado tarda un render: el candado frena el segundo toque al instante
+  const pregunta = preguntas[0] || null
 
   const sucio = JSON.stringify(f) !== JSON.stringify(guardadoForm)
   const publicada = fila.estado === 'publicada'
@@ -103,6 +115,25 @@ export default function EditorMembresia({ inicial, cursos, incluidosIniciales, m
     try { await fn() } catch { toast('No se pudo. Revisá tu conexión y probá de nuevo.', 'error') } finally { candado.current = false; setTrabajando('') }
   }
 
+  // ¿cambió algún precio de un plan que ya tiene miembras? (en segundo plano: guardar no espera esto)
+  async function preguntarPorPrecio(antes: Membresia, ahora: Membresia) {
+    const cambios = (['mensual', 'anual'] as const)
+      .map(plan => ({ plan, antes: Number(plan === 'anual' ? antes.precio_anual : antes.precio_mensual) || 0, ahora: Number(plan === 'anual' ? ahora.precio_anual : ahora.precio_mensual) || 0 }))
+      .filter(x => x.antes > 0 && x.ahora > 0 && x.antes !== x.ahora)
+    if (!cambios.length) return
+    try {
+      const { data: { session } } = await createClient().auth.getSession()
+      const nuevas: PreguntaPrecio[] = []
+      for (const x of cambios) {
+        const r = await fetch('/api/membresias/cambio-precio', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ membresiaId: ahora.id, plan: x.plan, accion: 'contar', accessToken: session?.access_token }) })
+        const j = await r.json().catch(() => ({}))
+        if (j.ok && j.miembras > 0) nuevas.push({ ...x, miembras: j.miembras })
+      }
+      if (nuevas.length) setPreguntas(p => [...p.filter(q => !nuevas.some(n => n.plan === q.plan)), ...nuevas])
+    } catch (e) { console.error('membresía: contar miembras', e) }
+  }
+
   // guarda solo si hay cambios; compara la fecha de la base para no pisar lo de otro dispositivo
   const guardar = useCallback(async (): Promise<boolean> => {
     if (!sucio) return true
@@ -111,7 +142,9 @@ export default function EditorMembresia({ inicial, cursos, incluidosIniciales, m
     if (error) { toast(error.code === 'PGRST301' || /JWT/.test(error.message) ? 'Tu sesión venció. Volvé a entrar: lo que escribiste sigue acá.' : 'No se pudo guardar. Revisá tu conexión y probá de nuevo.', 'error'); return false }
     if (!data) { setHoja('conflicto'); return false }
     const nueva = datosMembresia(data)
+    const antes = fila
     setFila(nueva); setGuardadoForm(enviado)
+    void preguntarPorPrecio(antes, nueva)
     return true
   }, [f, fila.id, fila.updated_at, sucio])
 
@@ -120,6 +153,22 @@ export default function EditorMembresia({ inicial, cursos, incluidosIniciales, m
     window.addEventListener('keydown', tecla)
     return () => window.removeEventListener('keydown', tecla)
   })
+
+  async function resolverPrecio(aplicar: boolean, cerrar: () => void) {
+    if (!pregunta || candadoPrecio.current) return
+    if (!aplicar) { cerrar(); setPreguntas(p => p.slice(1)); return } // mantienen su precio: no se toca nada
+    candadoPrecio.current = true; setAplicando(true)
+    try {
+      const { data: { session } } = await createClient().auth.getSession()
+      const r = await fetch('/api/membresias/cambio-precio', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ membresiaId: fila.id, plan: pregunta.plan, accion: 'aplicar', accessToken: session?.access_token }) })
+      const j = await r.json().catch(() => ({ ok: false }))
+      if (!r.ok || !j.ok) { toast(j.mensaje || 'No se pudo aplicar. Probá de nuevo.', 'error'); return }
+      const fallidas = Number(j.fallidas) || 0
+      toast(`Listo: ${j.cambiadas || 0} miembra(s) pasan a pagar el precio nuevo desde su próxima cuota. Les dejamos un aviso en su cuenta.${fallidas ? ` ${fallidas === 1 ? '1 no se pudo cambiar: sigue' : `${fallidas} no se pudieron cambiar: siguen`} con el precio anterior.` : ''}`, fallidas ? 'error' : 'success')
+      cerrar(); setPreguntas(p => p.slice(1))
+    } catch { toast('No se pudo aplicar. Revisá tu conexión.', 'error') } finally { candadoPrecio.current = false; setAplicando(false) }
+  }
 
   async function traerUltima() {
     const { data } = await createClient().from('membresias').select('*').eq('id', fila.id).maybeSingle()
@@ -235,7 +284,7 @@ export default function EditorMembresia({ inicial, cursos, incluidosIniciales, m
             {campo('Por mes en dólares (opcional)', leerPrecio(f.precio_usd_mensual) ? `USD ${leerPrecio(f.precio_usd_mensual)} cada mes` : 'Para quien te paga en dólares', <input className="em-in" inputMode="decimal" value={f.precio_usd_mensual} readOnly={soloLectura} placeholder="Ej.: 15" onChange={e => poner({ precio_usd_mensual: e.target.value })}/>, !!f.precio_usd_mensual.trim() && !leerPrecio(f.precio_usd_mensual) && 'Ese precio no se entiende.')}
             {anual > 0 && campo('Por año en dólares (opcional)', leerPrecio(f.precio_usd_anual) ? `USD ${leerPrecio(f.precio_usd_anual)} cada año` : 'Vacío = el anual solo en tu moneda', <input className="em-in" inputMode="decimal" value={f.precio_usd_anual} readOnly={soloLectura} placeholder="Ej.: 150" onChange={e => poner({ precio_usd_anual: e.target.value })}/>, !!f.precio_usd_anual.trim() && !leerPrecio(f.precio_usd_anual) && 'Ese precio no se entiende.')}
           </div>
-          <p className="em-nota">Se cobra con lo que tengas en Ajustes → Página de reservas → Cobros, igual que tus cursos: Mercado Pago (se renueva solo), transferencia o dólares (los confirmás vos en Miembras). Sin días de prueba gratis. Luma no cobra comisión. Si cambiás el precio, las miembras que ya están siguen pagando el suyo; el nuevo es para las que se unan.</p>
+          <p className="em-nota">Se cobra con lo que tengas en Ajustes → Página de reservas → Cobros, igual que tus cursos: Mercado Pago (se renueva solo), transferencia o dólares (los confirmás vos en Miembras). Si cambiás el precio y ya tenés miembras, te preguntamos si lo pagan ellas también o solo las nuevas. Sin días de prueba gratis. Luma no cobra comisión.</p>
         </section>
 
         <section className="em-caja">
@@ -281,6 +330,11 @@ export default function EditorMembresia({ inicial, cursos, incluidosIniciales, m
           ? 'Todas las miembras, las de ahora y las que se unan, van a poder entrar a este curso completo mientras estén al día. Si después lo sacás, dejan de verlo.'
           : 'Las miembras dejan de ver este curso. Quien lo compró aparte lo conserva: solo se quita el acceso que venía de la membresía.'}</p>
       </HojaInferior>}
+      {pregunta && <HojaInferior titulo={`${pregunta.ahora > pregunta.antes ? 'Subiste' : 'Bajaste'} el precio ${pregunta.plan}: ${formatoPrecio(pregunta.antes, moneda)} → ${formatoPrecio(pregunta.ahora, moneda)}`} onCerrar={() => setPreguntas(p => p.slice(1))}>{cerrar => <>
+        <p className="em-hp">Tenés {pregunta.miembras} miembra{pregunta.miembras !== 1 ? 's' : ''} con el plan {pregunta.plan}. ¿Qué precio pagan ellas? Las que se unan desde ahora pagan el precio nuevo igual.</p>
+        <button type="button" className="em-op" disabled={aplicando} onClick={() => resolverPrecio(false, cerrar)}><span><b>Mantienen su precio de {formatoPrecio(pregunta.antes, moneda)}</b><small>Recomendado: es lo que menos reclamos genera.</small></span></button>
+        <button type="button" className="em-op" disabled={aplicando} onClick={() => resolverPrecio(true, cerrar)}><span><b>{aplicando ? 'Aplicando…' : `Pasan a pagar ${formatoPrecio(pregunta.ahora, moneda)}`}</b><small>Desde su próxima cuota, nunca la de este período. Les dejamos un aviso en su cuenta.</small></span></button>
+      </>}</HojaInferior>}
       {hoja === 'falta' && <HojaInferior titulo="Antes de publicar" onCerrar={() => setHoja(null)} pie={cerrar => <button type="button" className="em-b lleno" onClick={cerrar}>Entendido</button>}>
         <ul className="em-falta">{falta.map(x => <li key={x.texto}><span>{x.texto}</span><button type="button" onClick={() => completar(x)}>Completar</button></li>)}</ul>
       </HojaInferior>}

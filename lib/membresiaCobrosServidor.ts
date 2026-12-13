@@ -30,7 +30,7 @@ import { db, mp, registrarEvento, MONEDAS_MP } from '@/lib/suscripciones'
 import { tokenMPDeTerapeuta } from '@/lib/mpReservas'
 import { enviarAviso } from '@/lib/push'
 import { ventasAbiertas } from '@/lib/planServidor'
-import { datosMembresia, type Membresia } from '@/lib/membresia'
+import { datosMembresia, formatoPrecio, type Membresia } from '@/lib/membresia'
 import {
   precioDelPlan, mesesDelCobro, extender, descontar, pagadoHasta, estadoSegunMP, diasYaPagados, tieneAccesoMembresia,
   DIAS_GRACIA_MEMBRESIA, type Plan, esMetodoManual, precioUsdDelPlan, hastaConPagoManual, type MetodoManual,
@@ -48,6 +48,7 @@ export type Fila = {
   gracia_usada_para: string | null; revisada_at: string | null; cancelada_por: string | null
   // pago a mano (SQL-membresia-4): cómo paga, cuándo avisó que pagó y cuánto en dólares
   metodo?: string | null; aviso_pago_at?: string | null; monto_usd?: number | null
+  aviso?: string | null // aviso de cambio de precio (SQL-membresia-4)
 }
 export type Ctx = { f: Fila; m: Membresia; perfil: { slug: string; nombre_profesional: string | null; moneda: string | null; mp_activo: boolean | null } | null; token: string | null }
 
@@ -217,6 +218,7 @@ export async function revisarMembresia(susId: string): Promise<Ctx | null> {
 
   let estado = estadoSegunMP(f.estado, p.status, ultimo, registrados.size > 0)
   const cambios: Record<string, unknown> = { estado, proximo_cobro: p.next_payment_date || null, revisada_at: new Date().toISOString(), plan: meses === 12 ? 'anual' : 'mensual' }
+  if (nuevos > 0 && f.aviso) cambios.aviso = null // el aviso de cambio de precio ya se cumplió
   if (estado === 'cancelada' && f.estado !== 'cancelada' && !f.cancelada_por) cambios.cancelada_por = 'mercadopago'
 
   if (estado === 'pendiente' && f.creada_at && ahora - new Date(f.creada_at).getTime() > HORAS_PENDIENTE * 3600000) {
@@ -485,7 +487,7 @@ export async function confirmarPagoManual(susId: string, duenaId: string, monto:
   // solo si nadie la cambió mientras tanto (doble toque, dos pestañas)
   let q = s.from('membresia_suscripciones').update({
     acceso_hasta: hasta, estado: 'manual', metodo: esMetodoManual(f.metodo) ? f.metodo : 'transferencia',
-    gracia_usada_para: null, cancelada_por: null, link: null, revisada_at: new Date().toISOString(),
+    gracia_usada_para: null, cancelada_por: null, link: null, revisada_at: new Date().toISOString(), aviso: null,
   }).eq('id', f.id)
   q = f.acceso_hasta ? q.eq('acceso_hasta', f.acceso_hasta) : q.is('acceso_hasta', null)
   const { data: cambiada, error } = await q.select('id')
@@ -507,6 +509,67 @@ export async function confirmarPagoManual(susId: string, duenaId: string, monto:
     }
   }
   return { ok: true, acceso_hasta: hasta }
+}
+
+// ── Cambio de precio (igual que en los cursos mensuales) ──────────────────────────────────────────
+// La terapeuta cambió el precio de un plan y ya hay miembras en ese plan: Luma le pregunta si mantienen su precio
+// (no se toca nada) o pasan a pagar el nuevo. Si pasan: en Mercado Pago se cambia el monto de cada suscripción (rige desde
+// su próxima cuota, nunca la de este período) y a quien paga a mano se le cambia el monto que se le pide al renovar.
+// A cada una le queda un aviso en Mi cuenta. CÓMO SE PUEDE ROMPER Y CÓMO SE EVITA:
+//  1 doble toque → el botón se bloquea y una miembra que ya tiene el precio nuevo se saltea (no se cambia dos veces).
+//  2 Mercado Pago rechaza una → sigue con su precio anterior y se cuenta como "no se pudo" (se le dice cuántas).
+//  3 el precio sale de la base (lo guardado), nunca del navegador.  4 otra terapeuta → 403.
+//  5 muchas miembras → se recorren de a una; si se corta, las que faltan quedan con su precio (volver a tocar sigue desde ahí).
+const VIVAS_PRECIO = ['activa', 'esperando_cobro', 'con_problemas', 'manual', 'por_confirmar']
+
+export async function contarMiembrasDelPlan(membresiaId: string, plan: Plan): Promise<number> {
+  const { count, error } = await db().from('membresia_suscripciones').select('id', { count: 'exact', head: true })
+    .eq('membresia_id', membresiaId).eq('plan', plan).in('estado', VIVAS_PRECIO)
+  if (error) throw error
+  return count || 0
+}
+
+export async function aplicarPrecioNuevo(membresiaId: string, duenaId: string, plan: Plan): Promise<{ ok: boolean; cambiadas: number; fallidas: number; mensaje?: string }> {
+  const s = db()
+  const { data: fm } = await s.from('membresias').select('*').eq('id', membresiaId).maybeSingle()
+  if (!fm || fm.user_id !== duenaId) return { ok: false, cambiadas: 0, fallidas: 0, mensaje: 'Esta membresía ya no está.' }
+  const m = datosMembresia(fm)
+  const nuevo = plan === 'anual' ? Number(m.precio_anual) || 0 : Number(m.precio_mensual) || 0
+  if (!(nuevo > 0)) return { ok: false, cambiadas: 0, fallidas: 0, mensaje: 'El precio tiene que ser mayor a 0.' }
+  const nuevoUsd = precioUsdDelPlan(m, plan)
+  const { data: filas, error } = await s.from('membresia_suscripciones').select('id').eq('membresia_id', membresiaId).eq('plan', plan).in('estado', VIVAS_PRECIO)
+  if (error) throw error
+  const [{ data: perfil }, token] = await Promise.all([
+    s.from('therapist_profiles').select('moneda').eq('user_id', duenaId).maybeSingle(),
+    tokenMPDeTerapeuta(duenaId),
+  ])
+  const moneda = String(perfil?.moneda || 'ARS')
+  const cada = plan === 'anual' ? 'por año' : 'por mes'
+  let cambiadas = 0, fallidas = 0
+  for (const { id } of filas || []) {
+    const ctx = await cargar(id)
+    if (!ctx) { fallidas++; continue }
+    const f = ctx.f
+    const manual = esMetodoManual(f.metodo)
+    const usdCambia = manual && f.metodo === 'usd' && nuevoUsd > 0 && Number(f.monto_usd) !== nuevoUsd
+    if (Number(f.monto) === nuevo && !usdCambia) continue // ya tiene el precio nuevo
+    const precioTexto = f.metodo === 'usd' && nuevoUsd > 0 ? `USD ${nuevoUsd}` : formatoPrecio(nuevo, moneda)
+    if (!manual) {
+      if (!token || !f.mp_preapproval_id) { fallidas++; continue }
+      let r = await mp(token, `/preapproval/${encodeURIComponent(f.mp_preapproval_id)}`, { method: 'PUT', body: { auto_recurring: { transaction_amount: nuevo } } })
+      if (!r.ok && f.mp_plan_id) r = await mp(token, `/preapproval_plan/${encodeURIComponent(f.mp_plan_id)}`, { method: 'PUT', body: { auto_recurring: { transaction_amount: nuevo } } })
+      if (!r.ok) { fallidas++; await ev(f.id, 'cambiar_monto_error', { status: r.status, respuesta: r.data }); continue }
+    }
+    const fecha = !manual && f.proximo_cobro ? ` (${new Date(f.proximo_cobro).toLocaleDateString('es-AR', { day: 'numeric', month: 'long' })})` : ''
+    const aviso = manual
+      ? `El precio de tu membresía cambia a ${precioTexto} ${cada} desde tu próxima renovación.`
+      : `El precio de tu membresía cambia a ${precioTexto} ${cada} desde tu próximo cobro${fecha}. Si no querés seguir, podés cancelar antes de esa fecha.`
+    const { error: eu } = await s.from('membresia_suscripciones').update({ monto: nuevo, ...(usdCambia ? { monto_usd: nuevoUsd } : {}), aviso }).eq('id', f.id)
+    if (eu) { fallidas++; await ev(f.id, 'cambiar_monto_no_guardado', { error: eu.message }); continue }
+    await ev(f.id, 'monto_cambiado', { antes: f.monto, ahora: nuevo, metodo: f.metodo })
+    cambiadas++
+  }
+  return { ok: true, cambiadas, fallidas }
 }
 
 export { tieneAccesoMembresia }

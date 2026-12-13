@@ -7,6 +7,7 @@
 --  2) Cada miembra guarda cómo paga: Mercado Pago automático, transferencia, dólares o WhatsApp.
 --  3) Estados nuevos: "por_confirmar" (avisó que pagó y la terapeuta todavía no lo confirmó) y "manual"
 --     (al día con un pago que confirmó la terapeuta). El acceso sigue dependiendo SOLO de la fecha pagada.
+--  3b) Cambio de precio: la terapeuta elige si las miembras mantienen su precio o pasan al nuevo (aviso en su cuenta).
 --  4) Los cobros a mano se anotan en membresia_pagos sin número de Mercado Pago, con el método y los dólares aparte
 --     (los dólares nunca se suman a los pesos, como en los cursos).
 -- ───────────────────────────────────────────────────────────────────────────────────────────────
@@ -28,6 +29,8 @@ grant update (precio_usd_mensual, precio_usd_anual) on public.membresias to auth
 alter table public.membresia_suscripciones add column if not exists metodo text not null default 'mercadopago';
 alter table public.membresia_suscripciones add column if not exists aviso_pago_at timestamptz;
 alter table public.membresia_suscripciones add column if not exists monto_usd numeric(14,2);
+-- aviso en Mi cuenta cuando la terapeuta cambia el precio y elige que ellas también paguen el nuevo
+alter table public.membresia_suscripciones add column if not exists aviso text;
 do $$ begin
   if not exists (select 1 from pg_constraint where conname = 'membresia_suscripciones_metodo_ok') then
     alter table public.membresia_suscripciones add constraint membresia_suscripciones_metodo_ok
@@ -62,6 +65,7 @@ select
   exists (select 1 from information_schema.columns where table_name = 'membresias' and column_name = 'precio_usd_mensual') as precio_en_dolares,
   has_column_privilege('authenticated', 'public.membresias', 'precio_usd_mensual', 'update') as se_puede_cargar,
   exists (select 1 from information_schema.columns where table_name = 'membresia_suscripciones' and column_name = 'metodo') as metodo_de_pago,
+  exists (select 1 from information_schema.columns where table_name = 'membresia_suscripciones' and column_name = 'aviso') as aviso_de_precio,
   exists (select 1 from pg_constraint where conname = 'membresia_suscripciones_estado_check' and pg_get_constraintdef(oid) like '%por_confirmar%') as estados_nuevos,
   (select is_nullable = 'YES' from information_schema.columns where table_name = 'membresia_pagos' and column_name = 'mp_payment_id') as cobros_a_mano,
   not has_table_privilege('authenticated', 'public.membresia_pagos', 'insert') as solo_servidor_anota;
