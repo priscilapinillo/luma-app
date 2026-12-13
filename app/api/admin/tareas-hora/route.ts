@@ -6,6 +6,7 @@ import { revisarIntentosPendientes } from '@/lib/pagosLuma'
 import { enviarAviso } from '@/lib/push'
 import { eventoLoops, sincronizarLoops } from '@/lib/loops'
 import { fechaLarga, diasCalendario, nombrePlan } from '@/lib/textoPlan'
+import { rutaPropia } from '@/lib/galeria'
 
 // Tareas de cada hora (las dispara Netlify con la clave secreta del servidor):
 // 1) revisa con Mercado Pago unos pocos planes de Luma (primero los que están por renovarse)
@@ -168,6 +169,13 @@ export async function POST(req: NextRequest) {
       // cuadernos para crear un curso: misma papelera de 30 días (si la tabla todavía no existe, no pasa nada)
       const { data: cuadernosViejos } = await s.from('luma_cursos_cuaderno').delete().not('borrada_en', 'is', null).lt('borrada_en', hace30).select('id')
       if (cuadernosViejos?.length) resultado.cuadernosBorrados = cuadernosViejos.length
+      // artículos del blog: misma papelera, y también se borran sus portadas
+      const { data: articulosViejos } = await s.from('articulos').delete().not('borrada_en', 'is', null).lt('borrada_en', hace30).select('user_id, pub_portada, portada:datos->>portada')
+      if (articulosViejos?.length) {
+        resultado.articulosBorrados = articulosViejos.length
+        const fotos = (articulosViejos as { user_id: string; pub_portada: string | null; portada: string | null }[]).flatMap(a => [a.pub_portada, a.portada].map(u => u ? rutaPropia(u, a.user_id) : null)).filter((r): r is string => !!r)
+        if (fotos.length) await s.storage.from('avatars').remove([...new Set(fotos)])
+      }
     }
   } catch (e) { console.error('tareas-hora: Altar', e) }
 

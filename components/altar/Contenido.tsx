@@ -28,6 +28,7 @@ import { useRouter } from 'next/navigation'
 import { ChevronLeft, ChevronRight, Plus, Copy, Trash2, Check, X, FileText, Star, Search, Settings2, CalendarPlus, Quote, Archive, RotateCcw, GripVertical, Compass } from 'lucide-react'
 import { createClient } from '@/lib/supabase'
 import { toast } from '@/components/ToastProvider'
+import ListaArticulos from '@/components/altar/ListaArticulos'
 import { PlanAltar } from './PlanAltar'
 import HojaInferior from '@/components/HojaInferior'
 import Link from 'next/link'
@@ -47,7 +48,7 @@ const DIAS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom']
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
 const deFecha = (s: string) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d) }
 const nombreDia = (s: string) => `${DIAS[(deFecha(s).getDay() + 6) % 7]} ${deFecha(s).getDate()} de ${MESES[deFecha(s).getMonth()]}`
-type Pestana = 'calendario' | 'banco' | 'ganchos'
+type Pestana = 'calendario' | 'banco' | 'ganchos' | 'articulos'
 
 export default function Contenido({ datos, cambiar, soloLectura, limitePiezas, onLimite }: {
   datos: unknown; cambiar: (d: DatosContenido, grupo?: string) => void; soloLectura: boolean; limitePiezas: number; onLimite: () => void
@@ -56,12 +57,13 @@ export default function Contenido({ datos, cambiar, soloLectura, limitePiezas, o
   const set = (nd: DatosContenido, grupo?: string) => cambiar(nd, grupo)
   const editar = (id: string, c: Partial<PiezaContenido>, grupo?: string) => set({ ...d, items: d.items.map(i => i.id === id ? { ...i, ...c } : i) }, grupo)
 
-  const [pestana, setPestanaE] = useState<Pestana>(() => { const p = leer('luma-contenido-pestana'); return p === 'banco' || p === 'ganchos' ? p : 'calendario' })
+  const [pestanaE, setPestanaE] = useState<Pestana>(() => { const p = leer('luma-contenido-pestana'); return p === 'banco' || p === 'ganchos' || p === 'articulos' ? p : 'calendario' })
   const setPestana = (p: Pestana) => { setPestanaE(p); try { localStorage.setItem('luma-contenido-pestana', p) } catch {} }
   // Pilares = parte de la estrategia, solo Premium (plan maestro 3.5). En Básico no se muestran ni se eligen;
   // si una cuenta bajó de Premium, los pilares guardados NO se borran: quedan en los datos y vuelven si sube.
   const { nivel } = useContext(PlanAltar)
   const premium = nivel === 'premium'
+  const pestana: Pestana = pestanaE === 'articulos' && !premium ? 'calendario' : pestanaE // el blog es Premium
   const [pilarFiltroE, setPilarFiltro] = useState<string | null>(null)
   const pilarFiltro = premium ? pilarFiltroE : null
   const [extra, setExtra] = useState<Pick<Filtro, 'embudo' | 'tipo' | 'canal'>>({})
@@ -115,10 +117,11 @@ export default function Contenido({ datos, cambiar, soloLectura, limitePiezas, o
           {([['calendario', 'Calendario', d.items.filter(i => i.fecha).length], ['banco', 'Banco de ideas', d.items.length], ['ganchos', 'Ganchos', d.ganchos.length]] as const).map(([id, n, c]) => (
             <button key={id} role="tab" aria-selected={pestana === id} className="al-tab" onClick={() => setPestana(id)}>{n} <span style={{ color: 'var(--al-acento)' }}>{c}</span></button>
           ))}
+          {premium && <button role="tab" aria-selected={pestana === 'articulos'} className="al-tab" onClick={() => setPestana('articulos')}>Artículos</button>}
         </div>
 
         {/* franja de pilares: chips que filtran + editar (solo Premium) */}
-        {premium && <div className="co-franja">
+        {premium && pestana !== 'articulos' && <div className="co-franja">
           <span className="co-mini-titulo">Tus pilares</span>
           {activos.length === 0 && <span style={{ fontWeight: 700, fontSize: 14, color: 'var(--al-texto2)' }}>Todavía no tenés pilares: son los 3 a 5 temas de los que hablás siempre.</span>}
           {activos.map(p => {
@@ -137,7 +140,7 @@ export default function Contenido({ datos, cambiar, soloLectura, limitePiezas, o
           </span>
         </div>}
 
-        {pestana !== 'ganchos' && (
+        {pestana !== 'ganchos' && pestana !== 'articulos' && (
           <div className="co-filtros" role="group" aria-label="Filtros">
             <span className="co-mini-titulo">Filtrar</span>
             <select className="al-campo co-chico" value={extra.embudo || ''} onChange={e => setExtra({ ...extra, embudo: (e.target.value || null) as Embudo | null })} aria-label="Filtrar por embudo">
@@ -159,6 +162,7 @@ export default function Contenido({ datos, cambiar, soloLectura, limitePiezas, o
         </>}
         {pestana === 'banco' && <Banco visibles={visibles} d={d} soloLectura={soloLectura} abrir={setAbierta} duplicar={duplicar} nuevaPieza={nuevaPieza}/>}
         {pestana === 'ganchos' && <Ganchos d={d} set={set} soloLectura={soloLectura} pilarFiltro={pilarFiltro} premium={premium}/>}
+        {pestana === 'articulos' && <ListaArticulos/>}
       </div>
 
       {abierta && d.items.some(i => i.id === abierta) && (

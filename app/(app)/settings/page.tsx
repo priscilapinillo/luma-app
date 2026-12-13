@@ -75,7 +75,7 @@ type Perfil = {
   video_presentacion: string
   logo_url: string; sobre_mi_medio: MedioSobreMi; sobre_mi_fotos: FotoSobreMi[]
   orden_secciones: IdOrdenable[]
-  secciones: { sobre_mi: boolean; testimonios: boolean; faq: boolean; disponibilidad: boolean }
+  secciones: { sobre_mi: boolean; testimonios: boolean; faq: boolean; disponibilidad: boolean; blog?: boolean }
   faq: { pregunta: string; respuesta: string }[]
   mp_access_token: string
   mp_activo: boolean
@@ -159,6 +159,7 @@ export default function AjustesPage() {
   const [tab, setTab] = useState<Tab>('pagina')
   const [loading, setLoading] = useState(true)
   const [errorCarga, setErrorCarga] = useState(false)
+  const [articulosPub, setArticulosPub] = useState(0) // artículos publicados (solo para avisar si la sección Blog está vacía)
   const [misCursos, setMisCursos] = useState<{ titulo: string; slug: string }[]>([])
   const [subiendoDestacado, setSubiendoDestacado] = useState(false)
   useEffect(() => { cargarDatos() }, [])
@@ -448,6 +449,10 @@ export default function AjustesPage() {
         const { data: cursosPropios } = await supabase.from('courses').select('titulo,slug').eq('user_id', user.id).eq('estado', 'publicado')
         if (cursosPropios) setMisCursos(cursosPropios)
       } catch (e) { console.error('Error cargando cursos:', e) }
+      try {
+        const { count } = await supabase.from('articulos').select('id', { count: 'exact', head: true }).eq('estado', 'publicado')
+        setArticulosPub(count || 0)
+      } catch {}
 
       // ¿este celular tiene los avisos activados? (permiso + registro en este dispositivo + registro en la cuenta)
       try {
@@ -848,13 +853,15 @@ export default function AjustesPage() {
   }
 
   // qué secciones están prendidas y con datos (la misma regla que usa la página pública para mostrarlas)
-  const cambiarSeccion = (k: 'sobre_mi' | 'testimonios' | 'faq') => (v: boolean) => setPerfil(prev => ({ ...prev, secciones: { ...prev.secciones, [k]: v } }))
+  const cambiarSeccion = (k: 'sobre_mi' | 'testimonios' | 'faq' | 'blog') => (v: boolean) => setPerfil(prev => ({ ...prev, secciones: { ...prev.secciones, [k]: v } }))
   const tieneAccion = (b: { accion: string; url: string; curso_slug: string }) => b.accion === 'whatsapp' ? !!perfil.whatsapp : b.accion === 'curso' ? misCursos.some(c => c.slug === b.curso_slug) : !!b.url
   const estadoSecciones = {
     como_funciona: { activa: perfil.como_funciona.mostrar, completa: perfil.como_funciona.pasos.some(p => p.trim()), alCambiar: (v: boolean) => setPerfil(prev => ({ ...prev, como_funciona: { ...prev.como_funciona, mostrar: v } })) },
     destacado: { activa: perfil.destacado.activa, completa: !!perfil.destacado.titulo.trim() && tieneAccion(perfil.destacado), alCambiar: (v: boolean) => setPerfil(prev => ({ ...prev, destacado: { ...prev.destacado, activa: v } })) },
     reservas: { activa: true, completa: true },
     sobre_mi: { activa: perfil.secciones.sobre_mi, completa: !!perfil.bio.trim() || perfil.valores.some(v => (v.name || '').trim()) || (perfil.sobre_mi_medio === 'fotos' ? perfil.sobre_mi_fotos.length > 0 : !!idYouTube(perfil.video_presentacion)), alCambiar: cambiarSeccion('sobre_mi') },
+    // sin el dato guardado cuenta como prendida: el blog aparece solo al publicar el primer artículo
+    blog: { activa: perfil.secciones.blog !== false, completa: articulosPub > 0, alCambiar: cambiarSeccion('blog') },
     anuncio: { activa: perfil.anuncio.activa, completa: !!perfil.anuncio.titulo.trim() && new Date(perfil.anuncio.fecha || 0).getTime() > ahoraRef, alCambiar: (v: boolean) => setPerfil(prev => ({ ...prev, anuncio: { ...prev.anuncio, activa: v } })) },
     // los audios se cargan aparte: acá no se sabe si hay, así que no se marca como incompleta
     testimonios: { activa: perfil.secciones.testimonios, completa: true, alCambiar: cambiarSeccion('testimonios') },
@@ -1423,6 +1430,12 @@ export default function AjustesPage() {
                 )}
               </SeccionCard>
 
+              {/* Blog: se escribe en el Altar; acá solo se prende o apaga */}
+              <SeccionCard id="blog" activa={perfil.secciones.blog !== false} alCambiar={cambiarSeccion('blog')}>
+                <div className="pr-aviso">{suscripcion && calcularAcceso(suscripcion) !== 'premium' ? <>El blog es de Premium. <a href="/suscripcion" style={{color:'inherit',fontWeight:800}}>Ver Premium</a></>
+                  : <>{articulosPub ? `Tenés ${articulosPub} ${articulosPub === 1 ? 'artículo publicado' : 'artículos publicados'}.` : 'Todavía no publicaste ningún artículo: hasta entonces, esta sección no se ve.'} <button type="button" onClick={() => { try { localStorage.setItem('luma-contenido-pestana', 'articulos') } catch {}; window.location.href = '/altar/contenido' }}>{articulosPub ? 'Ver mis artículos' : 'Escribir el primero'}</button></>}</div>
+              </SeccionCard>
+
               {/* Testimonios */}
               <SeccionCard id="testimonios" activa={perfil.secciones.testimonios} alCambiar={v => setPerfil({...perfil, secciones: {...perfil.secciones, testimonios: v}})}>
                     <TestimoniosAudio nivel={suscripcion ? calcularAcceso(suscripcion) : null} servicios={serviciosActivos}/>
@@ -1913,7 +1926,7 @@ export default function AjustesPage() {
                     onChange={e => setPerfil({...perfil, slug: limpiarSlug(e.target.value, true)})}
                     onBlur={() => { if (perfil.slug === slugGuardadoRef.current) return; const s = limpiarSlug(perfil.slug); if (s !== perfil.slug) setPerfil(prev => ({...prev, slug: s})) }}/>
                 </div>
-                <div className="field-hint">Solo letras minúsculas, números y guiones. Si la cambiás, el link viejo deja de funcionar.</div>
+                <div className="field-hint">Solo letras minúsculas, números y guiones. Si la cambiás, el link viejo deja de funcionar, y también los links de tus cursos y artículos.</div>
                 {!perfil.slug && limpiarSlug(perfil.nombre_profesional) && (
                   <button type="button" className="pr-btn sec" style={{marginTop:'8px',alignSelf:'flex-start'}}
                     onClick={() => setPerfil({...perfil, slug: limpiarSlug(perfil.nombre_profesional)})}>

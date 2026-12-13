@@ -22,7 +22,7 @@ type Props = { orden: IdOrdenable[]; estado: Record<IdOrdenable, EstadoSeccion>;
 const quieto = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 const CURVA = 'cubic-bezier(.2,.9,.25,1)'
 // alto de cada bloque en el mini mapa, parecido a lo que ocupa de verdad
-const ALTO: Record<IdOrdenable, number> = { como_funciona: 9, destacado: 17, reservas: 32, sobre_mi: 21, anuncio: 14, testimonios: 15, faq: 12 }
+const ALTO: Record<IdOrdenable, number> = { como_funciona: 9, destacado: 17, reservas: 32, sobre_mi: 21, blog: 17, anuncio: 14, testimonios: 15, faq: 12 }
 
 export default function OrdenSecciones({ orden, estado, alOrdenar, alVer, viendo, irA }: Props) {
   const raiz = useRef<HTMLDivElement>(null)

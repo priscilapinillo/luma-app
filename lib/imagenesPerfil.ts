@@ -1,4 +1,4 @@
-// Subir y borrar imágenes del perfil (logo y fotos de "Sobre mí") en el depósito público "avatars", carpeta de la cuenta.
+// Subir y borrar imágenes del perfil (logo, fotos de "Sobre mí" y portadas del blog) en el depósito público "avatars", carpeta de la cuenta.
 // QUÉ HACE: prepara la imagen en el celular (más liviana), la sube con nombre nuevo y devuelve el link público.
 // CÓMO SE PUEDE ROMPER Y CÓMO SE EVITA: no es una imagen, HEIC que el navegador no abre o archivo roto → mensaje claro ·
 // pesa demasiado → avisa el tope · sin internet o sesión vencida → mensaje con salida y no cambia nada · se corta a la mitad →
@@ -28,7 +28,7 @@ async function prepararLogo(file: File): Promise<Blob> {
   return blob
 }
 
-export async function subirImagenPerfil(file: File, tipo: 'logo' | 'galeria'): Promise<string> {
+export async function subirImagenPerfil(file: File, tipo: 'logo' | 'galeria' | 'articulo'): Promise<string> {
   if (typeof navigator !== 'undefined' && navigator.onLine === false) throw new Error('Estás sin conexión. Probá de nuevo cuando vuelva internet.')
   let blob: Blob
   if (tipo === 'logo') blob = await prepararLogo(file)

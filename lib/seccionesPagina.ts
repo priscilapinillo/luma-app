@@ -1,5 +1,5 @@
 // Registro de las secciones de la página de reservas: un solo lugar para nombre, descripción y color fijo (idea 3).
-// El orden y el mini mapa (idea 11) también van a salir de acá. Blog y Membresía ya tienen su color reservado.
+// El orden y el mini mapa (idea 11) también salen de acá. Membresía ya tiene su color reservado.
 // CÓMO SE PUEDE ROMPER Y CÓMO SE EVITA: dos vecinas del mismo color → cada sección tiene un color que no usa ninguna otra,
 // así nunca se repiten, estén en el orden que estén (lo cuida un test) · modo oscuro → el color se mezcla con el fondo de la
 // tarjeta, no se pinta pleno, y los textos siguen siendo los del panel · sección desconocida → no existe en el tipo.
@@ -14,7 +14,7 @@ export const SECCIONES: Record<IdSeccion, { nombre: string; desc: string; color:
   destacado: { nombre: 'Servicio destacado', desc: 'Arriba de todo en tu página: tu puerta de entrada', color: '#7C4F73' },
   anuncio: { nombre: 'Anuncio con cuenta regresiva', desc: 'Para algo que se viene. Se oculta solo cuando llega la fecha', color: '#C7764F' },
   reservas: { nombre: 'Reservas', desc: 'Tus servicios, cursos y links', color: '#27344A' },
-  blog: { nombre: 'Blog', desc: 'Tus artículos', color: '#7F9A78' },
+  blog: { nombre: 'Blog', desc: 'Tus 2 últimos artículos y un «Ver más»', color: '#7F9A78' },
   membresia: { nombre: 'Membresía', desc: 'Tu comunidad', color: '#B0557A' },
 }
 
@@ -25,7 +25,7 @@ export const SECCIONES: Record<IdSeccion, { nombre: string; desc: string; color:
 // después de su vecina de arriba · Reservas no está en la lista → se agrega: nunca puede quedar afuera · quedó igual al
 // original → se guarda vacío, así los cambios futuros de Luma también le llegan · portada y cierre → no están en la lista,
 // no se mueven · mover fuera de los bordes → no cambia nada.
-export const ORDEN_ORIGINAL = ['como_funciona', 'destacado', 'reservas', 'sobre_mi', 'anuncio', 'testimonios', 'faq'] as const
+export const ORDEN_ORIGINAL = ['como_funciona', 'destacado', 'reservas', 'sobre_mi', 'blog', 'anuncio', 'testimonios', 'faq'] as const
 export type IdOrdenable = (typeof ORDEN_ORIGINAL)[number]
 
 export function ordenValido(guardado: unknown): IdOrdenable[] {

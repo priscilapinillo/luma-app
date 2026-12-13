@@ -3,7 +3,7 @@
 //
 // QUÉ HACE
 // · SelectorAltar: tres páginas (Contenido · Pizarras y documentos · Cursos), estilo Ajustes. Son links: atrás/adelante del navegador andan.
-// · MenuCrear: botón «Crear» con menú: curso, estrategia (cuando exista), contenido, pizarra y documento. «Artículo» recién con el blog.
+// · MenuCrear: botón «Crear» con menú: curso, estrategia (cuando exista), contenido, pizarra, documento y artículo del blog.
 // · useCrearAltar: las acciones de crear, con UN solo candado para todas (no se crean dos cosas por tocar dos veces).
 //
 // CÓMO SE PUEDE ROMPER Y CÓMO SE EVITA
@@ -15,12 +15,13 @@
 import { useContext, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { Plus, ChevronDown, Lock, LayoutGrid, CalendarDays, FileText, NotebookPen, Compass, type LucideIcon } from 'lucide-react'
+import { Plus, ChevronDown, Lock, LayoutGrid, CalendarDays, FileText, Newspaper, NotebookPen, Compass, type LucideIcon } from 'lucide-react'
 import { createClient } from '@/lib/supabase'
 import { toast } from '@/components/ToastProvider'
 import { PlanAltar } from './PlanAltar'
 import { datosIniciales, mensajeAltar, NOMBRES_PLANTILLA } from '@/lib/altar'
 import { PLANTILLAS_DOC, mensajeDocumento } from '@/lib/documento'
+import { mensajeArticulo } from '@/lib/articulo'
 import { cuadernoNuevo, mensajeCuaderno } from '@/lib/cuaderno'
 
 // La estrategia de contenido (Premium): una sola por cuenta; «Crear estrategia» abre la que ya existe.
@@ -112,6 +113,12 @@ export function useCrearAltar() {
     toast('Documento creado.')
     router.push(`/altar/documento/${data.id}`)
   })
+  const crearArticulo = () => conCandado(async () => {
+    if (!premium) { toast('El blog es de Premium.', 'info'); return }
+    const { data, error } = await createClient().from('articulos').insert({ datos: { titulo: '', resumen: '', portada: '', html: '' } }).select('id').single()
+    if (error || !data) { toast(mensajeArticulo(error).texto.replace('No se pudo guardar.', 'No se pudo crear.'), 'error'); return }
+    router.push(`/altar/articulo/${data.id}`)
+  })
   const crearCurso = () => conCandado(async () => {
     if (!premium) { toast('El cuaderno para crear un curso es de Premium.', 'info'); return }
     const { data, error } = await createClient().from('luma_cursos_cuaderno').insert({ nombre: 'Mi curso', datos: cuadernoNuevo() }).select('id').single()
@@ -121,7 +128,7 @@ export function useCrearAltar() {
     router.push(`/altar/curso/${data.id}`)
   })
   const abrirEstrategia = () => { if (!premium) { toast('La estrategia de contenido es de Premium.', 'info'); return } router.push('/altar/estrategia') }
-  return { creando, premium, abrirContenido, crearPizarra, crearDocumento, crearCurso, abrirEstrategia }
+  return { creando, premium, abrirContenido, crearPizarra, crearDocumento, crearArticulo, crearCurso, abrirEstrategia }
 }
 
 export function MenuCrear() {
@@ -160,9 +167,10 @@ export function MenuCrear() {
           {item(CalendarDays, 'var(--al-suave)', 'var(--al-acento)', 'Contenido', 'Calendario, banco de ideas y ganchos', c.abrirContenido)}
           {item(LayoutGrid, 'var(--al-suave)', 'var(--al-acento)', 'Pizarra', 'Notas, cartas, links y flechas, como en una mesa', c.crearPizarra)}
           {item(FileText, '#F7ECD3', '#8A6A22', 'Documento', 'Textos largos en hojas A4, con PDF', c.crearDocumento, !c.premium)}
+          {item(Newspaper, '#F6D3D1', '#7A3436', 'Artículo', 'Para tu blog, con su propio link', c.crearArticulo, !c.premium)}
           {!c.premium && (
             <div style={{ padding: '8px 10px', margin: '4px 0 2px', borderRadius: 14, background: 'var(--al-suave)', font: '700 12.5px Nunito,sans-serif' }}>
-              Curso, Estrategia y Documento son de Premium. <Link href="/suscripcion" style={{ color: 'var(--al-acento)', fontWeight: 900 }}>Ver Premium</Link>
+              Curso, Estrategia, Documento y Artículo son de Premium. <Link href="/suscripcion" style={{ color: 'var(--al-acento)', fontWeight: 900 }}>Ver Premium</Link>
             </div>
           )}
         </div>

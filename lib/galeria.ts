@@ -44,7 +44,7 @@ export function rutaPropia(url: string, userId: string): string | null {
   if (!m || !userId) return null
   let ruta = ''
   try { ruta = decodeURIComponent(m[1]) } catch { return null }
-  return new RegExp(`^${userId.replace(/[^\w-]/g, '')}/(logo|galeria)-[\\w-]+\\.\\w+$`).test(ruta) ? ruta : null
+  return new RegExp(`^${userId.replace(/[^\w-]/g, '')}/(logo|galeria|articulo)-[\\w-]+\\.\\w+$`).test(ruta) ? ruta : null
 }
 
 // Máquina de escribir de la burbuja (ms): qué se ve en cada momento del ciclo

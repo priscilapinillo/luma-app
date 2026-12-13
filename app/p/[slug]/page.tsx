@@ -12,6 +12,8 @@ import GaleriaFotos from '@/components/publica/GaleriaFotos'
 import LogoBarra from '@/components/publica/LogoBarra'
 import { ordenValido, type IdOrdenable } from '@/lib/seccionesPagina'
 import AudioTestimonio, { type TestimonioAudio } from '@/components/AudioTestimonio'
+import TarjetasBlog from '@/components/publica/TarjetasBlog'
+import type { TarjetaArticulo } from '@/lib/articulosServidor'
 import CarruselDeslizable from '@/components/CarruselDeslizable'
 
 
@@ -25,7 +27,7 @@ type Terapeuta = {
   video_presentacion?: string | null
   logo_url?: string | null; sobre_mi_medio?: string | null; sobre_mi_fotos?: unknown
   orden_secciones?: unknown
-  secciones?: { sobre_mi: boolean; testimonios: boolean; faq: boolean; disponibilidad: boolean }
+  secciones?: { sobre_mi: boolean; testimonios: boolean; faq: boolean; disponibilidad: boolean; blog?: boolean }
   faq?: { pregunta: string; respuesta: string }[]
   valores?: { icon: string; name: string; desc: string }[]
   testimonios?: { texto: string; nombre: string }[]
@@ -298,6 +300,7 @@ export default function PaginaPublica({ params }: { params: Promise<{ slug: stri
   const [ventasAbiertas, setVentasAbiertas] = useState(true)
   const [audiosTesti, setAudiosTesti] = useState<TestimonioAudio[]>([])
   const [enviandoUSD, setEnviandoUSD] = useState(false)
+  const [blog, setBlog] = useState<{ articulos: TarjetaArticulo[]; total: number }>({ articulos: [], total: 0 })
 
   const reservaRef = useRef<HTMLDivElement>(null)
   const horariosRef = useRef<HTMLDivElement>(null)
@@ -389,6 +392,8 @@ export default function PaginaPublica({ params }: { params: Promise<{ slug: stri
       if (!perfil) { setLoading(false); return }
       setTerapeuta(perfil)
       refrescarAgenda(perfil.user_id)
+      // artículos del blog: van por su cuenta, sin demorar la página (si falla, la sección no aparece)
+      fetch(`/api/articulos?slug=${encodeURIComponent(slugDecoded)}`).then(r => r.ok ? r.json() : null).then(j => { if (Array.isArray(j?.articulos)) setBlog({ articulos: j.articulos, total: j.total || 0 }) }).catch(() => {})
       try {
         const { data: { user: visitante } } = await supabase.auth.getUser()
         setEsDuena(!!visitante && visitante.id === perfil.user_id)
@@ -1348,6 +1353,16 @@ export default function PaginaPublica({ params }: { params: Promise<{ slug: stri
               </a>
             )}
           </div>
+        </section>
+    ),
+
+    // los 2 últimos artículos (Premium). Si no hay, falla la carga o la apagó, la sección no existe
+    blog: (secciones as { blog?: boolean }).blog !== false && blog.articulos.length > 0 && (
+        <section className="section">
+          <div className="section-label">Blog</div>
+          <h2 className="section-title" style={{marginBottom:'24px'}}>Para leer con calma</h2>
+          <TarjetasBlog articulos={blog.articulos} base={`/p/${terapeuta.slug}/blog`} tema={t}/>
+          {blog.total > blog.articulos.length && <div style={{textAlign:'center'}}><a className="hero-cta-secundario" href={`/p/${terapeuta.slug}/blog`} style={{display:'inline-flex',marginTop:'24px',textDecoration:'none',color:'var(--cream)',borderColor:'var(--primary)'}}>Ver más</a></div>}
         </section>
     ),
 
