@@ -35,7 +35,7 @@ export async function POST(req: NextRequest) {
           id: f.id, plan: f.plan, estado: f.estado, monto: f.monto == null ? null : Number(f.monto), moneda: f.moneda,
           acceso_hasta: f.acceso_hasta, proximo_cobro: f.proximo_cobro, cancelada_por: f.cancelada_por, desde: f.created_at,
           acceso: tieneAccesoMembresia(f.acceso_hasta, ahora),
-          metodo: esMetodoManual(f.metodo) ? f.metodo : 'mercadopago', monto_usd: f.monto_usd == null ? null : Number(f.monto_usd), aviso_pago_at: f.aviso_pago_at,
+          metodo: esMetodoManual(f.metodo) || f.metodo === 'mp_unico' ? f.metodo : 'mercadopago', monto_usd: f.monto_usd == null ? null : Number(f.monto_usd), aviso_pago_at: f.aviso_pago_at,
           nombre: `${p?.nombre || ''} ${p?.apellido || ''}`.trim() || 'Sin nombre', email: p?.email || '', celular: p?.celular || '',
         }
       })

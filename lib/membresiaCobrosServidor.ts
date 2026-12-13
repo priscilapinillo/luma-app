@@ -33,7 +33,7 @@ import { ventasAbiertas } from '@/lib/planServidor'
 import { datosMembresia, formatoPrecio, type Membresia } from '@/lib/membresia'
 import {
   precioDelPlan, mesesDelCobro, extender, descontar, pagadoHasta, estadoSegunMP, diasYaPagados, tieneAccesoMembresia,
-  DIAS_GRACIA_MEMBRESIA, type Plan, esMetodoManual, precioUsdDelPlan, hastaConPagoManual, type MetodoManual,
+  DIAS_GRACIA_MEMBRESIA, type Plan, esMetodoManual, precioUsdDelPlan, hastaConPagoManual, type MetodoManual, sinCobroAutomatico, refPagoUnico, esPlan,
 } from '@/lib/membresiaCobro'
 
 const HORAS_PENDIENTE = 24
@@ -124,8 +124,10 @@ async function darAcceso(id: string) {
 export async function revisarMembresia(susId: string): Promise<Ctx | null> {
   const ctx0 = await cargar(susId)
   if (!ctx0) return null
-  // paga a mano (transferencia, dólares, WhatsApp): el acceso depende solo de lo que confirmó la terapeuta
-  if (esMetodoManual(ctx0.f.metodo)) {
+  // paga a mano (transferencia, dólares, WhatsApp): el acceso depende solo de lo que confirmó la terapeuta.
+  // Paga a pago con Mercado Pago: se buscan sus pagos (por si cerró la pestaña antes de volver).
+  if (sinCobroAutomatico(ctx0.f.metodo)) {
+    if (ctx0.f.metodo === 'mp_unico' && ctx0.token) { await buscarPagosUnicos(ctx0); return await cargar(susId) }
     await db().from('membresia_suscripciones').update({ revisada_at: new Date().toISOString() }).eq('id', ctx0.f.id)
     await darAcceso(susId)
     return ctx0
@@ -363,8 +365,8 @@ export async function cancelarMembresia(susId: string, quien: 'miembra' | 'terap
   if (!ctx) return { ok: false, mensaje: 'No encontramos esa membresía.' }
   const { f, token } = ctx
   const s = db()
-  // paga a mano: no hay nada en Mercado Pago, solo deja de figurar como activa (sigue entrando hasta lo que pagó)
-  if (esMetodoManual(f.metodo)) {
+  // paga a mano o pago a pago: no hay suscripción en Mercado Pago, solo deja de figurar como activa (sigue entrando hasta lo que pagó)
+  if (sinCobroAutomatico(f.metodo)) {
     await s.from('membresia_suscripciones').update({ estado: 'cancelada', cancelada_por: quien }).eq('id', f.id)
     await ev(f.id, 'cancelada', { quien, metodo: f.metodo })
     if (quien === 'miembra') await enviarAviso(f.user_id, 'Una miembra canceló', `Alguien canceló ${ctx.m.nombre}. Sigue entrando hasta lo que pagó.`).catch(() => {})
@@ -449,11 +451,11 @@ export async function avisarPagoManual(membresiaId: string, userId: string, plan
   if (!ctx) return { estado: 'error', mensaje: 'No pudimos registrarte. Probá de nuevo.' }
   const f = ctx.f
   if (!f.acceso_hasta && !(await ventasAbiertas(m.user_id))) return { estado: 'no_disponible', mensaje: 'No disponible por ahora.' }
-  if (!esMetodoManual(f.metodo) && VIVAS_MP.includes(String(f.estado))) {
+  if (!sinCobroAutomatico(f.metodo) && VIVAS_MP.includes(String(f.estado))) {
     return { estado: 'tiene_mp', mensaje: 'Ya tenés el cobro automático de Mercado Pago activo: no hace falta que pagues aparte.' }
   }
   if (f.estado === 'creando' && f.creada_at && Date.now() - new Date(f.creada_at).getTime() < 120000) return { estado: 'en_proceso', mensaje: 'Estamos preparando tu pago. Esperá un momento y volvé a tocar el botón.' }
-  if (!esMetodoManual(f.metodo) && !(await soltarMercadoPago(ctx))) {
+  if (!sinCobroAutomatico(f.metodo) && !(await soltarMercadoPago(ctx))) {
     await ev(f.id, 'aviso_manual_no_se_pudo_soltar_mp')
     return { estado: 'error', mensaje: 'No pudimos cerrar tu pago anterior de Mercado Pago. Probá de nuevo en unos minutos.' }
   }
@@ -475,10 +477,10 @@ export async function confirmarPagoManual(susId: string, duenaId: string, monto:
   if (!ctx || ctx.f.user_id !== duenaId) return { ok: false, mensaje: 'No encontramos esa miembra.' }
   const f = ctx.f
   const s = db()
-  if (!esMetodoManual(f.metodo) && VIVAS_MP.includes(String(f.estado))) {
+  if (!sinCobroAutomatico(f.metodo) && VIVAS_MP.includes(String(f.estado))) {
     return { ok: false, mensaje: 'Tiene el cobro automático de Mercado Pago activo: sus cuotas se anotan solas. Si va a pagarte de otra forma, cancelá primero su cobro automático.' }
   }
-  if (!esMetodoManual(f.metodo) && !(await soltarMercadoPago(ctx))) {
+  if (!sinCobroAutomatico(f.metodo) && !(await soltarMercadoPago(ctx))) {
     return { ok: false, mensaje: 'Tenía un pago de Mercado Pago sin terminar y no pudimos cancelarlo. Probá de nuevo en unos minutos (así no se le cobra dos veces).' }
   }
   const enUSD = f.metodo === 'usd'
@@ -486,7 +488,7 @@ export async function confirmarPagoManual(susId: string, duenaId: string, monto:
   const hasta = hastaConPagoManual(f.acceso_hasta, f.gracia_usada_para, meses).toISOString()
   // solo si nadie la cambió mientras tanto (doble toque, dos pestañas)
   let q = s.from('membresia_suscripciones').update({
-    acceso_hasta: hasta, estado: 'manual', metodo: esMetodoManual(f.metodo) ? f.metodo : 'transferencia',
+    acceso_hasta: hasta, estado: 'manual', metodo: sinCobroAutomatico(f.metodo) ? f.metodo : 'transferencia',
     gracia_usada_para: null, cancelada_por: null, link: null, revisada_at: new Date().toISOString(), aviso: null,
   }).eq('id', f.id)
   q = f.acceso_hasta ? q.eq('acceso_hasta', f.acceso_hasta) : q.is('acceso_hasta', null)
@@ -509,6 +511,155 @@ export async function confirmarPagoManual(susId: string, duenaId: string, monto:
     }
   }
   return { ok: true, acceso_hasta: hasta }
+}
+
+// ── Pago a pago con Mercado Pago (acepta dinero en cuenta) ─────────────────────────────────────────
+// La suscripción automática de Mercado Pago solo cobra con tarjeta. Para quien quiere pagar con dinero en cuenta (o débito,
+// o tarjeta sin que se renueve sola): un pago único por el período (mes o año), como el pago único de los cursos.
+// QUÉ HACE: crearPagoUnico arma el link de pago (el precio sale de la base); anotarPagoUnico verifica el pago CON Mercado Pago
+// (nunca con lo que dice el navegador), lo anota UNA vez y suma el período desde lo pagado; buscarPagosUnicos encuentra los
+// pagos aunque haya cerrado la pestaña (la revisión de cada hora y Mi cuenta lo llaman).
+// CÓMO SE PUEDE ROMPER Y CÓMO SE EVITA:
+//  1 doble toque → el botón se bloquea; si igual paga dos links, son dos pagos y se suman dos períodos (pagó dos).
+//  2 vuelve dos veces con el mismo pago (recarga, atrás, dos pestañas) → el número de pago es único: se suma una sola vez.
+//  3 manda un número de pago de otra persona → se verifica que la referencia sea de SU fila; si no, no se toca nada.
+//  4 pago rechazado o pendiente (efectivo) → no da acceso; cuando se acredite, la revisión de cada hora lo encuentra.
+//  5 devolución o contracargo → se borra el pago y se resta el período.  6 tenía cobro automático andando → no (cobraría dos veces).
+//  7 la terapeuta no conectó su Mercado Pago → no se ofrece ni se arma el link.  8 cierra la pestaña → se busca después.
+//  9 paga mientras todavía tiene días → se suma desde lo pagado (no pierde días).  10 Mercado Pago no responde → mensaje claro.
+export async function crearPagoUnico(membresiaId: string, userId: string, plan: Plan, origen: string): Promise<ResultadoUnirme> {
+  const s = db()
+  const { data: fm, error: em } = await s.from('membresias').select('*').eq('id', membresiaId).maybeSingle()
+  if (em) throw em
+  if (!fm || fm.estado !== 'publicada') return { estado: 'no_disponible', mensaje: 'Esta membresía no está disponible.' }
+  const m = datosMembresia(fm)
+  if (m.user_id === userId) return { estado: 'no_disponible', mensaje: 'Es tu propia membresía: así la ven tus miembras.' }
+  const [{ data: persona }, { data: esTerapeuta }, { data: perfil }, token] = await Promise.all([
+    s.from('persons').select('id').eq('auth_user_id', userId).maybeSingle(),
+    s.from('subscriptions').select('user_id').eq('user_id', userId).maybeSingle(),
+    s.from('therapist_profiles').select('slug, nombre_profesional, moneda, mp_activo').eq('user_id', m.user_id).maybeSingle(),
+    tokenMPDeTerapeuta(m.user_id),
+  ])
+  if (esTerapeuta) return { estado: 'no_disponible', mensaje: 'Este email tiene una cuenta de terapeuta en Luma. Para unirte, usá otro email.' }
+  if (!persona) return { estado: 'sin_persona', mensaje: 'No encontramos tus datos. Recargá la página.' }
+  if (!token || !perfil?.mp_activo) return { estado: 'no_disponible', mensaje: 'El pago con Mercado Pago no está disponible. Elegí otra forma de pago.' }
+  const monto = precioDelPlan(m, m.venta.oferta, plan)
+  if (!(monto > 0)) return { estado: 'error', mensaje: plan === 'anual' ? 'Esta membresía no tiene plan anual. Elegí el mensual.' : 'Esta membresía no tiene precio. Escribile a la terapeuta.' }
+  const moneda = String(perfil.moneda || 'ARS')
+  if (!MONEDAS_MP.includes(moneda)) return { estado: 'no_disponible', mensaje: 'Mercado Pago no cobra en esta moneda. Elegí otra forma de pago.' }
+
+  let { data: fila } = await s.from('membresia_suscripciones').select('id').eq('membresia_id', m.id).eq('person_id', persona.id).maybeSingle()
+  if (!fila) {
+    if (!(await ventasAbiertas(m.user_id))) return { estado: 'no_disponible', mensaje: 'No disponible por ahora.' }
+    const { data: nueva, error } = await s.from('membresia_suscripciones')
+      .insert({ membresia_id: m.id, user_id: m.user_id, person_id: persona.id, plan, moneda, metodo: 'mp_unico' }).select('id').maybeSingle()
+    if (error && error.code !== '23505') throw error
+    fila = nueva || (await s.from('membresia_suscripciones').select('id').eq('membresia_id', m.id).eq('person_id', persona.id).maybeSingle()).data
+    if (!fila) return { estado: 'error', mensaje: 'No pudimos registrarte. Probá de nuevo.' }
+  }
+  const ctx = await cargar(fila.id)
+  if (!ctx) return { estado: 'error', mensaje: 'No pudimos registrarte. Probá de nuevo.' }
+  const f = ctx.f
+  if (!f.acceso_hasta && !(await ventasAbiertas(m.user_id))) return { estado: 'no_disponible', mensaje: 'No disponible por ahora.' }
+  if (!sinCobroAutomatico(f.metodo) && VIVAS_MP.includes(String(f.estado))) return { estado: 'tiene_mp', mensaje: 'Ya tenés el cobro automático de Mercado Pago activo: no hace falta que pagues aparte.' }
+  if (f.estado === 'creando' && f.creada_at && Date.now() - new Date(f.creada_at).getTime() < 120000) return { estado: 'en_proceso' }
+  if (!sinCobroAutomatico(f.metodo) && !(await soltarMercadoPago(ctx))) return { estado: 'error', mensaje: 'No pudimos cerrar tu pago anterior de Mercado Pago. Probá de nuevo en unos minutos.' }
+  const { error: eu } = await s.from('membresia_suscripciones').update({
+    metodo: 'mp_unico', plan, monto, moneda, aviso_pago_at: new Date().toISOString(), link: null, cancelada_por: null,
+    // al día con pagos anteriores sigue "manual"; si no, todavía no es miembra (aparece cuando entra el pago)
+    estado: f.estado === 'manual' ? 'manual' : null,
+  }).eq('id', f.id)
+  if (eu) throw eu
+  const base = origen.startsWith('https://') ? origen : 'https://lumaapp.lat'
+  const vuelta = `${base}/p/${encodeURIComponent(perfil.slug)}/membresia/${m.slug}/checkout?pago=membresia&sus=${f.id}`
+  const r = await mp(token, '/checkout/preferences', { method: 'POST', idem: `luma-memb-unico-${f.id}-${Date.now()}`, body: {
+    items: [{ title: `${m.nombre} · ${plan === 'anual' ? '1 año' : '1 mes'}`.slice(0, 120), quantity: 1, currency_id: moneda, unit_price: monto }],
+    external_reference: refPagoUnico(f.id, plan),
+    back_urls: { success: vuelta, failure: vuelta, pending: vuelta },
+    payment_methods: { excluded_payment_types: [] }, // todos: dinero en cuenta, débito, crédito
+    auto_return: 'approved', binary_mode: true,
+  } })
+  const link = r.data?.init_point
+  if (!r.ok || !link) {
+    await ev(f.id, 'pago_unico_error', { status: r.status, respuesta: r.data })
+    if (r.status === 401 || r.status === 403) await enviarAviso(m.user_id, 'Mercado Pago no está funcionando',
+      `Alguien quiso pagar ${m.nombre} y Mercado Pago rechazó tu token. Revisalo en Ajustes → Página de reservas → Cobros.`).catch(() => {})
+    return { estado: 'error', mensaje: 'Mercado Pago no pudo preparar el pago. Probá de nuevo en unos minutos.' }
+  }
+  await ev(f.id, 'pago_unico_link', { plan, monto })
+  return { estado: 'pendiente', link: String(link) }
+}
+
+type PagoMP = { id?: string | number; status?: string; external_reference?: string; transaction_amount?: number; currency_id?: string; date_approved?: string }
+
+// anota (o descuenta) UN pago único ya verificado con Mercado Pago. true = cambió algo
+async function anotarPagoUnico(ctx: Ctx, pago: PagoMP): Promise<boolean> {
+  const f = ctx.f
+  const ref = String(pago.external_reference || '')
+  const plan = ref.split(':')[2]
+  if (!pago.id || !ref.startsWith(`membresia-pago:${f.id}:`) || !esPlan(plan)) return false
+  const s = db()
+  const meses = plan === 'anual' ? 12 : 1
+  const st = String(pago.status || '')
+  if (st === 'approved') {
+    const { count } = await s.from('membresia_pagos').select('id', { count: 'exact', head: true }).eq('suscripcion_id', f.id)
+    const { error } = await s.from('membresia_pagos').insert({
+      suscripcion_id: f.id, membresia_id: f.membresia_id, user_id: f.user_id, person_id: f.person_id,
+      monto: Number(pago.transaction_amount) || 0, moneda: pago.currency_id || f.moneda, meses, tipo: (count || 0) === 0 ? 'alta' : 'renovacion',
+      mp_payment_id: String(pago.id), metodo: 'mercadopago', fecha: pago.date_approved || new Date().toISOString(),
+    })
+    if (error) { if (error.code !== '23505') await ev(f.id, 'pago_unico_no_anotado', { pago: pago.id, error: error.message }); return false } // 23505 = ya estaba
+    await moverHasta(f.id, h => hastaConPagoManual(h.acceso_hasta, h.gracia_usada_para, meses).toISOString(), { estado: 'manual', metodo: 'mp_unico', plan, aviso: null, cancelada_por: null })
+    await ev(f.id, 'pago_unico_acreditado', { pago: pago.id, monto: pago.transaction_amount, meses })
+    await enviarAviso(f.user_id, (count || 0) === 0 ? 'Nueva miembra' : 'Pago de membresía', (count || 0) === 0 ? `Alguien se unió a ${ctx.m.nombre}.` : `Una miembra pagó otro período de ${ctx.m.nombre}.`).catch(() => {})
+    return true
+  }
+  if (st === 'refunded' || st === 'charged_back') {
+    const { data: borrado } = await s.from('membresia_pagos').delete().eq('mp_payment_id', String(pago.id)).eq('suscripcion_id', f.id).select('id')
+    if (!borrado || borrado.length === 0) return false
+    await moverHasta(f.id, h => { const d = descontar(h.acceso_hasta ? new Date(h.acceso_hasta) : null, meses); return d ? d.toISOString() : null }, {})
+    await ev(f.id, st === 'refunded' ? 'pago_unico_devuelto' : 'pago_unico_contracargo', { pago: pago.id })
+    return true
+  }
+  return false
+}
+
+// cambia "pagado hasta" partiendo SIEMPRE de lo que hay en la base (si otro pedido lo cambió recién, se recalcula)
+async function moverHasta(id: string, calcular: (h: { acceso_hasta: string | null; gracia_usada_para: string | null }) => string | null, extra: Record<string, unknown>) {
+  const s = db()
+  for (let i = 0; i < 4; i++) {
+    const { data: h } = await s.from('membresia_suscripciones').select('acceso_hasta, gracia_usada_para').eq('id', id).maybeSingle()
+    if (!h) return
+    let q = s.from('membresia_suscripciones').update({ ...extra, acceso_hasta: calcular(h), gracia_usada_para: null, revisada_at: new Date().toISOString() }).eq('id', id)
+    q = h.acceso_hasta ? q.eq('acceso_hasta', h.acceso_hasta) : q.is('acceso_hasta', null)
+    const { data } = await q.select('id')
+    if (data && data.length) { await darAcceso(id); return }
+  }
+  await ev(id, 'mover_hasta_sin_lograr')
+}
+
+// volvió de Mercado Pago con un número de pago: se le pregunta a Mercado Pago por ESE pago
+export async function confirmarPagoUnico(susId: string, paymentId: string): Promise<{ ok: boolean; acceso: boolean; motivo?: string }> {
+  const ctx = await cargar(susId)
+  if (!ctx || !ctx.token) return { ok: false, acceso: false, motivo: 'no_disponible' }
+  const r = await mp(ctx.token, `/v1/payments/${encodeURIComponent(paymentId)}`)
+  if (!r.ok) return { ok: false, acceso: false, motivo: 'pago_no_encontrado' }
+  const pago = r.data as PagoMP
+  if (!String(pago.external_reference || '').startsWith(`membresia-pago:${susId}:`)) return { ok: false, acceso: false, motivo: 'pago_no_valido' }
+  await anotarPagoUnico(ctx, pago)
+  const { data: h } = await db().from('membresia_suscripciones').select('acceso_hasta').eq('id', susId).maybeSingle()
+  return { ok: pago.status === 'approved', acceso: tieneAccesoMembresia(h?.acceso_hasta), motivo: pago.status === 'approved' ? undefined : String(pago.status || '') }
+}
+
+// busca sus pagos únicos en Mercado Pago (por si cerró la pestaña, pagó en efectivo o le devolvieron)
+async function buscarPagosUnicos(ctx: Ctx) {
+  for (const plan of ['mensual', 'anual'] as const) {
+    const r = await mp(ctx.token!, `/v1/payments/search?external_reference=${encodeURIComponent(refPagoUnico(ctx.f.id, plan))}&sort=date_created&criteria=desc&limit=30`)
+    if (!r.ok) { await ev(ctx.f.id, 'pago_unico_buscar_error', { status: r.status }); continue }
+    for (const p of (r.data?.results || []) as PagoMP[]) await anotarPagoUnico(ctx, p)
+  }
+  await db().from('membresia_suscripciones').update({ revisada_at: new Date().toISOString() }).eq('id', ctx.f.id)
+  await darAcceso(ctx.f.id)
 }
 
 // ── Cambio de precio (igual que en los cursos mensuales) ──────────────────────────────────────────
@@ -550,7 +701,7 @@ export async function aplicarPrecioNuevo(membresiaId: string, duenaId: string, p
     const ctx = await cargar(id)
     if (!ctx) { fallidas++; continue }
     const f = ctx.f
-    const manual = esMetodoManual(f.metodo)
+    const manual = sinCobroAutomatico(f.metodo)
     const usdCambia = manual && f.metodo === 'usd' && nuevoUsd > 0 && Number(f.monto_usd) !== nuevoUsd
     if (Number(f.monto) === nuevo && !usdCambia) continue // ya tiene el precio nuevo
     const precioTexto = f.metodo === 'usd' && nuevoUsd > 0 ? `USD ${nuevoUsd}` : formatoPrecio(nuevo, moneda)

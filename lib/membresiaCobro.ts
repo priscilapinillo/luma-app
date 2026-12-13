@@ -23,11 +23,16 @@ export const ESTADOS_VIVOS_MEMBRESIA = ['creando', 'pendiente', 'esperando_cobro
 export const esPlan = (v: unknown): v is Plan => v === 'mensual' || v === 'anual'
 
 // cómo paga: Mercado Pago automático, o a mano (transferencia, dólares o coordinando por WhatsApp) y la terapeuta lo confirma
-export type Metodo = 'mercadopago' | 'transferencia' | 'usd' | 'whatsapp'
+// 'mp_unico': paga cada período con Mercado Pago a mano (acepta dinero en cuenta), sin cobro automático
+export type Metodo = 'mercadopago' | 'transferencia' | 'usd' | 'whatsapp' | 'mp_unico'
 export type MetodoManual = Exclude<Metodo, 'mercadopago'>
 export const esMetodoManual = (v: unknown): v is MetodoManual => v === 'transferencia' || v === 'usd' || v === 'whatsapp'
 // 'por_confirmar': avisó que pagó y la terapeuta todavía no lo confirmó · 'manual': al día con un pago que confirmó la terapeuta
 export const ESTADOS_MANUALES = ['por_confirmar', 'manual']
+// sin suscripción en Mercado Pago (no hay nada que cancelar ni preguntarle a una suscripción): a mano o pago a pago
+export const sinCobroAutomatico = (v: unknown): boolean => esMetodoManual(v) || v === 'mp_unico'
+// referencia de un pago único de membresía en Mercado Pago (así se encuentra aunque cierre la pestaña)
+export const refPagoUnico = (susId: string, plan: Plan) => `membresia-pago:${susId}:${plan}`
 
 // precio en dólares del plan (0 = ese plan no se puede pagar en dólares). Las ofertas son en la moneda de la página, no en USD.
 export function precioUsdDelPlan(m: Pick<Membresia, 'precio_usd_mensual' | 'precio_usd_anual'>, plan: Plan): number {
@@ -133,6 +138,6 @@ export function resumenMiembra(s: { estado: string | null; plan: string; acceso_
     estado: s.estado, plan: s.plan === 'anual' ? 'anual' : 'mensual', acceso: tieneAccesoMembresia(s.acceso_hasta, ahora),
     acceso_hasta: s.acceso_hasta, proximo_cobro: s.proximo_cobro, link: s.estado === 'pendiente' ? s.link : null,
     monto: s.monto == null ? null : Number(s.monto), moneda: s.moneda,
-    metodo: esMetodoManual(s.metodo) ? s.metodo : 'mercadopago',
+    metodo: esMetodoManual(s.metodo) || s.metodo === 'mp_unico' ? s.metodo as Metodo : 'mercadopago',
   }
 }

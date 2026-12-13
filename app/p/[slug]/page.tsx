@@ -299,6 +299,8 @@ export default function PaginaPublica({ params }: { params: Promise<{ slug: stri
   const [cuponError, setCuponError] = useState('')
   const [validandoCupon, setValidandoCupon] = useState(false)
   const [ventasAbiertas, setVentasAbiertas] = useState(true)
+  // ¿Mercado Pago listo? (prendido y con token). null = todavía no se sabe
+  const [mpListo, setMpListo] = useState<boolean | null>(null)
   const [audiosTesti, setAudiosTesti] = useState<TestimonioAudio[]>([])
   const [enviandoUSD, setEnviandoUSD] = useState(false)
   const [blog, setBlog] = useState<{ articulos: TarjetaArticulo[]; total: number }>({ articulos: [], total: 0 })
@@ -406,7 +408,7 @@ export default function PaginaPublica({ params }: { params: Promise<{ slug: stri
       // ¿puede tomar reservas? (si falla la consulta, seguimos mostrando la página: nunca cortamos por un error)
       try {
         const r = await fetch(`/api/pagina-disponible?slug=${encodeURIComponent(slugDecoded)}`, { cache: 'no-store' })
-        if (r.ok) { const j = await r.json(); if (j && j.disponible === false) setDisponible(false); if (j && j.ventas === false) setVentasAbiertas(false) }
+        if (r.ok) { const j = await r.json(); if (j && j.disponible === false) setDisponible(false); if (j && j.ventas === false) setVentasAbiertas(false); if (typeof j?.mp === 'boolean') setMpListo(j.mp) }
       } catch {}
       const [{ data: servs }, { data: disp }, { data: sess }, { data: blocks }, { data: cursosData }] = await Promise.all([
         supabase.from('services').select('*').eq('user_id', perfil.user_id).eq('activo', true),
@@ -723,7 +725,8 @@ export default function PaginaPublica({ params }: { params: Promise<{ slug: stri
   const isLuna = (terapeuta?.template || 'luna') === 'luna'
   const hayUSD = !!(terapeuta?.usd_link || terapeuta?.usd_cuenta || terapeuta?.usd_usdt)
   const mostrarTransferencia = !!(terapeuta?.acepta_transferencia && terapeuta?.alias_pago)
-  const mostrarMP = !!terapeuta?.mp_activo
+  // Mercado Pago solo si está prendido Y con el token conectado (si el servidor no pudo decirlo, se usa el interruptor)
+  const mostrarMP = !!terapeuta?.mp_activo && mpListo !== false
   const requierePago = (terapeuta?.tipo_pago === 'sena' || terapeuta?.tipo_pago === 'completo') && (mostrarMP || mostrarTransferencia)
   const formularioListo = !!(form.nombre.trim() && form.whatsapp.trim())
 

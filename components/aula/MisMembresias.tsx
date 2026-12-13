@@ -21,7 +21,7 @@ export type MiMembresia = {
   acceso_hasta: string | null; proximo_cobro: string | null; link: string | null
   nombre: string; autora: string; url: string | null; checkout: string | null; whatsapp: string | null; mail: string | null
   // paga a mano (transferencia, dólares, WhatsApp): como en los cursos mensuales, renueva mandando el comprobante
-  metodo?: 'mercadopago' | 'transferencia' | 'usd' | 'whatsapp'
+  metodo?: 'mercadopago' | 'transferencia' | 'usd' | 'whatsapp' | 'mp_unico' // mp_unico: paga cada período con Mercado Pago (dinero en cuenta)
   pago?: { whatsapp: string | null; alias: string | null; cbu: string | null; titular: string | null; banco: string | null } | null
   aviso?: string | null // la terapeuta cambió el precio: desde cuándo y cuánto
 }
@@ -45,7 +45,7 @@ function texto(m: MiMembresia): string {
   if (m.estado === 'manual') {
     if (!m.acceso) return 'Tu acceso venció. Renová para volver a entrar: tu progreso quedó guardado.'
     const d = quedan(m.acceso_hasta)
-    if (venceManual(m)) return `Tu acceso vence ${d !== null && d <= 0 ? 'hoy' : d === 1 ? 'mañana' : `en ${d} días`} (${dia(m.acceso_hasta)}). Renová por transferencia para no perder el acceso.`
+    if (venceManual(m)) return `Tu acceso vence ${d !== null && d <= 0 ? 'hoy' : d === 1 ? 'mañana' : `en ${d} días`} (${dia(m.acceso_hasta)}). Renová ${m.metodo === 'mp_unico' ? 'con Mercado Pago' : m.metodo === 'usd' ? 'tu pago en dólares' : 'por transferencia'} para no perder el acceso.`
     return `Al día · entrás hasta el ${dia(m.acceso_hasta)}`
   }
   if (m.estado === 'activa' || (m.estado === 'esperando_cobro' && m.acceso)) return `Al día${m.proximo_cobro ? ` · próximo cobro el ${dia(m.proximo_cobro)}` : ''}`
@@ -124,6 +124,7 @@ export default function MisMembresias({ onCargar }: { onCargar?: (l: MiMembresia
               {renovarAMano && (m.pago?.alias || m.pago?.cbu) && <button type="button" className="mm-b" aria-expanded={datosAbiertos === m.id} onClick={() => setDatosAbiertos(datosAbiertos === m.id ? null : m.id)}>Ver datos de pago</button>}
               {renovarAMano && tel && <a className="mm-b lleno" href={`https://wa.me/${tel}?text=${encodeURIComponent(m.estado === 'por_confirmar' && !m.acceso ? `Hola! Te paso el comprobante de mi pago de "${m.nombre}".` : `Hola! Te paso el comprobante del próximo ${m.plan === 'anual' ? 'año' : 'mes'} de "${m.nombre}" para renovar mi acceso.`)}`} target="_blank" rel="noopener noreferrer">Enviar comprobante</a>}
               {(m.estado === 'rechazada' || (!viva && m.estado !== null && m.estado !== 'por_confirmar') || (m.estado === 'manual' && !m.acceso)) && m.checkout && <a className="mm-b lleno" href={m.checkout}>{m.estado === 'rechazada' ? 'Probar con otra tarjeta' : 'Volver a unirme'}</a>}
+              {m.metodo === 'mp_unico' && venceManual(m) && m.checkout && <a className="mm-b lleno" href={m.checkout}>Renovar con Mercado Pago</a>}
               {viva && <button type="button" className="mm-b suave" onClick={() => setCancelar(m)}>Cancelar</button>}
             </div>
             {datosAbiertos === m.id && m.pago && (

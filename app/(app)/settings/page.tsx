@@ -1824,6 +1824,11 @@ export default function AjustesPage() {
           onChange={e => setPerfil({...perfil, mp_access_token: e.target.value})}
           style={{padding:'9px 11px',borderRadius:'10px',border:'0.5px solid var(--border)',fontSize:'13px',fontFamily:'inherit',color:'var(--text-primary)',background:'var(--bg-input)',outline:'none',width:'100%'}}/>
         <div className="field-hint">Se guarda en un lugar privado: solo vos y el sistema de cobros lo pueden usar. Nunca lo compartás con nadie.</div>
+        {!(perfil.mp_access_token || '').trim() && (
+          <div role="status" style={{marginTop:'8px',padding:'9px 12px',borderRadius:'10px',background:'var(--pink-light)',border:'1px solid var(--rosa-viejo)',color:'var(--l-ro)',fontSize:'12.5px',lineHeight:1.5}}>
+            Falta tu Access Token. Mientras no lo cargues, tus consultantes no ven la opción de Mercado Pago.
+          </div>
+        )}
       </div>
     )}
 

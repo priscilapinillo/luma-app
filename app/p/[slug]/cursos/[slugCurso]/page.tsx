@@ -127,6 +127,8 @@ export default function CursoPublicoPage() {
   const [previewVideo, setPreviewVideo] = useState<string | null>(null)
   const [archivos, setArchivos] = useState<ArchivoPublico[]>([])
   const [ventasAbiertas, setVentasAbiertas] = useState(true)
+  // ¿Mercado Pago listo? (prendido y con token). null = todavía no se sabe
+  const [mpListo, setMpListo] = useState<boolean | null>(null)
   const programaRef = useRef<HTMLDivElement | null>(null)
   const [cuponLink, setCuponLink] = useState('')
   const [cupon, setCupon] = useState<null | { codigo: string; porcentaje: number; precioFinal: number; precioFinalUsd: number; meses: string | null }>(null)
@@ -164,7 +166,7 @@ export default function CursoPublicoPage() {
       // ¿puede vender? (si bajó a Básico, sus cursos y descargables están en pausa). Ante la duda, sí: el servidor revisa igual.
       try {
         const r = await fetch(`/api/pagina-disponible?slug=${encodeURIComponent(slug)}`, { cache: 'no-store' })
-        if (r.ok) { const j = await r.json(); if (j?.ventas === false || j?.disponible === false) setVentasAbiertas(false) }
+        if (r.ok) { const j = await r.json(); if (j?.ventas === false || j?.disponible === false) setVentasAbiertas(false); if (typeof j?.mp === 'boolean') setMpListo(j.mp) }
       } catch {}
       // descargable: sus archivos (solo nombre, tipo y tamaño; nunca el archivo)
       if (cursoData.tipo === 'descargable') {
@@ -211,7 +213,7 @@ export default function CursoPublicoPage() {
   const t = temaPagina(terapeuta?.template, terapeuta?.template_modo, terapeuta?.fondo_estilo)
   const totalLecciones = modulos.reduce((acc, m) => acc + (m.lecciones?.length || 0), 0)
   const esOferta = curso?.precio_original && curso.precio_original > curso.precio
-  const tieneMP = !!terapeuta?.mp_activo
+  const tieneMP = !!terapeuta?.mp_activo && mpListo !== false // sin token conectado no se ofrece
   const tieneTransferencia = !!(terapeuta?.acepta_transferencia && terapeuta?.alias_pago)
   // se puede pagar en dólares: el curso tiene precio en USD y la terapeuta configuró cómo cobrarlos
   const tieneUSD = Number(curso?.precio_usd) > 0 && !!(terapeuta?.usd_link || terapeuta?.usd_cuenta || terapeuta?.usd_usdt)

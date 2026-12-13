@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { membresiaPublica } from '@/lib/membresiasServidor'
 import { precioDelPlan, precioUsdDelPlan } from '@/lib/membresiaCobro'
-import { MONEDAS_MP } from '@/lib/suscripciones'
+import { MONEDAS_MP, db } from '@/lib/suscripciones'
 
 // Lo que necesita el checkout (el mismo de los cursos) para cobrar una membresía publicada.
 // GET ?slug=<página>&m=<membresía> → {id, nombre, user_id, planes:{mensual, anual}, mpAutomatico}
@@ -17,6 +17,10 @@ export async function GET(req: NextRequest) {
     const r = await membresiaPublica(slug, slugM)
     if (!r) return NextResponse.json({ error: 'No existe.' }, { status: 404 })
     const { m, perfil } = r
+    const [{ data: tp }, { data: cred }] = await Promise.all([
+      db().from('therapist_profiles').select('mp_activo').eq('user_id', m.user_id).maybeSingle(),
+      db().from('mp_credenciales').select('user_id').eq('user_id', m.user_id).maybeSingle(),
+    ])
     const plan = (p: 'mensual' | 'anual') => ({
       precio: precioDelPlan(m, m.venta.oferta, p),
       normal: p === 'anual' ? Number(m.precio_anual) || 0 : Number(m.precio_mensual) || 0,
@@ -29,6 +33,8 @@ export async function GET(req: NextRequest) {
       planes: { mensual: plan('mensual'), anual: anual.precio > 0 ? anual : null },
       // Mercado Pago cobra solo cada mes únicamente en estas monedas; si no, se ofrecen los pagos a mano
       mpAutomatico: MONEDAS_MP.includes(String(perfil.moneda || 'ARS')),
+      // Mercado Pago listo: prendido Y con token conectado (si no, no se ofrece: el pago fallaría)
+      mpListo: !!tp?.mp_activo && !!cred,
       reembolsos: m.venta.reembolsos || '',
     }, { headers: { 'Cache-Control': 'no-store' } })
   } catch (err) {

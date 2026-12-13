@@ -88,6 +88,8 @@ export default function DashboardPage() {
   const [loading, setLoading] = useState(true)
   const [showOnboarding, setShowOnboarding] = useState(false)
   // cartel de Inicio: una sola puerta a Página de reservas (misma regla de pasos que Ajustes)
+  // Mercado Pago prendido sin token: sus clientas no lo ven (Luma lo oculta) hasta que lo conecte. Se cierra por hoy.
+  const [mpSinToken, setMpSinToken] = useState(false)
   const [progresoPagina, setProgresoPagina] = useState<{ pasos: Record<IdPaso, boolean>; listos: number; slug: string; nuevo: boolean } | null>(null)
   const [cartelHoyOculto, setCartelHoyOculto] = useState(true)
   const [cartelListoOculto, setCartelListoOculto] = useState(true)
@@ -285,6 +287,7 @@ const [contextoLocal, setContextoLocal] = useState('')
             supabase.from('push_subscriptions').select('user_id').eq('user_id', user.id).limit(1),
           ])
           const franjasActivas = (avail || []).filter((a: any) => a.activo).length
+          try { setMpSinToken(!!prof?.mp_activo && !credMP && localStorage.getItem('luma-aviso-mp-token') !== new Date().toDateString()) } catch { setMpSinToken(!!prof?.mp_activo && !credMP) }
           const pasosP = calcularPasos({
             avatar_url: prof?.avatar_url, nombre_profesional: prof?.nombre_profesional, whatsapp: prof?.whatsapp,
             tipo_pago: prof?.tipo_pago || 'libre', mp_activo: prof?.mp_activo, tiene_token_mp: !!credMP,
@@ -1403,6 +1406,15 @@ metodo_pago: s.metodo_pago || 'mercadopago',
         @media (prefers-reduced-motion:reduce){.in-agendar::before,.in-fila,.in-detalle,.in-menu,.in-pagina-cuerpo{animation:none}}
       `}</style>
 
+{mpSinToken && (
+        <div role="status" className="in-aviso" data-tono="urgente">
+          <span style={{flex:'1 1 240px'}}>Activaste Mercado Pago pero falta conectar tu Access Token. Hasta que lo cargues, tus consultantes no ven la opción de pagar con Mercado Pago.</span>
+          <span style={{display:'flex',alignItems:'center',gap:'8px',flexShrink:0}}>
+            <a href="/settings?bloque=cobros" className="in-aviso-btn">Conectar</a>
+            <button onClick={() => { setMpSinToken(false); try { localStorage.setItem('luma-aviso-mp-token', new Date().toDateString()) } catch {} }} aria-label="Cerrar aviso" className="in-x"><X size={15}/></button>
+          </span>
+        </div>
+      )}
 {avisoRenovacion && (
         <div role="status" className="in-aviso" data-tono={avisoRenovacion.tono}>
           <span style={{flex:'1 1 240px'}}>{avisoRenovacion.texto}</span>

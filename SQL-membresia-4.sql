@@ -4,7 +4,8 @@
 --
 -- Qué hace:
 --  1) Precio en dólares de la membresía (opcional, mensual y anual), igual que el precio en dólares de los cursos.
---  2) Cada miembra guarda cómo paga: Mercado Pago automático, transferencia, dólares o WhatsApp.
+--  2) Cada miembra guarda cómo paga: Mercado Pago automático, Mercado Pago pago a pago ("mp_unico": acepta dinero en
+--     cuenta, sin renovación automática), transferencia, dólares o WhatsApp.
 --  3) Estados nuevos: "por_confirmar" (avisó que pagó y la terapeuta todavía no lo confirmó) y "manual"
 --     (al día con un pago que confirmó la terapeuta). El acceso sigue dependiendo SOLO de la fecha pagada.
 --  3b) Cambio de precio: la terapeuta elige si las miembras mantienen su precio o pasan al nuevo (aviso en su cuenta).
@@ -31,12 +32,9 @@ alter table public.membresia_suscripciones add column if not exists aviso_pago_a
 alter table public.membresia_suscripciones add column if not exists monto_usd numeric(14,2);
 -- aviso en Mi cuenta cuando la terapeuta cambia el precio y elige que ellas también paguen el nuevo
 alter table public.membresia_suscripciones add column if not exists aviso text;
-do $$ begin
-  if not exists (select 1 from pg_constraint where conname = 'membresia_suscripciones_metodo_ok') then
-    alter table public.membresia_suscripciones add constraint membresia_suscripciones_metodo_ok
-      check (metodo in ('mercadopago', 'transferencia', 'usd', 'whatsapp'));
-  end if;
-end $$;
+alter table public.membresia_suscripciones drop constraint if exists membresia_suscripciones_metodo_ok;
+alter table public.membresia_suscripciones add constraint membresia_suscripciones_metodo_ok
+  check (metodo in ('mercadopago', 'mp_unico', 'transferencia', 'usd', 'whatsapp'));
 alter table public.membresia_suscripciones drop constraint if exists membresia_suscripciones_estado_check;
 alter table public.membresia_suscripciones add constraint membresia_suscripciones_estado_check
   check (estado is null or estado in ('creando', 'pendiente', 'esperando_cobro', 'activa', 'con_problemas', 'rechazada', 'cancelada', 'por_confirmar', 'manual'));
@@ -64,7 +62,7 @@ notify pgrst, 'reload schema';
 select
   exists (select 1 from information_schema.columns where table_name = 'membresias' and column_name = 'precio_usd_mensual') as precio_en_dolares,
   has_column_privilege('authenticated', 'public.membresias', 'precio_usd_mensual', 'update') as se_puede_cargar,
-  exists (select 1 from information_schema.columns where table_name = 'membresia_suscripciones' and column_name = 'metodo') as metodo_de_pago,
+  exists (select 1 from pg_constraint where conname = 'membresia_suscripciones_metodo_ok' and pg_get_constraintdef(oid) like '%mp_unico%') as metodo_de_pago,
   exists (select 1 from information_schema.columns where table_name = 'membresia_suscripciones' and column_name = 'aviso') as aviso_de_precio,
   exists (select 1 from pg_constraint where conname = 'membresia_suscripciones_estado_check' and pg_get_constraintdef(oid) like '%por_confirmar%') as estados_nuevos,
   (select is_nullable = 'YES' from information_schema.columns where table_name = 'membresia_pagos' and column_name = 'mp_payment_id') as cobros_a_mano,

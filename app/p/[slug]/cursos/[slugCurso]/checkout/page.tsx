@@ -45,7 +45,7 @@ type EstadoSuscripcion = { suscripcion_estado: string | null; acceso: boolean; f
 // 11 sesión vencida → el servidor responde 401 y se ve el mensaje para volver a entrar.  12 nombre larguísimo → se corta con "…".
 // 13 la cuenta es de terapeuta o es su propia membresía → el servidor lo explica y no cobra.
 type PlanM = { precio: number; normal: number; usd: number }
-type Memb = { id: string; nombre: string; user_id: string; slug: string; imagen: string; planes: { mensual: PlanM; anual: PlanM | null }; mpAutomatico: boolean }
+type Memb = { id: string; nombre: string; user_id: string; slug: string; imagen: string; planes: { mensual: PlanM; anual: PlanM | null }; mpAutomatico: boolean; mpListo?: boolean }
 // la membresía vista como un curso mensual (así sirven todas las pantallas y textos que ya existen)
 const cursoDeMembresia = (m: Memb, plan: 'mensual' | 'anual'): Curso => {
   const p = (plan === 'anual' && m.planes.anual) || m.planes.mensual
@@ -72,7 +72,10 @@ export default function CheckoutCursoPage() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [celular, setCelular] = useState('')
-  const [metodoPago, setMetodoPago] = useState<'mp' | 'transferencia' | 'usd' | null>(null)
+  // 'mp_unico': Mercado Pago pago único (acepta dinero en cuenta) cuando la opción principal es el cobro automático (solo tarjeta)
+  const [metodoPago, setMetodoPago] = useState<'mp' | 'mp_unico' | 'transferencia' | 'usd' | null>(null)
+  // Mercado Pago listo (prendido Y con token conectado), según el servidor. null = no se sabe: se usa el interruptor
+  const [mpListo, setMpListo] = useState<boolean | null>(null)
 
   const [enviandoTransferencia, setEnviandoTransferencia] = useState(false)
   const [preparandoMP, setPreparandoMP] = useState(false)
@@ -144,7 +147,7 @@ export default function CheckoutCursoPage() {
       // ¿puede vender? (si la terapeuta bajó a Básico, está en pausa). El servidor lo revisa igual al inscribir.
       try {
         const r = await fetch(`/api/pagina-disponible?slug=${encodeURIComponent(slug)}`, { cache: 'no-store' })
-        if (r.ok) { const j = await r.json(); if (j?.ventas === false || j?.disponible === false) setVentasAbiertas(false) }
+        if (r.ok) { const j = await r.json(); if (j?.ventas === false || j?.disponible === false) setVentasAbiertas(false); if (typeof j?.mp === 'boolean') setMpListo(j.mp) }
       } catch {}
       // ?cupon=CODIGO (link de la terapeuta): se aplica solo
       try {
@@ -235,8 +238,26 @@ export default function CheckoutCursoPage() {
       setMemb(d); setPlan(p0); setCurso(cursoDeMembresia(d, p0))
       try {
         const rv = await fetch(`/api/pagina-disponible?slug=${encodeURIComponent(slug)}`, { cache: 'no-store' })
-        if (rv.ok) { const j = await rv.json(); if (j?.ventas === false || j?.disponible === false) setVentasAbiertas(false) }
+        if (rv.ok) { const j = await rv.json(); if (j?.ventas === false || j?.disponible === false) setVentasAbiertas(false); if (typeof j?.mp === 'boolean') setMpListo(j.mp) }
       } catch {}
+      // volvió del pago único de Mercado Pago (?pago=membresia&sus=…&payment_id=…): no necesita sesión, el servidor
+      // le pregunta a Mercado Pago por ESE pago. Pendiente (efectivo) o rechazado: se explica; la revisión de cada hora lo vuelve a mirar.
+      const pu = new URLSearchParams(window.location.search)
+      if (pu.get('pago') === 'membresia') {
+        const sus = pu.get('sus') || '', pagoId = pu.get('payment_id') || pu.get('collection_id') || '', st = pu.get('status') || pu.get('collection_status') || ''
+        window.history.replaceState(null, '', window.location.pathname)
+        setMetodoPago('mp_unico')
+        if (sus && pagoId && pagoId !== 'null') {
+          setConsultando(true)
+          const rc = await fetch('/api/membresias/confirmar-pago-unico', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sus, paymentId: pagoId }) }).catch(() => null)
+          const jc = rc ? await rc.json().catch(() => null) : null
+          setConsultando(false)
+          if (jc?.acceso) { setEnviado(true); return }
+          if (jc?.motivo === 'pending' || jc?.motivo === 'in_process' || st === 'pending' || st === 'in_process') setAvisoPago('Tu pago quedó en proceso. Cuando Mercado Pago lo acredite (si pagaste en efectivo puede tardar), se habilita solo y lo ves en Mi cuenta.')
+          else if (jc && !jc.ok) setAvisoPago('El pago no se completó y no se te cobró nada. Podés intentarlo de nuevo cuando quieras.')
+          else setErrorMsg('No pudimos confirmar tu pago todavía. Si ya pagaste, en unos minutos se habilita solo. Si no, escribile a la terapeuta con el comprobante.')
+        } else setAvisoPago(st === 'pending' || st === 'in_process' ? 'Tu pago quedó en proceso. Cuando se acredite, se habilita solo.' : 'El pago no se completó y no se te cobró nada. Podés intentarlo de nuevo cuando quieras.')
+      }
       const supabase = createClient()
       const { data: { user } } = await supabase.auth.getUser()
       if (user) {
@@ -284,10 +305,15 @@ export default function CheckoutCursoPage() {
   // piel de Luma Emprende: solo cambia el aspecto, nunca la lógica de pago
   const esEmprende = t.id === 'emprende'
   // membresía: Mercado Pago solo si cobra en automático en la moneda de la página (si no, transferencia o dólares)
-  const tieneMP = !!terapeuta?.mp_activo && (!esMembresia || !!memb?.mpAutomatico)
+  // Mercado Pago solo si está prendido Y con el token conectado (si no, el pago fallaría: no se ofrece)
+  const mpConectado = !!terapeuta?.mp_activo && mpListo !== false && (!esMembresia || memb?.mpListo !== false)
+  const tieneMP = mpConectado && (!esMembresia || !!memb?.mpAutomatico)
   const tieneTransferencia = !!(terapeuta?.acepta_transferencia && terapeuta?.alias_pago)
   // en dólares: el curso tiene precio en USD y la terapeuta configuró alguna forma de cobrar en dólares
   const tieneUSD = Number(curso?.precio_usd) > 0 && !!(terapeuta?.usd_link || terapeuta?.usd_cuenta || terapeuta?.usd_usdt)
+  // pago único con Mercado Pago (dinero en cuenta, débito o tarjeta, sin renovación automática): en la membresía siempre
+  // que haya Mercado Pago; en un curso mensual, cuando la opción principal es el cobro automático (que solo acepta tarjeta)
+  const tieneMPUnico = tieneMP && (esMembresia || (curso?.modalidad === 'suscripcion' && !!curso?.cobro_automatico && !(curso?.precio != null && Number(curso.precio) === 0)))
   const sinMetodoPago = !tieneMP && !tieneTransferencia && !tieneUSD
   const esGratis = curso != null && curso.precio != null && Number(curso.precio) === 0
   const formularioListo = !!sesionAlumna || !!(nombre.trim() && email.trim() && password.trim().length >= 6)
@@ -542,6 +568,44 @@ export default function CheckoutCursoPage() {
       console.error(e)
       setErrorMsg('Error al conectar con Mercado Pago.')
     } finally { setPreparandoMP(false) }
+  }
+
+  // MEMBRESÍA con pago único de Mercado Pago (acepta dinero en cuenta).
+  // QUÉ HACE: inicia sesión o crea la cuenta (igual que los otros botones), le pide el link al servidor (el precio sale de la base)
+  // y lleva a Mercado Pago. Al volver, cargarMembresia confirma el pago con el servidor.
+  // CÓMO SE PUEDE ROMPER Y CÓMO SE EVITA: doble toque o spam → candado (ref) + botón deshabilitado · sin sesión → la crea ·
+  // ya tiene cobro automático → el servidor lo frena con mensaje (no paga dos veces) · se está creando → espera y reintenta ·
+  // Mercado Pago caído o sin internet → mensaje, el botón vuelve · la terapeuta no conectó el token → la opción ni aparece ·
+  // cierra la pestaña en Mercado Pago → la revisión de cada hora encuentra el pago.
+  const candadoUnico = useRef(false)
+  async function handleMPUnicoMembresia() {
+    if (candadoUnico.current || !memb) return
+    candadoUnico.current = true
+    setErrorMsg(''); setPreparandoMP(true)
+    let seVa = false
+    try {
+      const userId = await autenticarAlumna()
+      if (!userId) return
+      const personaId = await asegurarPersona(userId)
+      if (!personaId) { setErrorMsg('Hubo un error al registrar tus datos. Intentá de nuevo.'); return }
+      const supabase = createClient()
+      for (let intento = 0; intento < 4; intento++) {
+        const { data: { session } } = await supabase.auth.getSession()
+        const res = await fetch('/api/membresias/unirme', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ membresiaId: memb.id, plan, metodo: 'mp_unico', accessToken: session?.access_token }),
+        })
+        const r = await res.json().catch(() => ({ estado: 'error' }))
+        if (r.link) { seVa = true; window.location.href = r.link; return }
+        if (r.estado === 'en_proceso') { await new Promise(ok => setTimeout(ok, 2500)); continue }
+        setErrorMsg(r.mensaje || 'No se pudo conectar con Mercado Pago. Intentá de nuevo.')
+        return
+      }
+      setErrorMsg('Mercado Pago está tardando. Esperá un momento y volvé a tocar el botón.')
+    } catch (e) {
+      console.error(e)
+      setErrorMsg('No se pudo conectar con Mercado Pago. Revisá tu conexión e intentá de nuevo.')
+    } finally { if (!seVa) { setPreparandoMP(false); candadoUnico.current = false } }
   }
 
   // ── suscripción automática ────────────────────────────────────────────────
@@ -935,6 +999,15 @@ export default function CheckoutCursoPage() {
                     </div>
                   </div>
                 )}
+                {tieneMPUnico && (
+                  <div className={`metodo-opt${metodoPago==='mp_unico'?' sel':''}`} onClick={() => setMetodoPago('mp_unico')}>
+                    <div className="metodo-radio">{metodoPago==='mp_unico' && <div className="metodo-radio-inner"/>}</div>
+                    <div>
+                      <div className="metodo-label">💳 Mercado Pago · pago único</div>
+                      <div className="metodo-sub">Dinero en cuenta, débito o tarjeta. Pagás {periodo === 'año' ? 'un año' : 'un mes'} y lo renovás vos cuando vence.</div>
+                    </div>
+                  </div>
+                )}
                 {tieneTransferencia && (
                   <div className={`metodo-opt${metodoPago==='transferencia'?' sel':''}`} onClick={() => setMetodoPago('transferencia')}>
                     <div className="metodo-radio">{metodoPago==='transferencia' && <div className="metodo-radio-inner"/>}</div>
@@ -983,12 +1056,17 @@ export default function CheckoutCursoPage() {
 
                 {metodoPago === 'mp' && usaSuscripcion && (
                   <div style={{fontSize:'13px',color:'var(--text-dim)',lineHeight:1.5,margin:'0 0 12px',padding:'10px 12px',border:'1px solid var(--border, rgba(255,255,255,.15))',borderRadius:'10px'}}>
-                    💳 El cobro automático funciona <strong>solo con tarjeta de crédito o débito</strong>. No elijas &quot;dinero en cuenta&quot; de Mercado Pago, porque el pago no se completa.
+                    💳 El cobro automático funciona <strong>solo con tarjeta de crédito o débito</strong>. No elijas &quot;dinero en cuenta&quot; de Mercado Pago, porque el pago no se completa. Para pagar con dinero en cuenta, elegí <strong>Mercado Pago · pago único</strong>.
                   </div>
                 )}
                 {metodoPago === 'mp' && (
                   <button className="confirmar-btn" onClick={usaSuscripcion ? handleSuscripcion : handleMP} disabled={preparandoMP}>
                     {preparandoMP ? 'Preparando pago...' : usaSuscripcion ? '✦ Suscribirme con Mercado Pago' : '✦ Pagar con Mercado Pago'}
+                  </button>
+                )}
+                {metodoPago === 'mp_unico' && tieneMPUnico && (
+                  <button className="confirmar-btn" onClick={esMembresia ? handleMPUnicoMembresia : handleMP} disabled={preparandoMP}>
+                    {preparandoMP ? 'Preparando pago...' : '✦ Pagar con Mercado Pago'}
                   </button>
                 )}
                 {metodoPago === 'transferencia' && (
