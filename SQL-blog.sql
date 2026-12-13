@@ -47,6 +47,7 @@ create table if not exists public.articulos (
   updated_at timestamptz not null default now(),
   constraint articulos_slug_por_cuenta unique (user_id, slug)
 );
+alter table public.articulos add column if not exists pub_inicio text;
 create index if not exists articulos_publicados on public.articulos (user_id, publicado_en desc) where estado = 'publicado';
 alter table public.articulos enable row level security;
 
