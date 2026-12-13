@@ -4,13 +4,15 @@
 // CÓMO SE PUEDE ROMPER Y CÓMO SE EVITA: cargando → esqueleto · sin internet o falla → "Reintentar" · sesión vencida →
 // "Volver a entrar" · venció o no es miembra → no ve el texto, solo cómo renovar · el artículo se despublicó, volvió a ser
 // público o se borró → "ya no está" con vuelta a la membresía · texto con código → llega limpio del servidor ·
-// sin portada o foto → no queda hueco · plantilla clara u oscura → la hoja blanca de siempre.
+// sin portada o foto → no queda hueco · plantilla clara u oscura → la hoja blanca de siempre · los avisos (sesión,
+// error, sin acceso, cargando) usan el marco del aula de Luma; el artículo, el diseño del blog.
 import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useParams } from 'next/navigation'
 import { createClient } from '@/lib/supabase'
 import { temaPagina } from '@/lib/plantillas'
 import ArticuloVista from '@/components/publica/ArticuloVista'
+import MarcoAula from '@/components/aula/MarcoAula'
 
 type Art = { estado: string; titulo?: string; portada?: string | null; html?: string; fecha?: string | null; minutos?: number; autora?: string; foto?: string | null; template?: string | null; template_modo?: string | null }
 
@@ -35,22 +37,18 @@ export default function ArticuloMiembra() {
   // eslint-disable-next-line react-hooks/set-state-in-effect -- cargar al entrar
   useEffect(() => { void cargar() }, [cargar])
 
+  // los avisos (sesión, error, sin acceso) van con la estética del aula; solo el artículo lleva el diseño del blog
   const caja = (titulo: string, texto: string, boton: React.ReactNode) => (
-    <main style={{ minHeight: '100dvh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20, background: '#F6F1EA' }}>
-      <div role="alert" style={{ maxWidth: 420, background: '#fff', borderRadius: 24, padding: 24, color: '#2A1F33', boxShadow: '0 18px 44px rgba(20,14,26,.12)' }}>
-        <h1 style={{ margin: '0 0 8px', fontSize: 24 }}>{titulo}</h1>
-        <p style={{ margin: '0 0 16px', lineHeight: 1.6 }}>{texto}</p>
-        {boton}
-      </div>
-    </main>
+    <MarcoAula volver={volver} textoVolver="Membresía">
+      <section className="au-card" role="alert"><h1 className="au-t">{titulo}</h1><p className="au-p">{texto}</p>{boton}</section>
+    </MarcoAula>
   )
-  const btn: React.CSSProperties = { display: 'inline-flex', alignItems: 'center', minHeight: 46, padding: '0 20px', borderRadius: 99, background: '#2A1F33', color: '#fff', fontWeight: 700, textDecoration: 'none', border: 'none', font: 'inherit', cursor: 'pointer' }
 
-  if (fallo === 'sesion') return caja('Tu sesión venció', 'Volvé a entrar para leer este artículo.', <Link href="/aula" style={btn}>Volver a entrar</Link>)
-  if (fallo === 'red') return caja('No pudimos cargar el artículo', 'Revisá tu conexión y probá de nuevo.', <button type="button" style={btn} onClick={() => void cargar()}>Reintentar</button>)
-  if (!a) return <main aria-busy="true" aria-label="Cargando" style={{ minHeight: '100dvh', background: '#F6F1EA' }}/>
-  if (a.estado === 'sin_acceso' || a.estado === 'no_es_miembra') return caja('Este artículo es para miembras al día', 'Cuando tu membresía esté al día, lo podés leer acá.', <Link href="/mi-cuenta/cursos" style={btn}>Ver mis membresías</Link>)
-  if (a.estado !== 'ok') return caja('Este artículo ya no está', 'Puede que la autora lo haya despublicado o movido.', <Link href={volver} style={btn}>Volver a la membresía</Link>)
+  if (fallo === 'sesion') return caja('Tu sesión venció', 'Volvé a entrar para leer este artículo.', <Link href="/aula" className="au-b lleno">Volver a entrar</Link>)
+  if (fallo === 'red') return caja('No pudimos cargar el artículo', 'Revisá tu conexión y probá de nuevo.', <button type="button" className="au-b lleno" onClick={() => void cargar()}>Reintentar</button>)
+  if (!a) return <MarcoAula volver={volver} textoVolver="Membresía"><section className="au-card" aria-busy="true" aria-label="Cargando"><div className="au-esq" style={{ width: '70%', height: 26 }}/><div className="au-esq"/><div className="au-esq" style={{ width: '85%' }}/></section></MarcoAula>
+  if (a.estado === 'sin_acceso' || a.estado === 'no_es_miembra') return caja('Este artículo es para miembras al día', 'Cuando tu membresía esté al día, lo podés leer acá.', <Link href="/mi-cuenta/cursos" className="au-b lleno">Ver mis membresías</Link>)
+  if (a.estado !== 'ok') return caja('Este artículo ya no está', 'Puede que la autora lo haya despublicado o movido.', <Link href={volver} className="au-b lleno">Volver a la membresía</Link>)
 
   const tema = temaPagina(a.template || undefined, (a.template_modo || undefined) as never)
   return (

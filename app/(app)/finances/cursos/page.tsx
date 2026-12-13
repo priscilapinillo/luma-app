@@ -1,4 +1,10 @@
 'use client'
+// Historial de cobros de cursos y, si tiene, de membresías (mismo historial, con filtro para ver solo unos u otros).
+// MEMBRESÍAS, CÓMO SE PUEDE ROMPER Y CÓMO SE EVITA: la tabla todavía no existe o falla → el historial de cursos sigue igual ·
+// membresía borrada → "Membresía eliminada" · miembra sin nombre → "Miembra" · cobro en dólares → se muestra en USD y no
+// suma al total en pesos (igual que los cursos) · no se pueden borrar desde acá (los cobros de membresía los anota el
+// servidor; la base no deja borrarlos) → no aparece el tachito · nombres larguísimos → puntos suspensivos · se cuentan una
+// sola vez: dar acceso a cursos por membresía no anota nada en course_payments.
 
 import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
@@ -11,7 +17,9 @@ type Pago = {
   monto_usd?: number | null
   metodo: string; tipo: string
   course_id: string | null; enrollment_id: string | null
+  membresia?: boolean; person_id?: string | null; meses?: number | null
 }
+const METODO_MEMB: Record<string, string> = { mercadopago: 'Mercado Pago', transferencia: 'Transferencia', usd: 'Dólares', whatsapp: 'Confirmado a mano' }
 
 const MESES = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre']
 
@@ -23,6 +31,7 @@ export default function HistorialCursosPage() {
   const [pagos, setPagos] = useState<Pago[]>([])
   const [cursos, setCursos] = useState<Record<string, string>>({})
   const [alumnas, setAlumnas] = useState<Record<string, string>>({})
+  const [membresias, setMembresias] = useState<Record<string, string>>({})
   const [filtroCurso, setFiltroCurso] = useState('')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -43,10 +52,29 @@ export default function HistorialCursosPage() {
       ])
       if (errPagos) { setError('No pudimos cargar el historial. Probá de nuevo en un rato.'); return }
 
-      const lista: Pago[] = pagosData || []
-      setPagos(lista)
       const mapC: Record<string, string> = {}
       ;(cursosData || []).forEach((c: { id: string; titulo: string }) => { mapC[c.id] = c.titulo })
+
+      // cobros de membresías: si la tabla no existe o falla, el historial de cursos sigue igual
+      let pagosM: Pago[] = []
+      const mapM: Record<string, string> = {}
+      try {
+        const [{ data: pm, error: epm }, { data: mm }] = await Promise.all([
+          supabase.from('membresia_pagos').select('id, membresia_id, person_id, monto, monto_usd, fecha, metodo, tipo, meses').eq('user_id', user.id).order('fecha', { ascending: false }),
+          supabase.from('membresias').select('id, nombre').eq('user_id', user.id),
+        ])
+        if (!epm && pm) {
+          ;(mm || []).forEach((m: { id: string; nombre: string }) => { mapM['memb:' + m.id] = 'Membresía · ' + (m.nombre || 'sin nombre') })
+          pagosM = pm.map((x: { id: string; membresia_id: string; person_id: string | null; monto: number; monto_usd: number | null; fecha: string; metodo: string | null; tipo: string | null; meses: number | null }) => ({
+            id: x.id, monto: Number(x.monto) || 0, monto_usd: x.monto_usd, fecha: x.fecha, metodo: x.metodo || 'mercadopago', tipo: x.tipo || 'alta',
+            course_id: 'memb:' + x.membresia_id, enrollment_id: null, membresia: true, person_id: x.person_id, meses: x.meses,
+          }))
+        }
+      } catch {}
+      setMembresias(mapM)
+
+      const lista: Pago[] = [...(pagosData || []), ...pagosM].sort((a, b) => new Date(b.fecha).getTime() - new Date(a.fecha).getTime())
+      setPagos(lista)
       setCursos(mapC)
 
       // nombre de cada alumna: pago -> inscripción -> persona
@@ -62,7 +90,15 @@ export default function HistorialCursosPage() {
           const p = (personas || []).find((x: { id: string }) => x.id === e.person_id)
           if (p) mapA[e.id] = `${p.nombre || ''} ${p.apellido || ''}`.trim()
         })
-        setAlumnas(mapA)
+        setAlumnas(prev => ({ ...prev, ...mapA }))
+      }
+      // nombre de cada miembra: pago -> persona (clave 'p:<id>' para no mezclar con las inscripciones)
+      const perIds = [...new Set(pagosM.map(p => p.person_id).filter(Boolean))] as string[]
+      if (perIds.length > 0) {
+        const { data: pers } = await supabase.from('persons').select('id,nombre,apellido').in('id', perIds)
+        const mapP: Record<string, string> = {}
+        ;(pers || []).forEach((x: { id: string; nombre: string; apellido: string }) => { mapP['p:' + x.id] = `${x.nombre || ''} ${x.apellido || ''}`.trim() })
+        setAlumnas(prev => ({ ...prev, ...mapP }))
       }
     } catch (e) {
       console.error(e)
@@ -81,7 +117,16 @@ export default function HistorialCursosPage() {
     } finally { setBorrando(null) }
   }
 
-  const filtrados = useMemo(() => filtroCurso ? pagos.filter(p => p.course_id === filtroCurso) : pagos, [pagos, filtroCurso])
+  // filtro: todo, solo cursos, solo membresías, o uno puntual
+  const filtrados = useMemo(() => {
+    if (!filtroCurso) return pagos
+    if (filtroCurso === '_cursos') return pagos.filter(p => !p.membresia)
+    if (filtroCurso === '_memb') return pagos.filter(p => p.membresia)
+    return pagos.filter(p => p.course_id === filtroCurso)
+  }, [pagos, filtroCurso])
+  const hayMemb = pagos.some(p => p.membresia)
+  const nombreDe = (p: Pago) => p.membresia ? (membresias[p.course_id || ''] || 'Membresía eliminada') : ((p.course_id && cursos[p.course_id]) || 'Curso eliminado')
+  const etiquetaTotal = filtroCurso === '_cursos' ? 'Total cobrado en cursos' : filtroCurso === '_memb' ? 'Total cobrado en membresías' : filtroCurso ? (filtroCurso.startsWith('memb:') ? 'Total de esta membresía' : 'Total de este curso') : (hayMemb ? 'Total en cursos y membresías' : 'Total cobrado en cursos')
 
   const porMes = useMemo(() => {
     const grupos: { clave: string; titulo: string; total: number; pagos: Pago[] }[] = []
@@ -141,23 +186,27 @@ export default function HistorialCursosPage() {
 
       <div className="hc">
         <Link href="/finances" className="hc-back"><ChevronLeft size={14}/> Volver a Finanzas</Link>
-        <div className="hc-title"><GraduationCap size={20}/> Historial de cursos</div>
-        <div className="hc-sub">Cada pago de curso confirmado: los de Mercado Pago se cargan solos, y los que confirmás a mano desde la pestaña Alumnas de cada curso.</div>
+        <div className="hc-title"><GraduationCap size={20}/> {hayMemb ? 'Historial de cursos y membresías' : 'Historial de cursos'}</div>
+        <div className="hc-sub">Cada pago de curso confirmado: los de Mercado Pago se cargan solos, y los que confirmás a mano desde la pestaña Alumnas de cada curso.{hayMemb ? ' Los de membresías se anotan solos al confirmarse cada cobro.' : ''}</div>
 
         {error ? <div className="hc-empty">{error}</div> : (<>
           <div className="hc-top">
-            <div className="hc-total"><small>{filtroCurso ? 'Total de este curso' : 'Total cobrado en cursos'}</small><b>{formatPesos(totalGeneral)}</b></div>
-            {Object.keys(cursos).length > 1 && (
-              <select className="hc-select" value={filtroCurso} onChange={e => setFiltroCurso(e.target.value)}>
-                <option value="">Todos los cursos</option>
-                {Object.entries(cursos).map(([id, titulo]) => <option key={id} value={id}>{titulo}</option>)}
+            <div className="hc-total"><small>{etiquetaTotal}</small><b>{formatPesos(totalGeneral)}</b></div>
+            {(Object.keys(cursos).length > 1 || hayMemb) && (
+              <select className="hc-select" value={filtroCurso} onChange={e => setFiltroCurso(e.target.value)} aria-label="Filtrar el historial">
+                <option value="">{hayMemb ? 'Todo' : 'Todos los cursos'}</option>
+                {hayMemb && <><option value="_cursos">Solo cursos</option><option value="_memb">Solo membresías</option></>}
+                {hayMemb ? <>
+                  {Object.keys(cursos).length > 0 && <optgroup label="Cursos">{Object.entries(cursos).map(([id, titulo]) => <option key={id} value={id}>{titulo}</option>)}</optgroup>}
+                  {Object.keys(membresias).length > 0 && <optgroup label="Membresías">{Object.entries(membresias).map(([id, n]) => <option key={id} value={id}>{n.replace(/^Membresía · /, '')}</option>)}</optgroup>}
+                </> : Object.entries(cursos).map(([id, titulo]) => <option key={id} value={id}>{titulo}</option>)}
               </select>
             )}
           </div>
 
           {porMes.length === 0 ? (
             <div className="hc-empty">
-              Todavía no hay pagos de cursos registrados.<br/>
+              {filtroCurso === '_memb' || filtroCurso.startsWith('memb:') ? 'Todavía no hay cobros de esta membresía.' : 'Todavía no hay pagos de cursos registrados.'}<br/>
               Aparecen acá cuando una alumna paga con Mercado Pago o cuando confirmás un pago desde la pestaña Alumnas.
             </div>
           ) : porMes.map(g => (
@@ -170,18 +219,22 @@ export default function HistorialCursosPage() {
                 <div key={p.id} className="hc-row">
                   <div className="hc-fecha">{new Date(p.fecha).toLocaleDateString('es-AR', { day: 'numeric', month: 'short' })}</div>
                   <div className="hc-alumna" style={{fontWeight:600,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>
-                    {(p.enrollment_id && alumnas[p.enrollment_id]) || 'Alumna'}
+                    {p.membresia ? ((p.person_id && alumnas['p:' + p.person_id]) || 'Miembra') : ((p.enrollment_id && alumnas[p.enrollment_id]) || 'Alumna')}
                   </div>
                   <div className="hc-curso" style={{overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>
-                    {(p.course_id && cursos[p.course_id]) || 'Curso eliminado'}
+                    {nombreDe(p)}
                   </div>
                   <div className="hc-metodo">
-                    {p.metodo === 'mercadopago' ? '💳 Mercado Pago' : '✋ Confirmado a mano'}{p.tipo === 'renovacion' ? ' · renovación' : ''}
+                    {p.membresia
+                      ? <>{METODO_MEMB[p.metodo] || p.metodo}{p.tipo === 'renovacion' ? ' · renovación' : ' · alta'}{(p.meses || 1) >= 12 ? ' · anual' : ''}</>
+                      : <>{p.metodo === 'mercadopago' ? '💳 Mercado Pago' : '✋ Confirmado a mano'}{p.tipo === 'renovacion' ? ' · renovación' : ''}</>}
                   </div>
                   <div className="hc-monto">{Number(p.monto_usd) > 0 ? `USD ${Number(p.monto_usd).toLocaleString('es-AR')}` : formatPesos(Number(p.monto) || 0)}</div>
-                  <button className="hc-del" onClick={() => borrarPago(p.id)} disabled={borrando === p.id} aria-label="Borrar pago">
-                    <Trash2 size={13}/>
-                  </button>
+                  {p.membresia ? <span className="hc-del" aria-hidden="true"/> : (
+                    <button className="hc-del" onClick={() => borrarPago(p.id)} disabled={borrando === p.id} aria-label="Borrar pago">
+                      <Trash2 size={13}/>
+                    </button>
+                  )}
                 </div>
               ))}
             </div>
