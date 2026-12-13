@@ -37,7 +37,8 @@ export const CSS_SECCIONES = `
   @media (prefers-reduced-motion:reduce){.sc,.sc-sw i,.sc-sw i::after{transition:none}.sc-form{animation:none}}
 `
 
-export default function SeccionCard({ id, activa, alCambiar, children }: { id: IdSeccion; activa: boolean; alCambiar: (v: boolean) => void; children?: React.ReactNode }) {
+// sin alCambiar no hay interruptor (la Membresía se prende desde su propio panel)
+export default function SeccionCard({ id, activa, alCambiar, children }: { id: IdSeccion; activa: boolean; alCambiar?: (v: boolean) => void; children?: React.ReactNode }) {
   const s = SECCIONES[id]
   return (
     <div className={`sc${activa ? '' : ' off'}`} id={`seccion-${id}`} style={{ '--sec': s.color } as React.CSSProperties}>
@@ -46,9 +47,9 @@ export default function SeccionCard({ id, activa, alCambiar, children }: { id: I
           <div className="sc-tit">{s.nombre}<span className="sc-est">{activa ? 'Activa' : 'Desactivada'}</span></div>
           <div className="sc-desc">{s.desc}</div>
         </div>
-        <button type="button" className="sc-sw" role="switch" aria-checked={activa} aria-label={`Mostrar ${s.nombre} en tu página`} onClick={() => alCambiar(!activa)}><i/></button>
+        {alCambiar && <button type="button" className="sc-sw" role="switch" aria-checked={activa} aria-label={`Mostrar ${s.nombre} en tu página`} onClick={() => alCambiar(!activa)}><i/></button>}
       </div>
-      {activa && children && <div className="sc-form">{children}</div>}
+      {(activa || !alCambiar) && children && <div className="sc-form">{children}</div>}
     </div>
   )
 }

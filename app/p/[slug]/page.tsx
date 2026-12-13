@@ -11,6 +11,7 @@ import { fotosValidas, medioValido, urlImagen } from '@/lib/galeria'
 import GaleriaFotos from '@/components/publica/GaleriaFotos'
 import LogoBarra from '@/components/publica/LogoBarra'
 import { ordenValido, type IdOrdenable } from '@/lib/seccionesPagina'
+import MiniMembresia, { type MiniDatos } from '@/components/publica/MiniMembresia'
 import AudioTestimonio, { type TestimonioAudio } from '@/components/AudioTestimonio'
 import TarjetasBlog from '@/components/publica/TarjetasBlog'
 import type { TarjetaArticulo } from '@/lib/articulosServidor'
@@ -301,6 +302,8 @@ export default function PaginaPublica({ params }: { params: Promise<{ slug: stri
   const [audiosTesti, setAudiosTesti] = useState<TestimonioAudio[]>([])
   const [enviandoUSD, setEnviandoUSD] = useState(false)
   const [blog, setBlog] = useState<{ articulos: TarjetaArticulo[]; total: number }>({ articulos: [], total: 0 })
+  // la membresía marcada para esta página (la decide el servidor: publicada, Premium y página prendida)
+  const [memb, setMemb] = useState<{ d: MiniDatos & { href: string }; ahora: number } | null>(null)
 
   const reservaRef = useRef<HTMLDivElement>(null)
   const horariosRef = useRef<HTMLDivElement>(null)
@@ -394,6 +397,8 @@ export default function PaginaPublica({ params }: { params: Promise<{ slug: stri
       refrescarAgenda(perfil.user_id)
       // artículos del blog: van por su cuenta, sin demorar la página (si falla, la sección no aparece)
       fetch(`/api/articulos?slug=${encodeURIComponent(slugDecoded)}`).then(r => r.ok ? r.json() : null).then(j => { if (Array.isArray(j?.articulos)) setBlog({ articulos: j.articulos, total: j.total || 0 }) }).catch(() => {})
+      // la mini sección de la membresía: también por su cuenta (si falla o no hay, la sección no existe)
+      fetch(`/api/membresias/mini?slug=${encodeURIComponent(slugDecoded)}`).then(r => r.ok ? r.json() : null).then(j => { if (j?.membresia?.href) setMemb({ d: j.membresia, ahora: Number(j.ahora) || Date.now() }) }).catch(() => {})
       try {
         const { data: { user: visitante } } = await supabase.auth.getUser()
         setEsDuena(!!visitante && visitante.id === perfil.user_id)
@@ -1353,6 +1358,14 @@ export default function PaginaPublica({ params }: { params: Promise<{ slug: stri
               </a>
             )}
           </div>
+        </section>
+    ),
+
+    // la invitación a la membresía (Premium). Se prende desde la membresía; si no hay ninguna marcada y publicada, no existe
+    membresia: memb && (
+        <section className="section">
+          <div className="section-label">Membresía</div>
+          <MiniMembresia d={memb.d} tema={t} href={memb.d.href} ahoraServidor={memb.ahora}/>
         </section>
     ),
 

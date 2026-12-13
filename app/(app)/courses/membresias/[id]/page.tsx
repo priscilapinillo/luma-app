@@ -9,13 +9,14 @@ import { Crown, WifiOff } from 'lucide-react'
 import { createClient } from '@/lib/supabase'
 import { PlanCursos } from '@/lib/planCursos'
 import EditorMembresia, { type CursoPropio } from '@/components/membresia/EditorMembresia'
+import type { PerfilPrevia } from '@/components/membresia/VistaPreviaMembresia'
 import { datosMembresia, type Membresia } from '@/lib/membresia'
 
 export default function PaginaMembresia() {
   const { id } = useParams<{ id: string }>()
   const router = useRouter()
   const { pausa } = useContext(PlanCursos)
-  const [todo, setTodo] = useState<{ m: Membresia; cursos: CursoPropio[]; incluidos: string[]; moneda: string } | null>(null)
+  const [todo, setTodo] = useState<{ m: Membresia; cursos: CursoPropio[]; incluidos: string[]; moneda: string; perfil: PerfilPrevia } | null>(null)
   const [problema, setProblema] = useState<'' | 'no-esta' | 'red'>('')
   const [intento, setIntento] = useState(0)
 
@@ -30,12 +31,12 @@ export default function PaginaMembresia() {
         s.from('membresias').select('*').eq('id', id).eq('user_id', user.id).maybeSingle(),
         s.from('courses').select('id, titulo, estado, tipo, imagen_url').eq('user_id', user.id).order('created_at', { ascending: false }),
         s.from('membresia_cursos').select('course_id').eq('membresia_id', id),
-        s.from('therapist_profiles').select('moneda').eq('user_id', user.id).maybeSingle(),
+        s.from('therapist_profiles').select('slug, nombre_profesional, especialidad, avatar_url, whatsapp, moneda, template, template_modo, fondo_estilo').eq('user_id', user.id).maybeSingle(),
       ])
       if (!vivo) return
       if (m.error || c.error || i.error) { setProblema('red'); return }
       if (!m.data) { setProblema('no-esta'); return }
-      setTodo({ m: datosMembresia(m.data), cursos: (c.data || []) as CursoPropio[], incluidos: (i.data || []).map(x => x.course_id as string), moneda: p.data?.moneda || 'ARS' })
+      setTodo({ m: datosMembresia(m.data), cursos: (c.data || []) as CursoPropio[], incluidos: (i.data || []).map(x => x.course_id as string), moneda: p.data?.moneda || 'ARS', perfil: { slug: '', nombre_profesional: null, especialidad: null, avatar_url: null, template: null, template_modo: null, fondo_estilo: null, ...(p.data || {}) } as PerfilPrevia })
     })().catch(() => { if (vivo) setProblema('red') })
     return () => { vivo = false }
   }, [id, intento])
@@ -53,5 +54,5 @@ export default function PaginaMembresia() {
   if (problema === 'red') return aviso(WifiOff, 'No pudimos abrir la membresía', 'Revisá tu conexión y probá de nuevo. No se borró nada.',
     <button onClick={() => { setProblema(''); setIntento(n => n + 1) }} style={{ minHeight: 44, padding: '0 18px', borderRadius: 12, border: 'none', background: 'var(--accent)', color: '#fff', fontWeight: 700, fontSize: 13.5, cursor: 'pointer', fontFamily: 'inherit' }}>Reintentar</button>)
   if (!todo) return <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '60vh', color: 'var(--text-muted)', fontSize: 14 }}>Cargando…</div>
-  return <EditorMembresia key={todo.m.id} inicial={todo.m} cursos={todo.cursos} incluidosIniciales={todo.incluidos} moneda={todo.moneda} soloLectura={pausa} onSalir={volver}/>
+  return <EditorMembresia key={todo.m.id} inicial={todo.m} cursos={todo.cursos} incluidosIniciales={todo.incluidos} moneda={todo.moneda} perfil={todo.perfil} soloLectura={pausa} onSalir={volver}/>
 }

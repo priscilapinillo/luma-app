@@ -160,6 +160,8 @@ export default function AjustesPage() {
   const [loading, setLoading] = useState(true)
   const [errorCarga, setErrorCarga] = useState(false)
   const [articulosPub, setArticulosPub] = useState(0) // artículos publicados (solo para avisar si la sección Blog está vacía)
+  // la membresía que se muestra en la página de reservas (se elige en Cursos > Membresías). null = ninguna
+  const [miniMemb, setMiniMemb] = useState<{ nombre: string; publicada: boolean } | null>(null)
   const [misCursos, setMisCursos] = useState<{ titulo: string; slug: string }[]>([])
   const [subiendoDestacado, setSubiendoDestacado] = useState(false)
   useEffect(() => { cargarDatos() }, [])
@@ -452,6 +454,10 @@ export default function AjustesPage() {
       try {
         const { count } = await supabase.from('articulos').select('id', { count: 'exact', head: true }).eq('estado', 'publicado')
         setArticulosPub(count || 0)
+      } catch {}
+      try {
+        const { data: mm } = await supabase.from('membresias').select('nombre, estado').eq('destacada', true).maybeSingle()
+        setMiniMemb(mm ? { nombre: String(mm.nombre || 'Sin nombre'), publicada: mm.estado === 'publicada' } : null)
       } catch {}
 
       // ¿este celular tiene los avisos activados? (permiso + registro en este dispositivo + registro en la cuenta)
@@ -862,6 +868,8 @@ export default function AjustesPage() {
     sobre_mi: { activa: perfil.secciones.sobre_mi, completa: !!perfil.bio.trim() || perfil.valores.some(v => (v.name || '').trim()) || (perfil.sobre_mi_medio === 'fotos' ? perfil.sobre_mi_fotos.length > 0 : !!idYouTube(perfil.video_presentacion)), alCambiar: cambiarSeccion('sobre_mi') },
     // sin el dato guardado cuenta como prendida: el blog aparece solo al publicar el primer artículo
     blog: { activa: perfil.secciones.blog !== false, completa: articulosPub > 0, alCambiar: cambiarSeccion('blog') },
+    // se prende desde la membresía misma; acá solo se ordena
+    membresia: { activa: !!miniMemb, completa: !!miniMemb?.publicada, texto: !miniMemb ? 'Desactivada' : miniMemb.publicada ? 'Activa' : 'Falta publicarla' },
     anuncio: { activa: perfil.anuncio.activa, completa: !!perfil.anuncio.titulo.trim() && new Date(perfil.anuncio.fecha || 0).getTime() > ahoraRef, alCambiar: (v: boolean) => setPerfil(prev => ({ ...prev, anuncio: { ...prev.anuncio, activa: v } })) },
     // los audios se cargan aparte: acá no se sabe si hay, así que no se marca como incompleta
     testimonios: { activa: perfil.secciones.testimonios, completa: true, alCambiar: cambiarSeccion('testimonios') },
@@ -1434,6 +1442,12 @@ export default function AjustesPage() {
               <SeccionCard id="blog" activa={perfil.secciones.blog !== false} alCambiar={cambiarSeccion('blog')}>
                 <div className="pr-aviso">{suscripcion && calcularAcceso(suscripcion) !== 'premium' ? <>El blog es de Premium. <a href="/suscripcion" style={{color:'inherit',fontWeight:800}}>Ver Premium</a></>
                   : <>{articulosPub ? `Tenés ${articulosPub} ${articulosPub === 1 ? 'artículo publicado' : 'artículos publicados'}.` : 'Todavía no publicaste ningún artículo: hasta entonces, esta sección no se ve.'} <button type="button" onClick={() => { try { localStorage.setItem('luma-contenido-pestana', 'articulos') } catch {}; window.location.href = '/altar/contenido' }}>{articulosPub ? 'Ver mis artículos' : 'Escribir el primero'}</button></>}</div>
+              </SeccionCard>
+
+              {/* Membresía: se escribe y se prende en Cursos > Membresías; acá solo se ordena */}
+              <SeccionCard id="membresia" activa={!!miniMemb?.publicada}>
+                <div className="pr-aviso">{suscripcion && calcularAcceso(suscripcion) !== 'premium' ? <>Las membresías son de Premium. <a href="/suscripcion" style={{color:'inherit',fontWeight:800}}>Ver Premium</a></>
+                  : <>{!miniMemb ? 'Ninguna membresía está marcada para mostrarse en tu página.' : miniMemb.publicada ? `Se muestra «${miniMemb.nombre}».` : `«${miniMemb.nombre}» está marcada, pero se va a ver cuando la publiques.`} Lo cambiás desde la membresía, en «Página de ventas». <button type="button" onClick={() => { try { localStorage.setItem('luma-cursos-vista', 'membresias') } catch {}; window.location.href = '/courses?ver=membresias' }}>Ir a mis membresías</button></>}</div>
               </SeccionCard>
 
               {/* Testimonios */}

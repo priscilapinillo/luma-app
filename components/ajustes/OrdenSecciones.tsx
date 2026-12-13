@@ -16,13 +16,13 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ArrowDown, ArrowUp, ExternalLink, GripVertical, Lock, RotateCcw } from 'lucide-react'
 import { SECCIONES, esOrdenOriginal, llevarA, ORDEN_ORIGINAL, type IdOrdenable } from '@/lib/seccionesPagina'
 
-export type EstadoSeccion = { activa: boolean; completa: boolean; alCambiar?: (v: boolean) => void }
+export type EstadoSeccion = { activa: boolean; completa: boolean; alCambiar?: (v: boolean) => void; texto?: string }
 type Props = { orden: IdOrdenable[]; estado: Record<IdOrdenable, EstadoSeccion>; alOrdenar: (o: IdOrdenable[]) => void; alVer?: () => void; viendo: boolean; irA: (id: IdOrdenable) => void }
 
 const quieto = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 const CURVA = 'cubic-bezier(.2,.9,.25,1)'
 // alto de cada bloque en el mini mapa, parecido a lo que ocupa de verdad
-const ALTO: Record<IdOrdenable, number> = { como_funciona: 9, destacado: 17, reservas: 32, sobre_mi: 21, blog: 17, anuncio: 14, testimonios: 15, faq: 12 }
+const ALTO: Record<IdOrdenable, number> = { como_funciona: 9, destacado: 17, reservas: 32, membresia: 17, sobre_mi: 21, blog: 17, anuncio: 14, testimonios: 15, faq: 12 }
 
 export default function OrdenSecciones({ orden, estado, alOrdenar, alVer, viendo, irA }: Props) {
   const raiz = useRef<HTMLDivElement>(null)
@@ -157,7 +157,7 @@ export default function OrdenSecciones({ orden, estado, alOrdenar, alVer, viendo
                 onKeyDown={ev => { if (ev.key === 'ArrowUp' || ev.key === 'ArrowDown') { ev.preventDefault(); correr(id, ev.key === 'ArrowUp' ? -1 : 1) } }}><GripVertical size={17}/></button>
               <button type="button" className="os-nom" onClick={() => irA(id)}>
                 {s.nombre}
-                <small className={e.activa && !e.completa ? 'falta' : ''}>{!e.alCambiar ? 'Siempre visible' : !e.activa ? 'Desactivada' : e.completa ? 'Activa' : 'Falta completar'}</small>
+                <small className={e.activa && !e.completa ? 'falta' : ''}>{e.texto ? e.texto : !e.alCambiar ? 'Siempre visible' : !e.activa ? 'Desactivada' : e.completa ? 'Activa' : 'Falta completar'}</small>
               </button>
               {e.alCambiar && <button type="button" className="sc-sw" role="switch" aria-checked={e.activa} aria-label={`Mostrar ${s.nombre} en tu página`} onClick={() => e.alCambiar?.(!e.activa)}><i/></button>}
               {/* aria-disabled y no disabled: al llegar al borde, el foco del teclado no se pierde */}

@@ -118,7 +118,7 @@ export default function MembresiaVista({ d, tema: t, hrefUnirme, ahoraServidor, 
           --font-body:${t.fontBody};--font-title:${t.fontTitle};--superficie:${t.superficie};--banda:${t.banda};--acento:${t.acento};--sobre-acento:${t.sobreAcento};
           --chip:${t.chip};--chip-txt:${t.chipTxt};--linea:${t.linea};--icono:${t.icono};--luz:${t.luz};
           --final:${t.final};--final-txt:${t.finalTxt};--final-suave:${t.finalSuave};--cta-final-fondo:${t.ctaFinalFondo};--cta-final-txt:${t.ctaFinalTxt};
-          min-height:100%;
+          min-height:100%;container-type:inline-size;
         }
         ${previa ? '' : `html,body{background:${t.bg}}`}
         .mp *{box-sizing:border-box;margin:0;padding:0}
@@ -134,7 +134,7 @@ export default function MembresiaVista({ d, tema: t, hrefUnirme, ahoraServidor, 
         .mp .seccion-titulo{font-family:var(--font-title);font-weight:600;font-size:clamp(28px,5vw,38px);line-height:1.08;color:var(--cream);text-align:center;margin-bottom:26px;overflow-wrap:anywhere}
         .mp .hero{position:relative;isolation:isolate;overflow:hidden;padding:44px 20px 56px;background:var(--bg)}
         .mp .hero-grid{position:relative;z-index:2;max-width:1040px;margin:0 auto;display:grid;grid-template-areas:"etiqueta" "titulo" "foto" "subtitulo" "chips" "precio" "boton";gap:18px;justify-items:center;text-align:center}
-        @media(min-width:860px){
+        @container (min-width:860px){
           .mp .hero-grid{grid-template-columns:1fr 1fr;grid-template-areas:"etiqueta foto" "titulo foto" "subtitulo foto" "chips foto" "precio foto" "boton foto";align-items:center;justify-items:start;text-align:left;gap:16px 56px;min-height:64vh}
           .mp .hero-grid .chips-row,.mp .hero-grid .precio-fila{justify-content:flex-start}
           .mp .hero-grid .precio-bloque,.mp .hero-grid .botones{align-items:flex-start}
@@ -177,7 +177,7 @@ export default function MembresiaVista({ d, tema: t, hrefUnirme, ahoraServidor, 
         .mp .quien-nombre{font-family:var(--font-title);font-size:20px;font-weight:700;color:var(--cream);line-height:1.1;display:block;overflow-wrap:anywhere}
         .mp .quien-esp{font-size:12px;color:var(--text-dim);margin-top:2px;display:block}
         .mp .bullets-grid{display:grid;grid-template-columns:1fr;gap:12px;max-width:720px;margin:0 auto}
-        @media(min-width:640px){.mp .bullets-grid{grid-template-columns:1fr 1fr}}
+        @container (min-width:640px){.mp .bullets-grid{grid-template-columns:1fr 1fr}}
         .mp .bullet-card{display:flex;align-items:center;gap:14px;background:var(--superficie);border-radius:20px;padding:16px;box-shadow:0 8px 20px rgba(0,0,0,0.08)}
         .mp .bullet-icon{width:44px;height:44px;border-radius:14px;background:var(--chip);display:flex;align-items:center;justify-content:center;flex-shrink:0;color:var(--icono)}
         .mp .bullet-texto{font-size:14px;font-weight:600;color:var(--cream);line-height:1.4;overflow-wrap:anywhere;min-width:0}
@@ -186,7 +186,7 @@ export default function MembresiaVista({ d, tema: t, hrefUnirme, ahoraServidor, 
         .mp .curso-desc{display:block;font-size:12.5px;font-weight:500;opacity:.78;margin-top:3px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
         .mp .curso-clases{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:700;color:var(--text-dim);margin-top:5px}
         .mp .incluye-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;max-width:720px;margin:14px auto 0}
-        @media(min-width:640px){.mp .incluye-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+        @container (min-width:640px){.mp .incluye-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
         .mp .incluye-item{display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;background:var(--superficie);border-radius:20px;padding:18px 10px;box-shadow:0 6px 16px rgba(0,0,0,0.08)}
         .mp .incluye-tit{font-family:var(--font-title);font-size:17px;font-weight:700;color:var(--cream);line-height:1.1}
         .mp .incluye-txt{font-size:11.5px;color:var(--text-dim);line-height:1.35}

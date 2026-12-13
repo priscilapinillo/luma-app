@@ -20,7 +20,8 @@
 // que dejan de verlo (salvo quien lo compró aparte).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
-import { ArrowLeft, BookOpen, Mail, MessageCircle, MoreHorizontal, Trash2 } from 'lucide-react'
+import { ArrowLeft, BookOpen, ExternalLink, Eye, Link2, Mail, MessageCircle, MoreHorizontal, Trash2 } from 'lucide-react'
+import VistaPreviaMembresia, { type PerfilPrevia } from './VistaPreviaMembresia'
 import HojaInferior from '@/components/HojaInferior'
 import { toast } from '@/components/ToastProvider'
 import { createClient } from '@/lib/supabase'
@@ -51,9 +52,11 @@ function todoLoQueFalta(m: Membresia, f: Form, incluidos: string[]): Falta[] {
   ]
 }
 
-export default function EditorMembresia({ inicial, cursos, incluidosIniciales, moneda, soloLectura, onSalir }: {
-  inicial: Membresia; cursos: CursoPropio[]; incluidosIniciales: string[]; moneda: string; soloLectura: boolean; onSalir: () => void
+export default function EditorMembresia({ inicial, cursos, incluidosIniciales, moneda, perfil, soloLectura, onSalir }: {
+  inicial: Membresia; cursos: CursoPropio[]; incluidosIniciales: string[]; moneda: string; perfil: PerfilPrevia; soloLectura: boolean; onSalir: () => void
 }) {
+  // la membresía tal como está en pantalla, para la vista previa (se arma al abrirla, así no se recalcula al escribir)
+  const [previa, setPrevia] = useState<Membresia | null>(null)
   const [fila, setFila] = useState(inicial)
   const [f, setF] = useState<Form>(() => aForm(inicial))
   const [guardadoForm, setGuardadoForm] = useState<Form>(() => aForm(inicial))
@@ -75,6 +78,9 @@ export default function EditorMembresia({ inicial, cursos, incluidosIniciales, m
   const elegibles = useMemo(() => cursos.filter(c => c.tipo !== 'descargable'), [cursos])
   const poner = (c: Partial<Form>) => setF(x => ({ ...x, ...c }))
   const ponerVenta = (c: Partial<VentaForm>) => setF(x => ({ ...x, venta: { ...x.venta, ...c } }))
+  const abrirPrevia = () => setPrevia({ ...fila, ...aFila(f), venta: datosMembresia({ venta: formAVenta(f.venta) }).venta })
+  const cerrarPrevia = useCallback(() => setPrevia(null), [])
+  const urlPublica = publicada && fila.slug && perfil.slug ? `${typeof location !== 'undefined' ? location.origin : 'https://lumaapp.lat'}/p/${encodeURIComponent(perfil.slug)}/membresia/${fila.slug}` : ''
   const pendientes = todoLoQueFalta(fila, f, [...incluidos])
   const faltaEn = (p: Pestana) => pendientes.filter(x => x.pestana === p).length
   // lleva a la pestaña y al campo justo (los campos de la pestaña de ventas tienen id mv-<campo>)
@@ -190,6 +196,7 @@ export default function EditorMembresia({ inicial, cursos, incluidosIniciales, m
           <b>{f.nombre.trim() || 'Membresía sin nombre'}</b>
           <span className={`em-badge ${fila.estado}`}>{publicada ? 'Publicada' : 'Borrador'}</span>
         </div>
+        <button type="button" className="em-i" aria-label="Vista previa de la página de ventas" title="Vista previa" onClick={abrirPrevia}><Eye size={20}/></button>
         <button type="button" className="em-i" aria-label="Más opciones" onClick={() => setHoja('mas')}><MoreHorizontal size={20}/></button>
         {!publicada && <button type="button" className="em-pub" onClick={publicar} disabled={!!trabajando || soloLectura}>{trabajando === 'publicar' ? 'Publicando…' : 'Publicar'}</button>}
       </header>
@@ -267,12 +274,16 @@ export default function EditorMembresia({ inicial, cursos, incluidosIniciales, m
         <ul className="em-falta">{falta.map(x => <li key={x.texto}><span>{x.texto}</span><button type="button" onClick={() => completar(x)}>Completar</button></li>)}</ul>
       </HojaInferior>}
       {hoja === 'mas' && <HojaInferior titulo="Opciones de la membresía" onCerrar={() => setHoja(null)}>{cerrar => <>
+        <button type="button" className="em-op" onClick={() => { cerrar(); abrirPrevia() }}><span><b>Vista previa</b><small>Cómo se ve la página de ventas, con lo que tenés escrito.</small></span><Eye size={18}/></button>
+        {urlPublica && <a className="em-op" href={urlPublica} target="_blank" rel="noopener noreferrer" onClick={cerrar}><span><b>Ver la página publicada</b><small>Se abre en otra pestaña.</small></span><ExternalLink size={18}/></a>}
+        {urlPublica && <button type="button" className="em-op" onClick={() => { navigator.clipboard?.writeText(urlPublica).then(() => toast('Link copiado.'), () => toast(urlPublica, 'info')); cerrar() }}><span><b>Copiar link</b><small>Para compartirla donde quieras.</small></span><Link2 size={18}/></button>}
         {publicada && <button type="button" className="em-op" disabled={!!trabajando} onClick={() => despublicar(cerrar)}><span><b>Despublicar</b><small>Deja de estar a la venta. Lo que cargaste queda guardado.</small></span></button>}
         <button type="button" className="em-op peligro" disabled={!!trabajando || soloLectura} onClick={() => { if (publicada) { toast('Despublicala primero.', 'info'); return } setHoja('borrar') }}><span><b>Borrar membresía</b><small>{publicada ? 'Primero despublicala.' : 'Se borra para siempre.'}</small></span><Trash2 size={18}/></button>
       </>}</HojaInferior>}
       {hoja === 'borrar' && <HojaInferior titulo="¿Borrar esta membresía?" onCerrar={() => setHoja(null)} pie={cerrar => <><button type="button" className="em-b peligro" disabled={!!trabajando} onClick={borrar}>Sí, borrar para siempre</button><button type="button" className="em-b" onClick={cerrar}>Cancelar</button></>}>
         <p className="em-hp">«{f.nombre.trim() || 'Sin nombre'}» se borra para siempre. Tus cursos no se tocan.</p>
       </HojaInferior>}
+      {previa && <VistaPreviaMembresia m={previa} perfil={perfil} onCerrar={cerrarPrevia}/>}
       {hoja === 'conflicto' && <HojaInferior titulo="Se cambió en otro dispositivo" onCerrar={() => setHoja(null)} pie={cerrar => <><button type="button" className="em-b lleno" onClick={() => { cerrar(); traerUltima() }}>Traer lo último guardado</button><button type="button" className="em-b" onClick={cerrar}>Seguir acá</button></>}>
         <p className="em-hp">Esta membresía se guardó desde otra pestaña o dispositivo. Para no pisar esos cambios, no guardamos los tuyos. Si traés lo último, lo que escribiste acá se pierde.</p>
       </HojaInferior>}
@@ -338,7 +349,7 @@ const CSS = `
 .em-b:disabled{opacity:.6}
 .em-hp{margin:0;font-size:14px;line-height:1.55}
 .em-falta{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:8px;font-size:14px;line-height:1.5}
-.em-op{display:flex;align-items:center;gap:12px;width:100%;min-height:58px;flex-shrink:0;padding:10px 14px;border:1px solid var(--al-borde,#E4DCCF);border-radius:18px;background:none;color:inherit;text-align:left;font-family:inherit;cursor:pointer}
+.em-op{display:flex;align-items:center;gap:12px;width:100%;min-height:58px;flex-shrink:0;padding:10px 14px;border:1px solid var(--al-borde,#E4DCCF);border-radius:18px;background:none;color:inherit;text-decoration:none;box-sizing:border-box;text-align:left;font-family:inherit;cursor:pointer}
 .em-op span{flex:1}.em-op b{display:block;font-size:15px;font-weight:800}.em-op small{display:block;font-size:12.5px;line-height:1.4;opacity:.75}
 .em-op.peligro{color:#A24B47}.em-op:disabled{opacity:.55}
 @media(prefers-reduced-motion:reduce){.em-guardar,.em-sw,.em-sw::after,.em-curso{transition:none}}

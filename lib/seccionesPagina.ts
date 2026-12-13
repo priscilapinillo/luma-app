@@ -15,7 +15,7 @@ export const SECCIONES: Record<IdSeccion, { nombre: string; desc: string; color:
   anuncio: { nombre: 'Anuncio con cuenta regresiva', desc: 'Para algo que se viene. Se oculta solo cuando llega la fecha', color: '#C7764F' },
   reservas: { nombre: 'Reservas', desc: 'Tus servicios, cursos y links', color: '#27344A' },
   blog: { nombre: 'Blog', desc: 'Tus 2 últimos artículos y un «Ver más»', color: '#7F9A78' },
-  membresia: { nombre: 'Membresía', desc: 'Tu comunidad', color: '#B0557A' },
+  membresia: { nombre: 'Membresía', desc: 'Una invitación a tu membresía. Se elige y se escribe en Cursos > Membresías', color: '#B0557A' },
 }
 
 // ─── Orden de las secciones (idea 11) ───
@@ -25,7 +25,7 @@ export const SECCIONES: Record<IdSeccion, { nombre: string; desc: string; color:
 // después de su vecina de arriba · Reservas no está en la lista → se agrega: nunca puede quedar afuera · quedó igual al
 // original → se guarda vacío, así los cambios futuros de Luma también le llegan · portada y cierre → no están en la lista,
 // no se mueven · mover fuera de los bordes → no cambia nada.
-export const ORDEN_ORIGINAL = ['como_funciona', 'destacado', 'reservas', 'sobre_mi', 'blog', 'anuncio', 'testimonios', 'faq'] as const
+export const ORDEN_ORIGINAL = ['como_funciona', 'destacado', 'reservas', 'membresia', 'sobre_mi', 'blog', 'anuncio', 'testimonios', 'faq'] as const
 export type IdOrdenable = (typeof ORDEN_ORIGINAL)[number]
 
 export function ordenValido(guardado: unknown): IdOrdenable[] {
