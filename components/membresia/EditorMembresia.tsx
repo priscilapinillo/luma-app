@@ -412,7 +412,8 @@ const CSS = `
 .em-guardar.ver{transform:translate(-50%,0);opacity:1;pointer-events:auto}
 .em-guardar button{min-height:44px;padding:0 18px;border:none;border-radius:99px;background:#F0E6D8;color:#27344A;font:800 13.5px inherit;font-family:inherit;cursor:pointer;white-space:nowrap}
 .em-guardar button:disabled{opacity:.6}
-@media(max-width:767px){.em-guardar{bottom:calc(84px + env(safe-area-inset-bottom))}.em-guardar span{display:none}.em-guardar{padding:6px}}
+/* celu: la barra de navegación flotante llega a ~82 px del borde; el botón queda ~24 px arriba de ella */
+@media(max-width:767px){.em-guardar{bottom:calc(106px + env(safe-area-inset-bottom))}.em-guardar span{display:none}.em-guardar{padding:6px}}
 .em-b{min-height:48px;padding:0 20px;border-radius:14px;border:1px solid var(--al-borde,#E4DCCF);background:none;color:inherit;font:800 14px inherit;font-family:inherit;cursor:pointer;flex:1 1 140px}
 .em-b.lleno{background:#27344A;color:#F0E6D8;border:none}.em-b.peligro{background:#A24B47;color:#fff;border:none}
 .em-b:disabled{opacity:.6}
