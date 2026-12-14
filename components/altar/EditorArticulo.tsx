@@ -88,9 +88,14 @@ export default function EditorArticulo({ fila, autora, onSalir, local }: { fila:
     const html = limpiarArticulo(crudo, { vacios: true })
     if (html !== actual.current.html && !(html === VACIO && !actual.current.html)) poner({ html })
   }, [poner, setAviso])
-  const alEscribir = useCallback(() => { if (timer.current) clearTimeout(timer.current); timer.current = setTimeout(emitir, 350) }, [emitir])
+  // El aviso "Empezá a escribir…" se apaga en el mismo toque (no espera los 350 ms del guardado): data-lleno
+  // lo pone el DOM y React no lo pisa. Si se borra todo, vuelve a aparecer.
+  const alEscribir = useCallback(() => {
+    if (ed.current) ed.current.dataset.lleno = ed.current.textContent?.trim() ? '1' : '0'
+    if (timer.current) clearTimeout(timer.current); timer.current = setTimeout(emitir, 350)
+  }, [emitir])
   useEffect(() => {
-    if (ed.current) ed.current.innerHTML = limpiarArticulo(inicial.html, { vacios: true }) || VACIO
+    if (ed.current) { ed.current.innerHTML = limpiarArticulo(inicial.html, { vacios: true }) || VACIO; delete ed.current.dataset.lleno }
     try { document.execCommand('defaultParagraphSeparator', false, 'p') } catch {}
   }, [inicial])
   useEffect(() => () => { if (timer.current) emitir() }, [emitir])
@@ -246,7 +251,7 @@ export default function EditorArticulo({ fila, autora, onSalir, local }: { fila:
     await g.resolverConflicto(cual)
     if (cual === 'mia' || !otra) { toast('Te quedaste con la de acá.'); return }
     actual.current = datosArticulo(otra.datos); setD(actual.current)
-    if (ed.current) ed.current.innerHTML = limpiarArticulo(actual.current.html, { vacios: true }) || VACIO
+    if (ed.current) { ed.current.innerHTML = limpiarArticulo(actual.current.html, { vacios: true }) || VACIO; delete ed.current.dataset.lleno }
     toast('Trajimos la del otro dispositivo.')
   }
 
@@ -397,7 +402,7 @@ const CSS = `
 .ea-res small{font:700 11.5px Nunito,sans-serif;color:#6E7388;flex-shrink:0}
 .ea-texto{position:relative;min-height:38vh;outline:none !important;font:400 17px/1.75 Inter,system-ui,sans-serif;overflow-wrap:anywhere}
 .ea-texto>*{margin:0 0 16px}
-.ea-texto.vacio>p:first-child:last-child::before{content:'Empezá a escribir…';position:absolute;color:#6E6B82;pointer-events:none}
+.ea-texto.vacio:not([data-lleno='1'])>p:first-child:last-child::before{content:'Empezá a escribir…';position:absolute;color:#6E6B82;pointer-events:none}
 .ea-texto.falta.vacio>p:first-child:last-child::before{color:#A24B47}
 .ea-texto h2,.ea-texto h3{font-family:'Cormorant Garamond',Georgia,serif;font-weight:700;line-height:1.2}
 .ea-texto h2{font-size:28px;margin-top:28px}.ea-texto h3{font-size:22.5px;margin-top:22px}
