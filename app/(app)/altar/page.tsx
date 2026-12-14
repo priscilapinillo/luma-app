@@ -165,6 +165,9 @@ export default function InicioAltar() {
         {ok && <div role="status" style={{ fontSize: 14, fontWeight: 900, color: '#D9B96E' }}>{ok} <Link href={contenidoHref} style={{ color: "#F0E6D8" }}>Ver en Contenido</Link></div>}
       </section>
 
+      {/* pestañas (Contenido, Pizarras, Documentos, Cursos…) justo debajo del capturador: se ven sin deslizar */}
+      <SelectorAltar contenidoHref={contenidoHref}/>
+
       {error ? (
         <div className="al-tarjeta-g" style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
           <span style={{ fontWeight: 800, flex: 1 }}>No pudimos traer tu Altar.</span>
@@ -191,7 +194,6 @@ export default function InicioAltar() {
         </div>
       )}
 
-      <SelectorAltar contenidoHref={contenidoHref}/>
     </div>
   )
 }
