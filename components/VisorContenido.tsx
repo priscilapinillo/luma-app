@@ -153,7 +153,7 @@ export default function VisorContenido({ url, tipo, alControl, inicio }: {
 
   const botonAbrir = (texto: string) => (
     <a href={c.abrirUrl} target="_blank" rel="noopener noreferrer"
-      style={{display:'inline-flex',alignItems:'center',gap:'6px',fontSize:'12px',fontWeight:600,color:'#7C3AED',textDecoration:'none'}}>
+      style={{display:'inline-flex',alignItems:'center',gap:'6px',fontSize:'12px',fontWeight:600,color:'#27344A',textDecoration:'none'}}>
       <ExternalLink size={13}/> {texto}
     </a>
   )
@@ -290,14 +290,14 @@ export default function VisorContenido({ url, tipo, alControl, inicio }: {
   return (
     <a href={c.abrirUrl} target="_blank" rel="noopener noreferrer"
       style={{display:'flex',alignItems:'center',gap:'12px',padding:'16px 18px',borderRadius:'14px',border:'1px solid #E5E5E5',background:'white',textDecoration:'none'}}>
-      <div style={{width:'40px',height:'40px',borderRadius:'10px',background:'#F4F0FF',display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0}}>
-        <FileText size={18} color="#7C3AED"/>
+      <div style={{width:'40px',height:'40px',borderRadius:'10px',background:'#F1ECF4',display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0}}>
+        <FileText size={18} color="#27344A"/>
       </div>
       <div style={{flex:1,minWidth:0}}>
         <div style={{fontSize:'14px',fontWeight:700,color:'#0A0A0A'}}>Abrir contenido</div>
         <div style={{fontSize:'12px',color:'#737373',overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>Se abre en {c.plataforma}</div>
       </div>
-      <ExternalLink size={16} color="#7C3AED"/>
+      <ExternalLink size={16} color="#27344A"/>
     </a>
   )
 }

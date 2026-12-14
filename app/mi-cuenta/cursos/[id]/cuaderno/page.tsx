@@ -211,7 +211,7 @@ export default function MiCuadernoPage() {
               </button>
             </div>
           )}
-          {armando && <div style={{ fontSize: '12px', color: '#5B21B6', background: '#F5F3FF', padding: '10px 12px', borderRadius: '10px', marginBottom: '12px' }}>{armando}</div>}
+          {armando && <div style={{ fontSize: '12px', color: '#27344A', background: '#F1ECF4', padding: '10px 12px', borderRadius: '10px', marginBottom: '12px' }}>{armando}</div>}
 
           {grupos.length === 0 ? (
             <div className="cq-vacio">

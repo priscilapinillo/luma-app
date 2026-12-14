@@ -81,16 +81,16 @@ export default function TarjetaMP({ plan, monto, onListo, onLink }: {
 
   return (
     <div>
-      {estado === 'cargando' && <div style={{ fontSize: '13px', color: '#B8A8DE', textAlign: 'center', padding: '18px 0' }}>Cargando el formulario seguro de Mercado Pago…</div>}
+      {estado === 'cargando' && <div style={{ fontSize: '13px', color: '#A99BB8', textAlign: 'center', padding: '18px 0' }}>Cargando el formulario seguro de Mercado Pago…</div>}
       <div id={idCaja} ref={caja} style={{ display: estado === 'sin_formulario' ? 'none' : 'block' }} />
       {error && <div className="sus-error" style={{ marginTop: '12px' }}>{error}</div>}
       {estado === 'sin_formulario' && (
-        <div style={{ fontSize: '13px', color: '#EDE6FF', lineHeight: 1.6, textAlign: 'center', padding: '6px 0' }}>
+        <div style={{ fontSize: '13px', color: '#E9E3EF', lineHeight: 1.6, textAlign: 'center', padding: '6px 0' }}>
           El formulario de tarjeta no cargó en este dispositivo. Podés activar el cobro automático desde la página de Mercado Pago (elegí <strong>tarjeta</strong>, no dinero en cuenta).
         </div>
       )}
       <button type="button" onClick={onLink}
-        style={{ display: 'block', margin: '14px auto 0', fontSize: '12px', color: '#C4B5FD', background: 'none', border: 'none', textDecoration: 'underline', cursor: 'pointer', fontFamily: 'inherit' }}>
+        style={{ display: 'block', margin: '14px auto 0', fontSize: '12px', color: '#A99BB8', background: 'none', border: 'none', textDecoration: 'underline', cursor: 'pointer', fontFamily: 'inherit' }}>
         {estado === 'sin_formulario' ? 'Ir a Mercado Pago' : '¿Preferís hacerlo en la página de Mercado Pago?'}
       </button>
     </div>

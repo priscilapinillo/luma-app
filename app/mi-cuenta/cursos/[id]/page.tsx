@@ -456,7 +456,7 @@ export default function AulaCursoPage() {
       <div style={{fontSize:'18px',fontWeight:700,color:'#0A0A0A',marginBottom:'12px'}}>No tenés acceso a este curso</div>
       {debugInfo && <div style={{background:'#FEF3C7',padding:'14px',borderRadius:'8px',fontSize:'12px',marginBottom:'16px',whiteSpace:'pre-wrap'}}>{debugInfo}</div>}
       <button onClick={() => router.push('/mi-cuenta/cursos')}
-        style={{padding:'10px 18px',borderRadius:'8px',border:'none',background:'#8B5CF6',color:'white',fontWeight:600,cursor:'pointer',fontFamily:'inherit'}}>
+        style={{padding:'10px 18px',borderRadius:'8px',border:'none',background:'#626B91',color:'white',fontWeight:600,cursor:'pointer',fontFamily:'inherit'}}>
         Volver a mis cursos
       </button>
     </div>
@@ -470,11 +470,11 @@ export default function AulaCursoPage() {
         *{box-sizing:border-box;margin:0;padding:0}
         .aula-nav{display:flex;justify-content:space-between;align-items:center;padding:14px 20px;background:white;border-bottom:1px solid #E5E5E5}
         .aula-back{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:#525252;cursor:pointer;background:none;border:none;font-family:inherit}
-        .aula-nav-previa{background:#F4F0FF;border-bottom-color:#DDD5F5;gap:8px 10px;position:sticky;top:0;z-index:20;flex-wrap:wrap;justify-content:flex-start}
+        .aula-nav-previa{background:#F1ECF4;border-bottom-color:#E6DCCE;gap:8px 10px;position:sticky;top:0;z-index:20;flex-wrap:wrap;justify-content:flex-start}
         .aula-previa-volver{margin-left:auto;white-space:nowrap}
         @media(max-width:640px){ .aula-previa-txt{order:3;flex-basis:100%;font-size:11.5px} }
-        .aula-previa-chip{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:20px;background:#7C3AED;color:white;font-size:11px;font-weight:700;flex-shrink:0}
-        .aula-previa-txt{font-size:12px;color:#5B21B6;line-height:1.35}
+        .aula-previa-chip{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:20px;background:#27344A;color:white;font-size:11px;font-weight:700;flex-shrink:0}
+        .aula-previa-txt{font-size:12px;color:#27344A;line-height:1.35}
         .aula-logout{display:flex;align-items:center;gap:6px;padding:8px 14px;border-radius:8px;border:1px solid #E5E5E5;background:white;font-size:12px;font-weight:600;color:#525252;cursor:pointer;font-family:inherit}
         .aula-layout{display:flex;flex-direction:column}
         @media(min-width:900px){ .aula-layout{flex-direction:row;align-items:flex-start} }
@@ -482,14 +482,14 @@ export default function AulaCursoPage() {
         @media(min-width:900px){ .aula-sidebar{width:320px;min-height:calc(100vh - 57px)} }
         .aula-progreso-wrap{padding:18px 20px;border-bottom:1px solid #E5E5E5}
         .aula-curso-titulo{font-size:14px;font-weight:800;color:#0A0A0A;margin-bottom:10px}
-        .aula-barra{height:6px;background:#F0EBFF;border-radius:10px;overflow:hidden;margin-bottom:6px}
-        .aula-barra-fill{height:100%;background:linear-gradient(90deg,#7C3AED,#EC4899);border-radius:10px;transition:width 0.3s}
+        .aula-barra{height:6px;background:#F1ECF4;border-radius:10px;overflow:hidden;margin-bottom:6px}
+        .aula-barra-fill{height:100%;background:linear-gradient(90deg,#27344A,#EC4899);border-radius:10px;transition:width 0.3s}
         .aula-progreso-txt{font-size:11px;color:#737373}
         .aula-modulo{border-bottom:1px solid #F0F0F0}
         .aula-modulo-header{display:flex;align-items:center;justify-content:space-between;padding:14px 20px;cursor:pointer}
         .aula-modulo-titulo{font-size:13px;font-weight:700;color:#0A0A0A}
         .aula-leccion{display:flex;align-items:center;gap:10px;padding:10px 20px 10px 32px;cursor:pointer;font-size:13px}
-        .aula-leccion.activa{background:#F4F0FF}
+        .aula-leccion.activa{background:#F1ECF4}
         .aula-leccion-check{width:18px;height:18px;border-radius:50%;border:1.5px solid #D4D4D4;display:flex;align-items:center;justify-content:center;flex-shrink:0}
         .aula-leccion-check.done{background:#10B981;border-color:#10B981}
         .aula-leccion-titulo{flex:1;color:#404040}
@@ -502,16 +502,16 @@ export default function AulaCursoPage() {
         .aula-btn-completar{display:flex;align-items:center;gap:8px;padding:12px 20px;border-radius:10px;border:none;background:#0A0A0A;color:white;font-weight:700;font-size:13px;cursor:pointer;font-family:inherit}
         .aula-btn-completar.done{background:#DCFCE7;color:#166534}
         .aula-notas{margin-top:24px;padding:16px;background:white;border:1px solid #E5E5E5;border-radius:12px;font-size:13px;color:#525252;line-height:1.6}
-        .aula-examen-banner{display:flex;align-items:center;gap:10px;padding:14px 20px;border-top:1px solid #E5E5E5;background:#F4F0FF}
-        .aula-examen-btn{padding:8px 16px;background:#8B5CF6;color:white;border:none;border-radius:8px;font-size:11px;font-weight:700;cursor:pointer;font-family:inherit;flex-shrink:0}
+        .aula-examen-banner{display:flex;align-items:center;gap:10px;padding:14px 20px;border-top:1px solid #E5E5E5;background:#F1ECF4}
+        .aula-examen-btn{padding:8px 16px;background:#626B91;color:white;border:none;border-radius:8px;font-size:11px;font-weight:700;cursor:pointer;font-family:inherit;flex-shrink:0}
         .aula-examen-btn:disabled{opacity:0.6;cursor:not-allowed}
         .examen-titulo{font-size:20px;font-weight:800;color:#0A0A0A;margin-bottom:20px}
         .examen-pregunta{margin-bottom:24px;padding:18px;background:white;border:1px solid #E5E5E5;border-radius:14px}
         .examen-pregunta-txt{font-size:14px;font-weight:700;color:#0A0A0A;margin-bottom:12px}
         .examen-opcion{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;border:1px solid #E5E5E5;margin-bottom:8px;cursor:pointer}
-        .examen-opcion.sel{border-color:#8B5CF6;background:#F4F0FF}
+        .examen-opcion.sel{border-color:#626B91;background:#F1ECF4}
         .examen-opcion-radio{width:16px;height:16px;border-radius:50%;border:1.5px solid #D4D4D4;flex-shrink:0;display:flex;align-items:center;justify-content:center}
-        .examen-opcion.sel .examen-opcion-radio{border-color:#8B5CF6;background:#8B5CF6}
+        .examen-opcion.sel .examen-opcion-radio{border-color:#626B91;background:#626B91}
       `}</style>
 
       {modoPrevia ? (
@@ -546,7 +546,7 @@ export default function AulaCursoPage() {
 
           {proximoEncuentro && (
             <a href={proximoEncuentro.link_zoom} target="_blank" rel="noopener noreferrer"
-              style={{display:'block',margin:'0 20px 16px',padding:'14px',background:'linear-gradient(135deg,#7C3AED,#EC4899)',borderRadius:'12px',textDecoration:'none',color:'white'}}>
+              style={{display:'block',margin:'0 20px 16px',padding:'14px',background:'linear-gradient(135deg,#27344A,#EC4899)',borderRadius:'12px',textDecoration:'none',color:'white'}}>
               <div style={{fontSize:'10px',fontWeight:700,letterSpacing:'1px',textTransform:'uppercase',opacity:0.85,marginBottom:'4px'}}>🔴 Próximo encuentro en vivo</div>
               <div style={{fontSize:'13px',fontWeight:700,marginBottom:'2px'}}>{proximoEncuentro.titulo}</div>
               <div style={{fontSize:'11px',opacity:0.9}}>
@@ -568,7 +568,7 @@ export default function AulaCursoPage() {
                   <div className={`aula-leccion-check${completadas.has(l.id) ? ' done' : ''}`}>
                     {completadas.has(l.id) && <Check size={11} color="white"/>}
                   </div>
-                  {l.tipo === 'video' ? <Play size={12} color="#8B5CF6"/> : l.tipo === 'pdf' ? <FileText size={12} color="#8B5CF6"/> : l.tipo === 'audio' ? <Music size={12} color="#8B5CF6"/> : <StickyNote size={12} color="#8B5CF6"/>}
+                  {l.tipo === 'video' ? <Play size={12} color="#626B91"/> : l.tipo === 'pdf' ? <FileText size={12} color="#626B91"/> : l.tipo === 'audio' ? <Music size={12} color="#626B91"/> : <StickyNote size={12} color="#626B91"/>}
                   <div className="aula-leccion-titulo">{l.titulo}</div>
                   {favoritos.has(l.id) && <Star size={12} color="#C9A84C" fill="#C9A84C" style={{flexShrink:0}}/>}
                 </div>
@@ -578,7 +578,7 @@ export default function AulaCursoPage() {
 
           {examen && totalLecciones > 0 && completadas.size === totalLecciones && (
             <div className="aula-examen-banner">
-              <GraduationCap size={16} color="#8B5CF6"/>
+              <GraduationCap size={16} color="#626B91"/>
               <div style={{flex:1}}>
                 <div style={{fontSize:'12px',fontWeight:700,color:'#0A0A0A'}}>{examen.titulo}</div>
                 {ultimoResultado && (
@@ -669,7 +669,7 @@ export default function AulaCursoPage() {
 
             {modoPrevia && (
               <div className="aula-notas" style={{display:'flex',gap:'10px',alignItems:'flex-start'}}>
-                <StickyNote size={16} color="#7C3AED" style={{flexShrink:0,marginTop:'2px'}}/>
+                <StickyNote size={16} color="#27344A" style={{flexShrink:0,marginTop:'2px'}}/>
                 <span>Acá tu alumna tiene su <strong>cuaderno</strong> para escribir notas y guardar capturas de cada lección. Es solo de ella: vos no lo ves.</span>
               </div>
             )}
@@ -692,11 +692,11 @@ export default function AulaCursoPage() {
                     return (
                       <div key={a.id} style={{borderRadius:'10px',border:'1px solid #E5E5E5',background:'#FAFAFA',overflow:'hidden'}}>
                         <div style={{display:'flex',alignItems:'center',gap:'8px',padding:'10px 14px'}}>
-                          <FileText size={15} color="#8B5CF6" style={{flexShrink:0}}/>
+                          <FileText size={15} color="#626B91" style={{flexShrink:0}}/>
                           <span style={{flex:1,minWidth:0,fontWeight:600,fontSize:'13px',color:'#0A0A0A',overflowWrap:'anywhere'}}>{a.nombre}</span>
                           {sePuedeVer && (
                             <button type="button" onClick={() => setAdjuntoAbierto(abierto ? null : a.id)}
-                              style={{display:'inline-flex',alignItems:'center',gap:'4px',fontSize:'12px',fontWeight:600,color:'#7C3AED',background:'#F4F0FF',border:'none',borderRadius:'8px',padding:'6px 10px',cursor:'pointer',fontFamily:'inherit',flexShrink:0}}>
+                              style={{display:'inline-flex',alignItems:'center',gap:'4px',fontSize:'12px',fontWeight:600,color:'#27344A',background:'#F1ECF4',border:'none',borderRadius:'8px',padding:'6px 10px',cursor:'pointer',fontFamily:'inherit',flexShrink:0}}>
                               {abierto ? <><EyeOff size={12}/> Cerrar</> : <><Eye size={12}/> Ver acá</>}
                             </button>
                           )}

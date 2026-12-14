@@ -13,7 +13,7 @@ const ADMIN_EMAIL = 'priscilapinillo78@gmail.com'
 type Pestana = 'resumen' | 'pagos' | 'clientas' | 'errores' | 'guardia' | 'promo'
 
 const TIPO: Record<string, { txt: string; color: string; fondo: string }> = {
-  prueba: { txt: 'En prueba', color: '#5B21B6', fondo: '#EDE8FF' },
+  prueba: { txt: 'En prueba', color: '#27344A', fondo: '#F1ECF4' },
   pago: { txt: 'Al día', color: '#166534', fondo: '#DCFCE7' },
   gracia: { txt: 'En gracia', color: '#92400E', fondo: '#FEF3C7' },
   cancelado_vigente: { txt: 'Canceló (con días)', color: '#475569', fondo: '#F1F5F9' },
@@ -33,7 +33,7 @@ const hace = (iso?: string | null) => {
   const d = Math.round(h / 24); return `hace ${d} día${d === 1 ? '' : 's'}`
 }
 
-const tarjeta: React.CSSProperties = { background: 'white', borderRadius: '16px', padding: '16px 18px', border: '1px solid #EDE9FF' }
+const tarjeta: React.CSSProperties = { background: 'white', borderRadius: '16px', padding: '16px 18px', border: '1px solid #EFE7DB' }
 const btn = (fondo: string, color = 'white', borde = 'none'): React.CSSProperties => ({ padding: '8px 12px', borderRadius: '9px', background: fondo, color, border: borde, fontSize: '12.5px', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' })
 
 export default function AdminPanel() {
@@ -91,7 +91,7 @@ export default function AdminPanel() {
       (!q || c.email.toLowerCase().includes(q) || c.nombre.toLowerCase().includes(q)))
   }, [d, busqueda, filtro])
 
-  if (estado === 'cargando') return <div style={{ padding: 40, fontFamily: 'Inter, sans-serif', color: '#7C6BAA' }}>Cargando…</div>
+  if (estado === 'cargando') return <div style={{ padding: 40, fontFamily: 'Inter, sans-serif', color: '#6E7388' }}>Cargando…</div>
   if (estado === 'no') return <div style={{ padding: 40, fontFamily: 'Inter, sans-serif' }}>Esta página es solo para la administración de Luma.</div>
 
   const pendientes = d?.transferencias?.length || 0
@@ -100,34 +100,34 @@ export default function AdminPanel() {
   const tabs: [Pestana, string, number?][] = [['resumen', 'Resumen'], ['pagos', 'Pagos', pendientes], ['clientas', 'Clientas'], ['errores', 'Errores', errores], ['guardia', 'Guardia', guardia?.alarmas_seguridad || 0], ['promo', 'Promo']]
 
   return (
-    <div style={{ minHeight: '100vh', background: '#F0EEFF', fontFamily: 'Inter, sans-serif', color: '#1A1035' }}>
+    <div style={{ minHeight: '100vh', background: '#F5EEE4', fontFamily: 'Inter, sans-serif', color: '#27344A' }}>
       <style>{`
         .ad-tabs{display:flex;gap:6px;overflow-x:auto;padding:0 16px;scrollbar-width:none}
-        .ad-tab{padding:12px 14px;border:none;background:none;font-size:13px;font-weight:600;color:#7C6BAA;cursor:pointer;border-bottom:2px solid transparent;font-family:inherit;white-space:nowrap;display:flex;gap:6px;align-items:center}
-        .ad-tab.act{color:#8B5CF6;border-bottom-color:#8B5CF6}
+        .ad-tab{padding:12px 14px;border:none;background:none;font-size:13px;font-weight:600;color:#6E7388;cursor:pointer;border-bottom:2px solid transparent;font-family:inherit;white-space:nowrap;display:flex;gap:6px;align-items:center}
+        .ad-tab.act{color:#626B91;border-bottom-color:#626B91}
         .ad-num{background:#EF4444;color:white;border-radius:10px;font-size:10px;padding:1px 7px;font-weight:700}
         .ad-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px}
         .ad-kpi-n{font-size:26px;font-weight:800;line-height:1.1}
-        .ad-kpi-t{font-size:11.5px;color:#7C6BAA;font-weight:600;margin-top:4px}
-        .ad-fila{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;border-top:1px solid #F1EEFF;flex-wrap:wrap}
+        .ad-kpi-t{font-size:11.5px;color:#6E7388;font-weight:600;margin-top:4px}
+        .ad-fila{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;border-top:1px solid #F1ECF4;flex-wrap:wrap}
         .ad-fila:first-child{border-top:none}
         .ad-chip{font-size:11px;font-weight:700;padding:3px 9px;border-radius:10px;white-space:nowrap}
         .ad-sec{font-size:17px;font-weight:800;margin:22px 0 10px}
-        .ad-ayuda{font-size:12.5px;color:#7C6BAA;line-height:1.5;margin:-4px 0 12px}
+        .ad-ayuda{font-size:12.5px;color:#6E7388;line-height:1.5;margin:-4px 0 12px}
         .ad-mo{position:fixed;inset:0;background:rgba(20,16,35,.45);display:flex;align-items:center;justify-content:center;padding:16px;z-index:50}
         .ad-mo-box{background:white;border-radius:18px;max-width:420px;width:100%;padding:20px;box-shadow:0 20px 60px rgba(0,0,0,.25)}
         .ad-punto{width:8px;height:8px;border-radius:50%;background:#22C55E;display:inline-block;box-shadow:0 0 0 3px rgba(34,197,94,.2)}
       `}</style>
 
-      <div style={{ background: '#1A1035', color: 'white', padding: '14px 18px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+      <div style={{ background: '#27344A', color: 'white', padding: '14px 18px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
         <div style={{ fontWeight: 800 }}>Luma · Admin</div>
         <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-          <span style={{ fontSize: '12px', color: '#C4B5FD' }}>{d?.generado ? `Actualizado ${hace(d.generado)}` : ''}</span>
+          <span style={{ fontSize: '12px', color: '#A99BB8' }}>{d?.generado ? `Actualizado ${hace(d.generado)}` : ''}</span>
           <button onClick={() => cargar()} style={btn('rgba(255,255,255,.12)')} disabled={cargando}>{cargando ? 'Cargando…' : 'Actualizar'}</button>
-          <a href="/admin/novedades" style={{ ...btn('#8B5CF6'), textDecoration: 'none' }}>Novedades</a>
+          <a href="/admin/novedades" style={{ ...btn('#626B91'), textDecoration: 'none' }}>Novedades</a>
         </div>
       </div>
-      <div style={{ background: 'white', borderBottom: '1px solid #EDE9FF' }}>
+      <div style={{ background: 'white', borderBottom: '1px solid #EFE7DB' }}>
         <div className="ad-tabs" role="tablist">
           {tabs.map(([id, txt, n]) => (
             <button key={id} role="tab" aria-selected={pestana === id} className={`ad-tab${pestana === id ? ' act' : ''}`} onClick={() => setPestana(id)}>
@@ -138,7 +138,7 @@ export default function AdminPanel() {
       </div>
 
       <div style={{ maxWidth: '1100px', margin: '0 auto', padding: '18px 16px 60px' }}>
-        {!d ? <div style={{ color: '#7C6BAA' }}>Cargando datos…</div> : (<>
+        {!d ? <div style={{ color: '#6E7388' }}>Cargando datos…</div> : (<>
           {d.fallas?.length > 0 && <div style={{ ...tarjeta, background: '#FFFBEB', borderColor: '#FDE68A', fontSize: '12.5px', marginBottom: '12px' }}>Algunos datos no se pudieron leer: {d.fallas.join(', ')}. ¿Corriste el SQL de la etapa 3?</div>}
 
           {/* ── RESUMEN */}
@@ -166,7 +166,7 @@ export default function AdminPanel() {
 
             {d.conectadas?.ahora?.length > 0 && (<>
               <div className="ad-sec">Conectadas ahora</div>
-              <div style={tarjeta}>{d.conectadas.ahora.map((c: any) => <div key={c.id} className="ad-fila"><span><span className="ad-punto" style={{ marginRight: 8 }}/>{c.nombre || c.email}</span><span style={{ fontSize: 12, color: '#7C6BAA' }}>{c.email}</span></div>)}</div>
+              <div style={tarjeta}>{d.conectadas.ahora.map((c: any) => <div key={c.id} className="ad-fila"><span><span className="ad-punto" style={{ marginRight: 8 }}/>{c.nombre || c.email}</span><span style={{ fontSize: 12, color: '#6E7388' }}>{c.email}</span></div>)}</div>
             </>)}
 
             <div className="ad-sec">Uso de Luma</div>
@@ -186,18 +186,18 @@ export default function AdminPanel() {
               <div className="ad-ayuda">El plan gratis de Supabase trae 1 GB para todo (fotos, notas de pacientes, portadas y descargables). A los {d.espacio.topeMb} MB se pausan las subidas nuevas de descargables. Cada terapeuta tiene 100 MB para descargables; podés darle más a una puntual.</div>
               <div style={tarjeta}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13 }}><b>Todo Luma</b><span><b>{d.espacio.totalMb} MB</b> de {d.espacio.giga} MB</span></div>
-                <div style={{ height: 8, borderRadius: 6, background: '#EDE9FF', marginTop: 8, overflow: 'hidden' }}>
+                <div style={{ height: 8, borderRadius: 6, background: '#EFE7DB', marginTop: 8, overflow: 'hidden' }}>
                   <div style={{ height: '100%', width: `${Math.min(100, d.espacio.totalMb / d.espacio.giga * 100)}%`, background: d.espacio.totalMb >= d.espacio.topeMb ? '#EF4444' : d.espacio.totalMb >= 700 ? '#F59E0B' : '#10B981' }}/>
                 </div>
               </div>
               <div style={{ ...tarjeta, marginTop: 10 }}>
-                {d.espacio.terapeutas.length === 0 ? <div style={{ fontSize: 13, color: '#7C6BAA' }}>Todavía nadie subió descargables.</div> : d.espacio.terapeutas.map((t: any) => (
+                {d.espacio.terapeutas.length === 0 ? <div style={{ fontSize: 13, color: '#6E7388' }}>Todavía nadie subió descargables.</div> : d.espacio.terapeutas.map((t: any) => (
                   <div key={t.id} className="ad-fila">
                     <div style={{ minWidth: 0 }}>
                       <div style={{ fontWeight: 700 }}>{t.nombre || t.email}</div>
-                      <div style={{ fontSize: 12, color: '#7C6BAA' }}>{t.usadoMb} MB de {t.totalMb} MB · {t.archivos} archivo{t.archivos !== 1 ? 's' : ''}{t.extraMb ? ` · +${t.extraMb} MB extra` : ''}</div>
+                      <div style={{ fontSize: 12, color: '#6E7388' }}>{t.usadoMb} MB de {t.totalMb} MB · {t.archivos} archivo{t.archivos !== 1 ? 's' : ''}{t.extraMb ? ` · +${t.extraMb} MB extra` : ''}</div>
                     </div>
-                    <button style={btn('white', '#6B3FA0', '1px solid #DDD5F5')} onClick={async () => {
+                    <button style={btn('white', '#4C5580', '1px solid #E6DCCE')} onClick={async () => {
                       const v = prompt(`¿Cuántos MB EXTRA le das a ${t.nombre || t.email}? (0 a 2000; hoy: ${t.extraMb || 0})`, String(t.extraMb || 0))
                       if (v === null) return
                       const mb = Number(v.replace(/[^\d]/g, ''))
@@ -217,13 +217,13 @@ export default function AdminPanel() {
             <div className="ad-sec" style={{ marginTop: 0 }}>Transferencias por confirmar</div>
             <div className="ad-ayuda">Confirmá solo cuando veas la plata y el comprobante en tu mail. Al confirmar, el plan se activa solo y le llega un mail. Nunca se suma dos veces.</div>
             <div style={tarjeta}>
-              {pendientes === 0 ? <div style={{ fontSize: 13, color: '#7C6BAA' }}>No hay transferencias esperando.</div> : d.transferencias.map((t: any) => (
+              {pendientes === 0 ? <div style={{ fontSize: 13, color: '#6E7388' }}>No hay transferencias esperando.</div> : d.transferencias.map((t: any) => (
                 <div key={t.id} className="ad-fila">
                   <div style={{ minWidth: 0 }}>
                     <div style={{ fontWeight: 700 }}>{t.nombre || t.email}</div>
-                    <div style={{ fontSize: 12, color: '#7C6BAA' }}>{t.email} · avisó {hace(t.avisado_at)}</div>
+                    <div style={{ fontSize: 12, color: '#6E7388' }}>{t.email} · avisó {hace(t.avisado_at)}</div>
                     <div style={{ fontSize: 12.5, marginTop: 4 }}>{t.plan === 'premium' ? 'Premium' : 'Básico'} · {CONCEPTO[t.concepto] || t.concepto} · <b>{pesos(t.monto)}</b></div>
-                    {t.detalle && <div style={{ fontSize: 11.5, color: '#7C6BAA', marginTop: 2 }}>{t.detalle}</div>}
+                    {t.detalle && <div style={{ fontSize: 11.5, color: '#6E7388', marginTop: 2 }}>{t.detalle}</div>}
                   </div>
                   <div style={{ display: 'flex', gap: 8 }}>
                     <button style={btn('#16A34A')} onClick={() => setConfirmar({
@@ -242,10 +242,10 @@ export default function AdminPanel() {
 
             <div className="ad-sec">Últimos pagos del plan</div>
             <div style={tarjeta}>
-              {(d.pagos?.ultimos || []).length === 0 ? <div style={{ fontSize: 13, color: '#7C6BAA' }}>Todavía no hay pagos en los últimos 2 meses.</div> : d.pagos.ultimos.map((p: any, i: number) => (
+              {(d.pagos?.ultimos || []).length === 0 ? <div style={{ fontSize: 13, color: '#6E7388' }}>Todavía no hay pagos en los últimos 2 meses.</div> : d.pagos.ultimos.map((p: any, i: number) => (
                 <div key={i} className="ad-fila">
-                  <span><b>{p.nombre || '—'}</b> <span style={{ fontSize: 12, color: '#7C6BAA' }}>· {fecha(p.fecha)} · {p.plan === 'premium' ? 'Premium' : 'Básico'} · {p.metodo}</span></span>
-                  <span style={{ fontWeight: 700, color: p.estado === 'aprobado' ? '#1A1035' : '#B91C1C' }}>{pesos(p.monto)}{p.estado !== 'aprobado' ? ` (${p.estado})` : ''}</span>
+                  <span><b>{p.nombre || '—'}</b> <span style={{ fontSize: 12, color: '#6E7388' }}>· {fecha(p.fecha)} · {p.plan === 'premium' ? 'Premium' : 'Básico'} · {p.metodo}</span></span>
+                  <span style={{ fontWeight: 700, color: p.estado === 'aprobado' ? '#27344A' : '#B91C1C' }}>{pesos(p.monto)}{p.estado !== 'aprobado' ? ` (${p.estado})` : ''}</span>
                 </div>
               ))}
             </div>
@@ -255,9 +255,9 @@ export default function AdminPanel() {
           {pestana === 'clientas' && (<>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 12 }}>
               <input value={busqueda} onChange={e => setBusqueda(e.target.value)} placeholder="Buscar por email o nombre…" aria-label="Buscar clienta"
-                style={{ flex: 1, minWidth: 200, padding: '11px 14px', borderRadius: 12, border: '1px solid #DDD5F5', fontSize: 14, fontFamily: 'inherit', outline: 'none', background: 'white' }}/>
+                style={{ flex: 1, minWidth: 200, padding: '11px 14px', borderRadius: 12, border: '1px solid #E6DCCE', fontSize: 14, fontFamily: 'inherit', outline: 'none', background: 'white' }}/>
               <select value={filtro} onChange={e => setFiltro(e.target.value)} aria-label="Filtrar por estado"
-                style={{ padding: '11px 12px', borderRadius: 12, border: '1px solid #DDD5F5', fontSize: 14, fontFamily: 'inherit', background: 'white' }}>
+                style={{ padding: '11px 12px', borderRadius: 12, border: '1px solid #E6DCCE', fontSize: 14, fontFamily: 'inherit', background: 'white' }}>
                 <option value="todas">Todas</option>
                 <option value="automatico">Con cobro automático</option>
                 {Object.entries(TIPO).map(([k, v]) => <option key={k} value={k}>{v.txt}</option>)}
@@ -265,21 +265,21 @@ export default function AdminPanel() {
             </div>
             <div className="ad-ayuda">«Cancelar cobro automático»: para cuando una clienta te pide la baja por mail. Conserva lo que ya pagó y le llega un mail con la confirmación.</div>
             <div style={tarjeta}>
-              {clientas.length === 0 ? <div style={{ fontSize: 13, color: '#7C6BAA' }}>No hay clientas con ese filtro.</div> : clientas.slice(0, 300).map((c: any) => {
+              {clientas.length === 0 ? <div style={{ fontSize: 13, color: '#6E7388' }}>No hay clientas con ese filtro.</div> : clientas.slice(0, 300).map((c: any) => {
                 const t = TIPO[c.tipo] || TIPO.sin_plan
                 return (
                   <div key={c.id} className="ad-fila">
                     <div style={{ minWidth: 0 }}>
                       <div style={{ fontWeight: 700 }}>{c.nombre || c.email}</div>
-                      <div style={{ fontSize: 12, color: '#7C6BAA', overflowWrap: 'anywhere' }}>{c.email} · usó Luma {hace(c.visto)}</div>
+                      <div style={{ fontSize: 12, color: '#6E7388', overflowWrap: 'anywhere' }}>{c.email} · usó Luma {hace(c.visto)}</div>
                       <div style={{ display: 'flex', gap: 6, alignItems: 'center', marginTop: 6, flexWrap: 'wrap' }}>
                         <span className="ad-chip" style={{ color: t.color, background: t.fondo }}>{t.txt}</span>
                         <span style={{ fontSize: 12 }}>{c.plan === 'premium' ? 'Premium' : 'Básico'}{c.automatico ? ' · cobro automático' : ''}</span>
-                        {c.venceEl && <span style={{ fontSize: 12, color: '#7C6BAA' }}>· {c.tipo === 'prueba' ? 'prueba hasta' : c.tipo === 'vencido' || c.tipo === 'prueba_vencida' ? 'venció' : c.automatico ? 'próximo cobro' : 'pagado hasta'} {fecha(c.venceEl)}</span>}
+                        {c.venceEl && <span style={{ fontSize: 12, color: '#6E7388' }}>· {c.tipo === 'prueba' ? 'prueba hasta' : c.tipo === 'vencido' || c.tipo === 'prueba_vencida' ? 'venció' : c.automatico ? 'próximo cobro' : 'pagado hasta'} {fecha(c.venceEl)}</span>}
                       </div>
                     </div>
                     <div style={{ display: 'flex', gap: 8 }}>
-                      <button style={btn('white', '#5B21B6', '1px solid #DDD5F5')} onClick={() => { navigator.clipboard?.writeText(c.email).then(() => toast('Email copiado'), () => toast('No se pudo copiar', 'error')) }}>Copiar email</button>
+                      <button style={btn('white', '#27344A', '1px solid #E6DCCE')} onClick={() => { navigator.clipboard?.writeText(c.email).then(() => toast('Email copiado'), () => toast('No se pudo copiar', 'error')) }}>Copiar email</button>
                       {c.automatico && (
                         <button style={btn('white', '#B91C1C', '1px solid #FECACA')} onClick={() => setConfirmar({
                           titulo: `¿Cancelar el cobro automático de ${c.nombre || c.email}?`,
@@ -291,7 +291,7 @@ export default function AdminPanel() {
                   </div>
                 )
               })}
-              {clientas.length > 300 && <div style={{ fontSize: 12, color: '#7C6BAA', paddingTop: 10 }}>Mostrando 300 de {clientas.length}. Usá el buscador.</div>}
+              {clientas.length > 300 && <div style={{ fontSize: 12, color: '#6E7388', paddingTop: 10 }}>Mostrando 300 de {clientas.length}. Usá el buscador.</div>}
             </div>
           </>)}
 
@@ -303,10 +303,10 @@ export default function AdminPanel() {
                 <div key={e.id} className="ad-fila">
                   <div style={{ minWidth: 0 }}>
                     <div style={{ fontWeight: 700 }}>{e.titulo}</div>
-                    <div style={{ fontSize: 12, color: '#7C6BAA' }}>{e.veces > 1 ? `${e.veces} veces · la última ` : ''}{hace(e.created_at)}{e.nombre ? ` · ${e.nombre}` : ''} · {e.origen === 'dinero' ? 'plan de Luma' : 'cursos'}</div>
+                    <div style={{ fontSize: 12, color: '#6E7388' }}>{e.veces > 1 ? `${e.veces} veces · la última ` : ''}{hace(e.created_at)}{e.nombre ? ` · ${e.nombre}` : ''} · {e.origen === 'dinero' ? 'plan de Luma' : 'cursos'}</div>
                     {e.detalle?.mensaje && <div style={{ fontSize: 12.5, marginTop: 4 }}>{e.detalle.mensaje}</div>}
                   </div>
-                  {e.origen === 'dinero' && <button style={btn('white', '#5B21B6', '1px solid #DDD5F5')} onClick={() => accion({ accion: 'resolver_alerta', id: e.id }, 'Marcado como resuelto')}>Ya lo resolví</button>}
+                  {e.origen === 'dinero' && <button style={btn('white', '#27344A', '1px solid #E6DCCE')} onClick={() => accion({ accion: 'resolver_alerta', id: e.id }, 'Marcado como resuelto')}>Ya lo resolví</button>}
                 </div>
               ))}
             </div>
@@ -318,16 +318,16 @@ export default function AdminPanel() {
           {pestana === 'guardia' && (<>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
               <div className="ad-ayuda" style={{ margin: 0 }}>La revisión de seguridad y datos que te llega todas las mañanas.</div>
-              <button style={btn('#8B5CF6')} onClick={() => setConfirmar({ titulo: '¿Revisar ahora?', texto: 'Corre la misma revisión de todas las mañanas y te llega el aviso al celular.', boton: 'Revisar', hacer: async () => { await accion({ accion: 'revisar_ahora' }, 'Revisión hecha') } })}>Revisar ahora</button>
+              <button style={btn('#626B91')} onClick={() => setConfirmar({ titulo: '¿Revisar ahora?', texto: 'Corre la misma revisión de todas las mañanas y te llega el aviso al celular.', boton: 'Revisar', hacer: async () => { await accion({ accion: 'revisar_ahora' }, 'Revisión hecha') } })}>Revisar ahora</button>
             </div>
-            {(d.guardia || []).length === 0 ? <div style={{ ...tarjeta, marginTop: 12, fontSize: 13, color: '#7C6BAA' }}>Todavía no hay revisiones guardadas.</div> : d.guardia.map((g: any, i: number) => {
+            {(d.guardia || []).length === 0 ? <div style={{ ...tarjeta, marginTop: 12, fontSize: 13, color: '#6E7388' }}>Todavía no hay revisiones guardadas.</div> : d.guardia.map((g: any, i: number) => {
               const detalle: any[] = Array.isArray(g.detalle) ? g.detalle : []
               const color = g.alarmas_seguridad ? '#B91C1C' : g.para_revisar ? '#92400E' : '#166534'
               return (
                 <div key={i} style={{ ...tarjeta, marginTop: 12 }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
                     <b style={{ color }}>{g.alarmas_seguridad ? `${g.alarmas_seguridad} alarma(s) de seguridad` : g.para_revisar ? `${g.para_revisar} cosa(s) para revisar` : 'Todo en orden'}</b>
-                    <span style={{ fontSize: 12, color: '#7C6BAA' }}>{new Date(g.created_at).toLocaleString('es-AR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span>
+                    <span style={{ fontSize: 12, color: '#6E7388' }}>{new Date(g.created_at).toLocaleString('es-AR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span>
                   </div>
                   {detalle.length > 0 && <ul style={{ margin: '8px 0 0', paddingLeft: 18, fontSize: 12.5, lineHeight: 1.6 }}>{detalle.slice(0, i === 0 ? 30 : 5).map((h, j) => <li key={j}><b style={{ color: h.tipo === 'seguridad' ? '#B91C1C' : '#92400E' }}>{h.tipo === 'seguridad' ? 'Seguridad' : 'Revisar'}:</b> {h.que}</li>)}</ul>}
                 </div>
@@ -341,9 +341,9 @@ export default function AdminPanel() {
         <div className="ad-mo" onClick={() => !haciendo && setConfirmar(null)}>
           <div className="ad-mo-box" role="dialog" aria-modal="true" onClick={e => e.stopPropagation()}>
             <div style={{ fontSize: 16, fontWeight: 800, marginBottom: 8 }}>{confirmar.titulo}</div>
-            <div style={{ fontSize: 13, color: '#4A3F6B', lineHeight: 1.55, marginBottom: 16 }}>{confirmar.texto}</div>
+            <div style={{ fontSize: 13, color: '#4C5580', lineHeight: 1.55, marginBottom: 16 }}>{confirmar.texto}</div>
             <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-              <button style={btn('#F1EEFF', '#1A1035')} onClick={() => setConfirmar(null)} disabled={haciendo}>No, volver</button>
+              <button style={btn('#F1ECF4', '#27344A')} onClick={() => setConfirmar(null)} disabled={haciendo}>No, volver</button>
               <button style={btn(confirmar.peligro ? '#B91C1C' : '#16A34A')} onClick={ejecutarConfirmado} disabled={haciendo}>{haciendo ? 'Un momento…' : confirmar.boton}</button>
             </div>
           </div>
@@ -370,7 +370,7 @@ function VideoBienvenidaAdmin({ accion, tarjeta }: { accion: (c: Record<string, 
     if (r?.ok) { setActual(u); if (!u) setUrl('') }
     setGuardando(false)
   }
-  const campo: React.CSSProperties = { width: '100%', boxSizing: 'border-box', padding: '10px 12px', borderRadius: 10, border: '1px solid #DDD5F5', fontSize: 14, fontFamily: 'inherit' }
+  const campo: React.CSSProperties = { width: '100%', boxSizing: 'border-box', padding: '10px 12px', borderRadius: 10, border: '1px solid #E6DCCE', fontSize: 14, fontFamily: 'inherit' }
   return (<>
     <div className="ad-sec">Video de bienvenida</div>
     <div className="ad-ayuda">Aparece arriba en el Inicio de todas las terapeutas hasta que tocan «Ya lo vi». Si lo cambiás por otro, les vuelve a aparecer. Sirve YouTube (también Vimeo, Loom o Drive).</div>
@@ -378,10 +378,10 @@ function VideoBienvenidaAdmin({ accion, tarjeta }: { accion: (c: Record<string, 
       <input value={url} onChange={e => setUrl(e.target.value)} placeholder="https://youtu.be/…" style={campo} aria-label="Link del video"/>
       <input value={titulo} onChange={e => setTitulo(e.target.value)} placeholder="Título (opcional): Bienvenida a Luma" maxLength={80} style={campo} aria-label="Título del video"/>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-        <button disabled={guardando || !url.trim()} onClick={() => guardar(url.trim())} style={{ padding: '9px 16px', borderRadius: 10, border: 'none', background: '#8B5CF6', color: 'white', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>{guardando ? 'Guardando…' : 'Guardar'}</button>
-        {actual && <button disabled={guardando} onClick={() => guardar('')} style={{ padding: '9px 16px', borderRadius: 10, border: '1px solid #DDD5F5', background: 'white', color: '#6B3FA0', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>Sacar el video</button>}
+        <button disabled={guardando || !url.trim()} onClick={() => guardar(url.trim())} style={{ padding: '9px 16px', borderRadius: 10, border: 'none', background: '#626B91', color: 'white', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>{guardando ? 'Guardando…' : 'Guardar'}</button>
+        {actual && <button disabled={guardando} onClick={() => guardar('')} style={{ padding: '9px 16px', borderRadius: 10, border: '1px solid #E6DCCE', background: 'white', color: '#4C5580', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>Sacar el video</button>}
       </div>
-      {actual ? <div style={{ fontSize: 12, color: '#7C6BAA' }}>Ahora se muestra: {actual}</div> : <div style={{ fontSize: 12, color: '#7C6BAA' }}>Ahora no hay video.</div>}
+      {actual ? <div style={{ fontSize: 12, color: '#6E7388' }}>Ahora se muestra: {actual}</div> : <div style={{ fontSize: 12, color: '#6E7388' }}>Ahora no hay video.</div>}
     </div>
   </>)
 }

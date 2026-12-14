@@ -4,19 +4,19 @@ export default function PoliticaPrivacidad() {
         <style>{`
           
           *{box-sizing:border-box;margin:0;padding:0}
-          body{background:#F0EEFF;font-family:'Jost',sans-serif;color:#1A1035}
+          body{background:#F5EEE4;font-family:'Jost',sans-serif;color:#27344A}
           .pp-wrap{max-width:720px;margin:0 auto;padding:60px 24px 80px}
-          .pp-logo{font-family:'Cormorant Garamond',serif;font-size:28px;font-weight:300;color:#8B5CF6;letter-spacing:4px;text-transform:uppercase;margin-bottom:48px;display:block}
-          .pp-title{font-family:'Cormorant Garamond',serif;font-size:42px;font-weight:300;color:#1A1035;margin-bottom:8px;line-height:1.1}
-          .pp-date{font-size:12px;color:#9B8EC4;letter-spacing:2px;text-transform:uppercase;margin-bottom:48px;display:block}
+          .pp-logo{font-family:'Cormorant Garamond',serif;font-size:28px;font-weight:300;color:#626B91;letter-spacing:4px;text-transform:uppercase;margin-bottom:48px;display:block}
+          .pp-title{font-family:'Cormorant Garamond',serif;font-size:42px;font-weight:300;color:#27344A;margin-bottom:8px;line-height:1.1}
+          .pp-date{font-size:12px;color:#8790C2;letter-spacing:2px;text-transform:uppercase;margin-bottom:48px;display:block}
           .pp-section{margin-bottom:36px}
-          .pp-h2{font-family:'Cormorant Garamond',serif;font-size:22px;font-weight:400;color:#4C1D95;margin-bottom:12px}
-          .pp-p{font-size:14px;line-height:1.9;color:#4A3F6B;margin-bottom:12px}
+          .pp-h2{font-family:'Cormorant Garamond',serif;font-size:22px;font-weight:400;color:#27344A;margin-bottom:12px}
+          .pp-p{font-size:14px;line-height:1.9;color:#4C5580;margin-bottom:12px}
           .pp-ul{padding-left:20px;margin-bottom:12px}
-          .pp-ul li{font-size:14px;line-height:1.9;color:#4A3F6B;margin-bottom:4px}
-          .pp-divider{border:none;border-top:0.5px solid rgba(139,92,246,0.2);margin:32px 0}
-          .pp-footer{font-size:12px;color:#9B8EC4;text-align:center;margin-top:48px}
-          .pp-footer a{color:#8B5CF6;text-decoration:none}
+          .pp-ul li{font-size:14px;line-height:1.9;color:#4C5580;margin-bottom:4px}
+          .pp-divider{border:none;border-top:0.5px solid rgba(98,107,145,0.2);margin:32px 0}
+          .pp-footer{font-size:12px;color:#8790C2;text-align:center;margin-top:48px}
+          .pp-footer a{color:#626B91;text-decoration:none}
         `}</style>
   
         <div className="pp-wrap">

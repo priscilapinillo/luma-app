@@ -21,7 +21,7 @@ export const CSS_AULA = `
 .au *{box-sizing:border-box}
 .au-nav{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:calc(12px + env(safe-area-inset-top)) 20px 12px;background:#fff;border-bottom:1px solid #E5E5E5}
 .au-logo{font-size:18px;font-weight:900;color:#0A0A0A;text-decoration:none}
-.au-logo span{color:#8B5CF6}
+.au-logo span{color:#626B91}
 .au-volver{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 14px;border-radius:10px;border:1px solid #E5E5E5;background:#fff;font-size:13px;font-weight:600;color:#525252;text-decoration:none}
 .au-wrap{max-width:900px;margin:0 auto;padding:24px 16px calc(40px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:14px}
 @media(min-width:640px){.au-wrap{padding:32px 20px 48px}}
@@ -32,12 +32,12 @@ export const CSS_AULA = `
 .au-h2{font-size:16px;font-weight:800;margin:0 0 12px;color:#0A0A0A}
 .au-p{font-size:14px;line-height:1.55;color:#525252;margin:8px 0 14px;overflow-wrap:anywhere}
 .au-b{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid #E5E5E5;background:#fff;color:#0A0A0A;font:inherit;font-size:13.5px;font-weight:700;text-decoration:none;cursor:pointer}
-.au-b.lleno{background:#8B5CF6;border-color:#8B5CF6;color:#fff}
+.au-b.lleno{background:#626B91;border-color:#626B91;color:#fff}
 .au-b.oro{background:#C9A84C;border-color:#C9A84C;color:#1A1230}
 .au-b:disabled{opacity:.6;cursor:wait}
-.au-aviso{padding:12px 14px;border-radius:10px;background:#F5F3FF;color:#5B21B6;font-size:13px;line-height:1.5}
+.au-aviso{padding:12px 14px;border-radius:10px;background:#F1ECF4;color:#27344A;font-size:13px;line-height:1.5}
 .au-esq{height:14px;border-radius:7px;background:#EDEDED;margin:10px 0}
-.au a:focus-visible,.au button:focus-visible{outline:2px solid #8B5CF6;outline-offset:2px}
+.au a:focus-visible,.au button:focus-visible{outline:2px solid #626B91;outline-offset:2px}
 @media(prefers-reduced-motion:reduce){.au *{transition:none!important;animation:none!important}}
 `
 

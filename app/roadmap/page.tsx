@@ -15,7 +15,7 @@ type Novedad = {
 
 const TIPOS: Record<string, { txt: string; color: string; bg: string }> = {
   nuevo: { txt: '✨ Nuevo', color: '#E8D5A3', bg: 'rgba(201,168,76,0.16)' },
-  mejora: { txt: '🛠️ Mejora', color: '#C4B5FD', bg: 'rgba(139,92,246,0.18)' },
+  mejora: { txt: '🛠️ Mejora', color: '#A99BB8', bg: 'rgba(98,107,145,0.18)' },
   arreglo: { txt: '🐛 Arreglo', color: '#6EE7B7', bg: 'rgba(52,211,153,0.14)' },
 }
 
@@ -58,8 +58,8 @@ const UPDATES_RESPALDO = [
     desc: 'Luma te avisa por WhatsApp de tus turnos del día: quién tenés, a qué hora y con qué servicio. Sin tener que abrir la app.',
     eta: 'Próximamente',
     icon: '💬',
-    color: '#A78BFA',
-    colorDim: 'rgba(139,92,246,0.12)',
+    color: '#A99BB8',
+    colorDim: 'rgba(98,107,145,0.12)',
   },
   {
     titulo: 'IA para tus devoluciones y lecturas',
@@ -102,8 +102,8 @@ const UPDATES_RESPALDO = [
     desc: 'Creá un espacio compartido para coordinar agenda y pacientes con colegas o tu equipo.',
     eta: 'Próximamente',
     icon: '👥',
-    color: '#A78BFA',
-    colorDim: 'rgba(139,92,246,0.1)',
+    color: '#A99BB8',
+    colorDim: 'rgba(98,107,145,0.1)',
   },
 ]
 
@@ -197,16 +197,16 @@ export default function RoadmapPage() {
       <style>{`
         @font-face{font-family:'Avigea';src:url('/fonts/Avigea.ttf') format('truetype');font-display:swap}
         
-        .nv{min-height:100vh;position:relative;overflow-x:hidden;font-family:'Inter',sans-serif;background:#0D0B14;color:#D4C5A9}
+        .nv{min-height:100vh;position:relative;overflow-x:hidden;font-family:'Inter',sans-serif;background:#141B28;color:#D4C5A9}
         .nv *{box-sizing:border-box}
 
         /* ── HERO astrológico (mismo fondo que la página pública) */
         .nv-hero{position:relative;overflow:hidden;padding:72px 24px 56px;text-align:center;
           background:
-            radial-gradient(circle at 14% 18%, rgba(107,63,160,0.28) 0%, transparent 42%),
+            radial-gradient(circle at 14% 18%, rgba(76,85,128,0.28) 0%, transparent 42%),
             radial-gradient(circle at 88% 8%, rgba(201,168,76,0.22) 0%, transparent 38%),
-            radial-gradient(circle at 78% 92%, rgba(107,63,160,0.22) 0%, transparent 46%),
-            linear-gradient(180deg,#0D0B14 0%,#12101C 100%)}
+            radial-gradient(circle at 78% 92%, rgba(76,85,128,0.22) 0%, transparent 46%),
+            linear-gradient(180deg,#141B28 0%,#141B28 100%)}
         .nv-hero::before{content:'';position:absolute;inset:0;z-index:0;pointer-events:none;opacity:0.14;
           background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>")}
         .nv-mandala{position:absolute;inset:0;z-index:0;pointer-events:none;opacity:0.2;background-image:url('/landing/fondo-pagina-publica.png');background-size:cover;background-position:center;background-repeat:no-repeat}
@@ -215,11 +215,11 @@ export default function RoadmapPage() {
         .nv-destello{position:absolute;z-index:0;color:#E8D5A3;pointer-events:none;animation:nvTitilar 3s ease-in-out infinite}
         @keyframes nvTitilar{0%,100%{opacity:.15}50%{opacity:.8}}
         .nv-hero-in{position:relative;z-index:1;max-width:640px;margin:0 auto}
-        .nv-volver{position:absolute;top:18px;left:20px;z-index:2;font-size:12px;color:#7A6B8A;text-decoration:none}
+        .nv-volver{position:absolute;top:18px;left:20px;z-index:2;font-size:12px;color:#6E7388;text-decoration:none}
         .nv-volver:hover{color:#E8D5A3}
         .nv-kicker{font-size:11px;font-weight:600;letter-spacing:4px;text-transform:uppercase;color:#C9A84C;margin-bottom:14px}
         .nv-h1{font-family:'Avigea','Cormorant Garamond',serif;font-weight:400;font-size:clamp(46px,10vw,84px);line-height:1;margin:0 0 16px;
-          background:linear-gradient(135deg,#F0E8D5 0%,#E8D5A3 45%,#C4B5FD 100%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+          background:linear-gradient(135deg,#F0E8D5 0%,#E8D5A3 45%,#A99BB8 100%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
         .nv-sub{font-family:'Cormorant Garamond',serif;font-size:19px;line-height:1.6;color:#B8A9C9;margin:0}
 
         .nv-main{position:relative;z-index:1;max-width:760px;margin:0 auto;padding:8px 20px 120px}
@@ -228,57 +228,57 @@ export default function RoadmapPage() {
 
         /* ── NOVEDAD DESTACADA: sombra + borde de luz que gira cada 8s */
         .nv-dest{position:relative;border-radius:26px;padding:2px;overflow:hidden;isolation:isolate;
-          box-shadow:0 24px 70px rgba(107,63,160,0.35),0 0 50px rgba(201,168,76,0.12)}
+          box-shadow:0 24px 70px rgba(76,85,128,0.35),0 0 50px rgba(201,168,76,0.12)}
         .nv-dest::before{content:'';position:absolute;z-index:-2;left:50%;top:50%;width:200%;aspect-ratio:1;transform:translate(-50%,-50%);
-          background:conic-gradient(from 0deg,transparent 0deg,rgba(201,168,76,0.25) 40deg,#E8D5A3 80deg,rgba(201,168,76,0.25) 120deg,transparent 160deg,transparent 200deg,rgba(139,92,246,0.3) 240deg,#C4B5FD 275deg,rgba(139,92,246,0.3) 310deg,transparent 360deg);
+          background:conic-gradient(from 0deg,transparent 0deg,rgba(201,168,76,0.25) 40deg,#E8D5A3 80deg,rgba(201,168,76,0.25) 120deg,transparent 160deg,transparent 200deg,rgba(98,107,145,0.3) 240deg,#A99BB8 275deg,rgba(98,107,145,0.3) 310deg,transparent 360deg);
           animation:nvGira 8s linear infinite}
         @keyframes nvGira{to{transform:translate(-50%,-50%) rotate(360deg)}}
         @media (prefers-reduced-motion:reduce){.nv-dest::before{animation:none}}
-        .nv-dest-in{position:relative;border-radius:24px;overflow:hidden;background:linear-gradient(180deg,#171223 0%,#120F1C 100%)}
+        .nv-dest-in{position:relative;border-radius:24px;overflow:hidden;background:linear-gradient(180deg,#1A2232 0%,#141B28 100%)}
         .nv-dest-in::after{content:'';position:absolute;inset:7px;border:1px solid rgba(201,168,76,0.18);border-radius:18px;pointer-events:none}
         .nv-dest-img{width:100%;aspect-ratio:820/312;object-fit:cover;display:block}
         .nv-dest-sinimg{height:120px;display:flex;align-items:center;justify-content:center;font-size:40px;color:#E8D5A3;
-          background:radial-gradient(circle at 50% 120%,rgba(201,168,76,0.28),transparent 60%),radial-gradient(circle at 20% 0%,rgba(139,92,246,0.3),transparent 55%)}
+          background:radial-gradient(circle at 50% 120%,rgba(201,168,76,0.28),transparent 60%),radial-gradient(circle at 20% 0%,rgba(98,107,145,0.3),transparent 55%)}
         .nv-dest-body{padding:24px 26px 30px}
         .nv-meta{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:12px}
         .nv-pill{display:inline-flex;align-items:center;font-size:11px;font-weight:700;padding:4px 10px;border-radius:20px;letter-spacing:0.3px}
-        .nv-pill-nuevo{background:#C9A84C;color:#1A1328}
-        .nv-fecha{font-size:12px;color:#7A6B8A}
+        .nv-pill-nuevo{background:#C9A84C;color:#1A2232}
+        .nv-fecha{font-size:12px;color:#6E7388}
         .nv-dest-titulo{font-family:'Cormorant Garamond',serif;font-size:clamp(26px,5vw,34px);font-weight:600;color:#F0E8D5;line-height:1.15;margin:0 0 10px}
         .nv-dest-desc{font-size:15px;line-height:1.75;color:#B8A9C9;white-space:pre-line;margin:0}
-        .nv-btn-link{display:inline-flex;align-items:center;gap:6px;margin-top:18px;padding:11px 20px;border-radius:50px;background:linear-gradient(135deg,#6B3FA0,#8B5CF6);color:#F0E8D5;font-size:13px;font-weight:700;text-decoration:none;box-shadow:0 8px 24px rgba(107,63,160,0.4)}
+        .nv-btn-link{display:inline-flex;align-items:center;gap:6px;margin-top:18px;padding:11px 20px;border-radius:50px;background:linear-gradient(135deg,#4C5580,#626B91);color:#F0E8D5;font-size:13px;font-weight:700;text-decoration:none;box-shadow:0 8px 24px rgba(76,85,128,0.4)}
 
         .nv-ant-toggle{margin-top:16px;background:none;border:none;color:#C9A84C;font-size:13px;font-weight:600;cursor:pointer;font-family:inherit;padding:6px 0}
         .nv-ant{display:flex;flex-direction:column;gap:10px;margin-top:8px}
         .nv-ant-item{background:rgba(255,255,255,0.03);border:0.5px solid rgba(201,168,76,0.15);border-radius:16px;padding:16px 18px;box-shadow:0 8px 24px rgba(0,0,0,0.18)}
         .nv-ant-titulo{font-family:'Cormorant Garamond',serif;font-size:20px;font-weight:600;color:#F0E8D5;margin:0 0 4px}
-        .nv-ant-desc{font-size:13.5px;line-height:1.7;color:#9C8DB0;white-space:pre-line;margin:0}
+        .nv-ant-desc{font-size:13.5px;line-height:1.7;color:#9A9CAE;white-space:pre-line;margin:0}
 
-        .nv-vacio{text-align:center;padding:36px 20px;border-radius:20px;border:0.5px dashed rgba(201,168,76,0.25);color:#7A6B8A;font-size:14px;line-height:1.6}
+        .nv-vacio{text-align:center;padding:36px 20px;border-radius:20px;border:0.5px dashed rgba(201,168,76,0.25);color:#6E7388;font-size:14px;line-height:1.6}
 
         /* ── PRÓXIMAS (sombras más suaves) */
         .nv-prox{display:grid;grid-template-columns:1fr;gap:12px}
         @media(min-width:640px){.nv-prox{grid-template-columns:1fr 1fr}}
-        .nv-prox-card{position:relative;background:rgba(255,255,255,0.03);border:0.5px solid rgba(139,92,246,0.18);border-radius:18px;padding:20px 20px 20px 70px;box-shadow:0 10px 30px rgba(0,0,0,0.22)}
+        .nv-prox-card{position:relative;background:rgba(255,255,255,0.03);border:0.5px solid rgba(98,107,145,0.18);border-radius:18px;padding:20px 20px 20px 70px;box-shadow:0 10px 30px rgba(0,0,0,0.22)}
         .nv-prox-icon{position:absolute;left:18px;top:20px;width:38px;height:38px;border-radius:11px;display:flex;align-items:center;justify-content:center;font-size:18px;background:var(--icon-bg);border:0.5px solid var(--icon-border)}
         .nv-prox-eta{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:20px;font-size:10px;font-weight:700;background:var(--eta-bg);color:var(--eta-color);border:0.5px solid var(--eta-border);margin-bottom:8px}
-        .nv-prox-titulo{font-size:15px;font-weight:700;color:#E9D5FF;margin:0 0 6px;line-height:1.35}
-        .nv-prox-desc{font-size:13.5px;line-height:1.7;color:#8E7FA3;margin:0}
+        .nv-prox-titulo{font-size:15px;font-weight:700;color:#E9E3EF;margin:0 0 6px;line-height:1.35}
+        .nv-prox-desc{font-size:13.5px;line-height:1.7;color:#9A9CAE;margin:0}
 
         /* ── DEJANOS TU IDEA */
-        .nv-idea{position:relative;overflow:hidden;background:linear-gradient(160deg,rgba(107,63,160,0.14),rgba(201,168,76,0.05));border:0.5px solid rgba(201,168,76,0.2);border-radius:24px;padding:30px 26px;box-shadow:0 14px 40px rgba(0,0,0,0.25)}
+        .nv-idea{position:relative;overflow:hidden;background:linear-gradient(160deg,rgba(76,85,128,0.14),rgba(201,168,76,0.05));border:0.5px solid rgba(201,168,76,0.2);border-radius:24px;padding:30px 26px;box-shadow:0 14px 40px rgba(0,0,0,0.25)}
         .nv-idea::before{content:'✦';position:absolute;top:-30px;right:-10px;font-size:150px;color:rgba(201,168,76,0.06);pointer-events:none}
         .nv-idea-titulo{font-family:'Cormorant Garamond',serif;font-size:28px;font-weight:600;color:#F0E8D5;margin:0 0 6px}
-        .nv-idea-sub{font-size:14px;line-height:1.7;color:#9C8DB0;margin:0 0 22px}
+        .nv-idea-sub{font-size:14px;line-height:1.7;color:#9A9CAE;margin:0 0 22px}
         .nv-campo{display:flex;flex-direction:column;gap:6px;margin-bottom:14px}
         .nv-campo label{font-size:11px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:#C9A84C}
-        .nv-input,.nv-textarea{width:100%;padding:13px 16px;background:rgba(13,11,20,0.55);border:0.5px solid rgba(201,168,76,0.22);border-radius:14px;font-size:15px;color:#F0E8D5;font-family:inherit;outline:none;transition:border-color .2s, box-shadow .2s}
+        .nv-input,.nv-textarea{width:100%;padding:13px 16px;background:rgba(20,27,40,0.55);border:0.5px solid rgba(201,168,76,0.22);border-radius:14px;font-size:15px;color:#F0E8D5;font-family:inherit;outline:none;transition:border-color .2s, box-shadow .2s}
         .nv-textarea{min-height:130px;resize:vertical;line-height:1.7}
-        .nv-input::placeholder,.nv-textarea::placeholder{color:#5B4C70}
+        .nv-input::placeholder,.nv-textarea::placeholder{color:#4C5580}
         .nv-input:focus,.nv-textarea:focus{border-color:rgba(232,213,163,0.6);box-shadow:0 0 0 3px rgba(201,168,76,0.12)}
-        .nv-contador{font-size:11px;color:#5B4C70;text-align:right}
+        .nv-contador{font-size:11px;color:#4C5580;text-align:right}
         .nv-error{font-size:13px;color:#F87171;margin-bottom:12px}
-        .nv-enviar{width:100%;padding:15px;border:none;border-radius:50px;background:linear-gradient(135deg,#C9A84C,#E8D5A3);color:#1A1328;font-size:14px;font-weight:800;letter-spacing:0.5px;cursor:pointer;font-family:inherit;box-shadow:0 10px 28px rgba(201,168,76,0.25);transition:transform .15s}
+        .nv-enviar{width:100%;padding:15px;border:none;border-radius:50px;background:linear-gradient(135deg,#C9A84C,#E8D5A3);color:#1A2232;font-size:14px;font-weight:800;letter-spacing:0.5px;cursor:pointer;font-family:inherit;box-shadow:0 10px 28px rgba(201,168,76,0.25);transition:transform .15s}
         .nv-enviar:hover{transform:translateY(-1px)}
         .nv-enviar:disabled{opacity:.55;cursor:not-allowed;transform:none}
         .nv-ok{text-align:center;padding:20px 0}

@@ -162,14 +162,14 @@ const CSS = `
 .mz-quien span{display:block;font-size:12px;color:#C9A84C;font-weight:700;margin-top:2px}
 .mz-foto{width:40px;height:40px;border-radius:50%;object-fit:cover;flex-shrink:0;display:flex;align-items:center;justify-content:center;background:#C9A84C;color:#1A1230;font-style:normal;font-weight:800;font-size:16px}
 .mz-avisos{display:flex;gap:12px;align-items:flex-start}
-.mz-ic{color:#8B5CF6;flex-shrink:0;margin-top:2px}
+.mz-ic{color:#626B91;flex-shrink:0;margin-top:2px}
 .mz-fila{display:flex;flex-wrap:wrap;gap:10px}
 .mz-lista{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
 .mz-nov{padding:12px 0;border-top:1px solid #EFEFEF}
 .mz-nov:first-child{border-top:none;padding-top:0}
-.mz-nov time{font-size:11.5px;font-weight:700;color:#8B5CF6}
+.mz-nov time{font-size:11.5px;font-weight:700;color:#626B91}
 .mz-nov p{margin:4px 0 0;font-size:14.5px;line-height:1.6;color:#262626;white-space:pre-line;overflow-wrap:anywhere}
-.mz-nov a{display:inline-flex;align-items:center;min-height:40px;font-size:13.5px;font-weight:700;color:#6D28D9;overflow-wrap:anywhere}
+.mz-nov a{display:inline-flex;align-items:center;min-height:40px;font-size:13.5px;font-weight:700;color:#27344A;overflow-wrap:anywhere}
 .mz-blog{border-radius:16px;padding:22px 14px 24px;text-align:center;font-family:var(--font-body)}
 .mz-blog h2{font:700 clamp(26px,6vw,34px)/1.1 var(--font-title);margin:0 0 18px}
 .mz-blog p{font-size:15px;line-height:1.6;margin:0}

@@ -13,27 +13,27 @@ body {
 }
 
 :root {
-  --bg: #F0EEFF;
+  --bg: #F5EEE4;
   --bg-card: #ffffff;
-  --bg-sidebar: linear-gradient(160deg, #F8F0FF 0%, #EEE8FF 40%, #F5E8FF 70%, #FFE8F5 100%);
+  --bg-sidebar: linear-gradient(160deg, #FBF6EE 0%, #EEE7EF 40%, #EEE7EF 70%, #FFE8F5 100%);
   --bg-input: #FAFAFF;
-  --border: #DDD5F5;
-  --border-light: #EDE9FF;
-  --text-primary: #1A1035;
-  --text-secondary: #7C6BAA;
-  --text-muted: #A99CC4;
-  --accent: #8B5CF6;
-  --accent-light: #EDE8FF;
-  --accent-hover: #F0EBFF;
-  --shadow: rgba(139,92,246,0.08);
-  --shadow-card: 0 2px 20px rgba(139,92,246,0.10);
+  --border: #E6DCCE;
+  --border-light: #EFE7DB;
+  --text-primary: #27344A;
+  --text-secondary: #6E7388;
+  --text-muted: #9A9CAE;
+  --accent: #626B91;
+  --accent-light: #F1ECF4;
+  --accent-hover: #F1ECF4;
+  --shadow: rgba(98,107,145,0.08);
+  --shadow-card: 0 2px 20px rgba(98,107,145,0.10);
   --radius: 20px;
   --radius-sm: 12px;
   --font-display: 'Manrope', sans-serif;
   --font-ui: 'Inter', sans-serif;
-  --gradient-sidebar: linear-gradient(160deg, #F8F0FF 0%, #EEE8FF 40%, #F5E8FF 70%, #FFE8F5 100%);
-  --gradient-accent: linear-gradient(135deg, #8B5CF6, #A78BFA);
-  --gradient-hero: linear-gradient(135deg, #8B5CF6 0%, #C084FC 50%, #F472B6 100%);
+  --gradient-sidebar: linear-gradient(160deg, #FBF6EE 0%, #EEE7EF 40%, #EEE7EF 70%, #FFE8F5 100%);
+  --gradient-accent: linear-gradient(135deg, #626B91, #A99BB8);
+  --gradient-hero: linear-gradient(135deg, #626B91 0%, #A99BB8 50%, #F472B6 100%);
   --amber: #F59E0B;
   --amber-light: #FEF3C7;
   --amber-border: #FDE68A;
@@ -46,33 +46,33 @@ body {
   /* etapa 4: bonus de regalo y cupones */
   --pink: #DB2777;
   --pink-light: #FCE7F3;
-  --overlay: rgba(26,16,53,0.28);
+  --overlay: rgba(26,34,50,0.28);
   /* etapa 6: los violetas que estaban escritos a mano en el panel, ahora con nombre (mismo color de siempre fuera del panel) */
-  --accent-2: #A78BFA;
-  --accent-strong: #7C3AED;
-  --accent-deep: #6B3FA0;
-  --accent-soft: #C084FC;
+  --accent-2: #A99BB8;
+  --accent-strong: #27344A;
+  --accent-deep: #4C5580;
+  --accent-soft: #A99BB8;
   --accent-rgb: 139,92,246;
   --accent-2-rgb: 167,139,250;
   --accent-deep-rgb: 107,63,160;
   --shadow-rgb: 100,60,200;
   --ink-rgb: 26,16,53;
   --rosa-viejo: #F472B6;
-  --gradient-boton: linear-gradient(135deg, #6B3FA0, #8B5CF6);
+  --gradient-boton: linear-gradient(135deg, #4C5580, #626B91);
 }
 
 html.dark {
-  --bg: #13111F;
-  --bg-card: #1E1B30;
+  --bg: #1A2232;
+  --bg-card: #27344A;
   --bg-sidebar: linear-gradient(160deg, #1A1628 0%, #1E1A2E 40%, #211828 70%, #1E1520 100%);
   --bg-input: #252238;
-  --border: #3D3860;
+  --border: #34425C;
   --border-light: #2E2A48;
-  --text-primary: #F0EEFF;
-  --text-secondary: #B8AEDE;
+  --text-primary: #F5EEE4;
+  --text-secondary: #B9B3C6;
   --text-muted: #7A72A8;
-  --accent: #9B6FF7;
-  --accent-light: #2D2550;
+  --accent: #737DB0;
+  --accent-light: #2E3A5A;
   --accent-hover: #2A2448;
   --shadow: rgba(0,0,0,0.4);
   --shadow-card: 0 2px 20px rgba(0,0,0,0.3);

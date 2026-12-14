@@ -327,7 +327,7 @@ export default function CourseStudentsTab({ cursoId }: { cursoId: string }) {
         .al-mo-lista{list-style:none;padding:0;margin:0 0 14px;display:flex;flex-direction:column;gap:8px}
         .al-mo-lista li{display:flex;gap:8px;font-size:12.5px;line-height:1.45;color:var(--text-secondary)}
         .al-mo-lista li svg{flex-shrink:0;margin-top:2px}
-        .al-mo-sugerencia{font-size:12px;line-height:1.5;color:var(--accent-deep);background:#F5F3FF;border-radius:10px;padding:10px 12px;margin-bottom:14px}
+        .al-mo-sugerencia{font-size:12px;line-height:1.5;color:var(--accent-deep);background:#F1ECF4;border-radius:10px;padding:10px 12px;margin-bottom:14px}
         .al-mo-botones{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
         .al-mo-btn{padding:10px 16px;border-radius:10px;font-size:12.5px;font-weight:700;cursor:pointer;font-family:inherit;border:none}
         .al-mo-btn.sec{background:var(--bg-input);color:var(--text-primary)}
@@ -372,7 +372,7 @@ export default function CourseStudentsTab({ cursoId }: { cursoId: string }) {
 
             {a.suscripcionEstado && (
               <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:'8px',flexWrap:'wrap',fontSize:'11.5px',padding:'8px 10px',borderRadius:'8px',marginBottom:'10px',
-                background: ['con_problemas','rechazada'].includes(a.suscripcionEstado) ? '#FFFBEB' : a.suscripcionEstado === 'cancelada' ? 'var(--bg-card)' : '#F5F3FF',
+                background: ['con_problemas','rechazada'].includes(a.suscripcionEstado) ? '#FFFBEB' : a.suscripcionEstado === 'cancelada' ? 'var(--bg-card)' : '#F1ECF4',
                 color: ['con_problemas','rechazada'].includes(a.suscripcionEstado) ? '#92400E' : a.suscripcionEstado === 'cancelada' ? 'var(--text-muted)' : 'var(--accent-deep)'}}>
                 <span>
                   {a.suscripcionEstado === 'activa' ? `🔁 Cobro automático activo${a.proximoCobro ? ` · próximo cobro: ${formatFecha(a.proximoCobro)}` : ''}`

@@ -4,44 +4,44 @@ export default function AyudaPage() {
       <style>{`
         
         *{box-sizing:border-box;margin:0;padding:0}
-        html,body{background:#F7F4FF;font-family:'Inter',sans-serif;color:#1A1035}
+        html,body{background:#F7F4FF;font-family:'Inter',sans-serif;color:#27344A}
         .ay-wrap{max-width:720px;margin:0 auto;padding:56px 24px 80px}
         .ay-logo{font-family:'Syne',sans-serif;font-size:22px;font-weight:800;color:#3B0F8C;letter-spacing:-0.5px;margin-bottom:44px;display:block;text-decoration:none}
-        .ay-logo span{color:#8B5CF6}
-        .ay-title{font-family:'Syne',sans-serif;font-size:38px;font-weight:800;color:#1A1035;letter-spacing:-1px;line-height:1.1;margin-bottom:10px}
-        .ay-sub{font-size:15px;color:#7C6BAA;margin-bottom:52px;line-height:1.75;max-width:480px}
+        .ay-logo span{color:#626B91}
+        .ay-title{font-family:'Syne',sans-serif;font-size:38px;font-weight:800;color:#27344A;letter-spacing:-1px;line-height:1.1;margin-bottom:10px}
+        .ay-sub{font-size:15px;color:#6E7388;margin-bottom:52px;line-height:1.75;max-width:480px}
         .ay-section{margin-bottom:44px}
-        .ay-section-title{font-family:'Syne',sans-serif;font-size:12px;font-weight:700;color:#8B5CF6;letter-spacing:2.5px;text-transform:uppercase;margin-bottom:14px;padding-bottom:10px;border-bottom:1px solid rgba(139,92,246,0.12)}
-        .ay-faq{margin-bottom:6px;border-radius:12px;border:1px solid rgba(139,92,246,0.1);overflow:hidden;background:white;transition:border-color 0.2s;box-shadow:0 1px 4px rgba(139,92,246,0.04)}
-        .ay-faq:hover{border-color:rgba(139,92,246,0.22)}
-        .ay-faq-q{padding:16px 20px;font-size:14px;font-weight:500;color:#1A1035;cursor:pointer;display:flex;justify-content:space-between;align-items:center;user-select:none;line-height:1.4;gap:12px;list-style:none}
+        .ay-section-title{font-family:'Syne',sans-serif;font-size:12px;font-weight:700;color:#626B91;letter-spacing:2.5px;text-transform:uppercase;margin-bottom:14px;padding-bottom:10px;border-bottom:1px solid rgba(98,107,145,0.12)}
+        .ay-faq{margin-bottom:6px;border-radius:12px;border:1px solid rgba(98,107,145,0.1);overflow:hidden;background:white;transition:border-color 0.2s;box-shadow:0 1px 4px rgba(98,107,145,0.04)}
+        .ay-faq:hover{border-color:rgba(98,107,145,0.22)}
+        .ay-faq-q{padding:16px 20px;font-size:14px;font-weight:500;color:#27344A;cursor:pointer;display:flex;justify-content:space-between;align-items:center;user-select:none;line-height:1.4;gap:12px;list-style:none}
         .ay-faq-q::-webkit-details-marker{display:none}
         .ay-faq-q:hover{background:#FDFBFF}
-        .ay-faq-icon{width:20px;height:20px;border-radius:50%;border:1px solid rgba(139,92,246,0.3);display:flex;align-items:center;justify-content:center;font-size:14px;color:#8B5CF6;flex-shrink:0;transition:all 0.2s;font-weight:300;line-height:1}
-        details[open] .ay-faq-icon{background:#8B5CF6;color:white;border-color:#8B5CF6}
-        .ay-faq-a{padding:12px 20px 16px;font-size:13.5px;color:#4A3F6B;line-height:1.85;white-space:pre-line;border-top:1px solid rgba(139,92,246,0.07)}
-        .ay-contact{background:linear-gradient(135deg,#F4F0FF,#EDE8FF);border-radius:20px;padding:36px;text-align:center;margin-top:52px;border:1px solid rgba(139,92,246,0.15)}
-        .ay-contact-title{font-family:'Syne',sans-serif;font-size:22px;font-weight:800;color:#1A1035;margin-bottom:8px;letter-spacing:-0.5px}
-        .ay-contact-sub{font-size:14px;color:#7C6BAA;margin-bottom:24px;line-height:1.75}
-        .ay-contact-btn{display:inline-block;padding:13px 28px;background:linear-gradient(135deg,#6B3FA0,#8B5CF6);color:white;border-radius:50px;font-size:13px;font-weight:600;text-decoration:none;letter-spacing:0.5px;box-shadow:0 6px 20px rgba(124,58,237,0.25);transition:all 0.2s}
-        .ay-contact-btn:hover{transform:translateY(-1px);box-shadow:0 8px 28px rgba(124,58,237,0.35)}
-        .ay-divider{border:none;border-top:1px solid rgba(139,92,246,0.1);margin:40px 0}
-        .ay-footer{font-size:12px;color:#9B8EC4;text-align:center;line-height:2}
-        .ay-footer a{color:#8B5CF6;text-decoration:none}
+        .ay-faq-icon{width:20px;height:20px;border-radius:50%;border:1px solid rgba(98,107,145,0.3);display:flex;align-items:center;justify-content:center;font-size:14px;color:#626B91;flex-shrink:0;transition:all 0.2s;font-weight:300;line-height:1}
+        details[open] .ay-faq-icon{background:#626B91;color:white;border-color:#626B91}
+        .ay-faq-a{padding:12px 20px 16px;font-size:13.5px;color:#4C5580;line-height:1.85;white-space:pre-line;border-top:1px solid rgba(98,107,145,0.07)}
+        .ay-contact{background:linear-gradient(135deg,#F1ECF4,#F1ECF4);border-radius:20px;padding:36px;text-align:center;margin-top:52px;border:1px solid rgba(98,107,145,0.15)}
+        .ay-contact-title{font-family:'Syne',sans-serif;font-size:22px;font-weight:800;color:#27344A;margin-bottom:8px;letter-spacing:-0.5px}
+        .ay-contact-sub{font-size:14px;color:#6E7388;margin-bottom:24px;line-height:1.75}
+        .ay-contact-btn{display:inline-block;padding:13px 28px;background:linear-gradient(135deg,#4C5580,#626B91);color:white;border-radius:50px;font-size:13px;font-weight:600;text-decoration:none;letter-spacing:0.5px;box-shadow:0 6px 20px rgba(39,52,74,0.25);transition:all 0.2s}
+        .ay-contact-btn:hover{transform:translateY(-1px);box-shadow:0 8px 28px rgba(39,52,74,0.35)}
+        .ay-divider{border:none;border-top:1px solid rgba(98,107,145,0.1);margin:40px 0}
+        .ay-footer{font-size:12px;color:#8790C2;text-align:center;line-height:2}
+        .ay-footer a{color:#626B91;text-decoration:none}
         .ay-footer a:hover{text-decoration:underline}
-        html.dark body{background:#0D0B14;color:#E9D5FF}
-        html.dark .ay-logo{color:#C4A8FF}
-        html.dark .ay-faq{background:rgba(255,255,255,0.04);border-color:rgba(139,92,246,0.15)}
-        html.dark .ay-faq-q{color:#E9D5FF}
-        html.dark .ay-faq:hover{border-color:rgba(139,92,246,0.3)}
-        html.dark .ay-faq-a{color:#A89BC4;border-top-color:rgba(139,92,246,0.1)}
+        html.dark body{background:#141B28;color:#E9E3EF}
+        html.dark .ay-logo{color:#A99BB8}
+        html.dark .ay-faq{background:rgba(255,255,255,0.04);border-color:rgba(98,107,145,0.15)}
+        html.dark .ay-faq-q{color:#E9E3EF}
+        html.dark .ay-faq:hover{border-color:rgba(98,107,145,0.3)}
+        html.dark .ay-faq-a{color:#A89BC4;border-top-color:rgba(98,107,145,0.1)}
         html.dark .ay-faq-q:hover{background:rgba(255,255,255,0.03)}
-        html.dark .ay-contact{background:linear-gradient(135deg,rgba(107,63,160,0.2),rgba(139,92,246,0.1));border-color:rgba(139,92,246,0.2)}
-        html.dark .ay-contact-title{color:#E9D5FF}
-        html.dark .ay-contact-sub{color:#9B8EC4}
-        html.dark .ay-title{color:#E9D5FF}
-        html.dark .ay-sub{color:#7C6BAA}
-        html.dark .ay-section-title{color:#A78BFA}
+        html.dark .ay-contact{background:linear-gradient(135deg,rgba(76,85,128,0.2),rgba(98,107,145,0.1));border-color:rgba(98,107,145,0.2)}
+        html.dark .ay-contact-title{color:#E9E3EF}
+        html.dark .ay-contact-sub{color:#8790C2}
+        html.dark .ay-title{color:#E9E3EF}
+        html.dark .ay-sub{color:#6E7388}
+        html.dark .ay-section-title{color:#A99BB8}
         html.dark .ay-footer{color:#4B3B6A}
       `}</style>
 

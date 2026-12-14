@@ -380,7 +380,7 @@ export default function MisCursosPage() {
         *{box-sizing:border-box;margin:0;padding:0}
         .mc-nav{display:flex;justify-content:space-between;align-items:center;padding:16px 24px;background:white;border-bottom:1px solid #E5E5E5}
         .mc-logo{font-size:18px;font-weight:900;color:#0A0A0A}
-        .mc-logo span{color:#8B5CF6}
+        .mc-logo span{color:#626B91}
         .mc-logout{display:flex;align-items:center;gap:6px;padding:8px 14px;border-radius:8px;border:1px solid #E5E5E5;background:white;font-size:12px;font-weight:600;color:#525252;cursor:pointer;font-family:inherit}
         .mc-wrap{max-width:900px;margin:0 auto;padding:32px 20px}
         .mc-titulo{font-size:24px;font-weight:800;color:#0A0A0A;margin-bottom:24px}
@@ -390,28 +390,28 @@ export default function MisCursosPage() {
         .mc-card:hover{transform:translateY(-2px)}
         .mc-card.pendiente{cursor:default}
         .mc-card.pendiente .mc-card-img{opacity:0.6}
-        .mc-btn-completar{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;padding:8px 14px;border-radius:8px;background:#8B5CF6;color:white;text-decoration:none}
+        .mc-btn-completar{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;padding:8px 14px;border-radius:8px;background:#626B91;color:white;text-decoration:none}
         .mc-pendiente-txt{font-size:12px;color:#525252;line-height:1.5;margin-top:8px}
-        .mc-card-img{width:100%;height:140px;object-fit:cover;background:#F0EBFF}
+        .mc-card-img{width:100%;height:140px;object-fit:cover;background:#F1ECF4}
         .mc-card-body{padding:14px 16px}
         .mc-card-titulo{font-size:14px;font-weight:700;color:#0A0A0A;margin-bottom:4px}
-        .mc-card-terapeuta{font-size:12px;color:#8B5CF6;margin-bottom:10px}
+        .mc-card-terapeuta{font-size:12px;color:#626B91;margin-bottom:10px}
         .mc-badge{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:700;padding:4px 10px;border-radius:20px}
         .mc-badge.activa{background:#DCFCE7;color:#166534}
         .mc-badge.pendiente_pago{background:#FEF9C3;color:#92400E}
-        .mc-ver-btn{margin-top:10px;font-size:12px;font-weight:700;color:#8B5CF6}
+        .mc-ver-btn{margin-top:10px;font-size:12px;font-weight:700;color:#626B91}
         .mc-empty{text-align:center;padding:60px 20px;color:#737373}
-        .mc-btn-datos{display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:700;padding:7px 12px;border-radius:8px;background:#F0EBFF;color:#6D28D9;border:none;cursor:pointer;font-family:inherit}
+        .mc-btn-datos{display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:700;padding:7px 12px;border-radius:8px;background:#F1ECF4;color:#27344A;border:none;cursor:pointer;font-family:inherit}
         .mc-datos-pago{margin-top:10px;padding:12px;background:#FAFAFA;border:1px solid #E5E5E5;border-radius:10px;font-size:12px}
         .mc-datos-row{display:flex;justify-content:space-between;padding:4px 0}
-        .mc-sus{margin-top:10px;padding:9px 11px;border-radius:9px;background:#F5F3FF;color:#5B21B6;font-size:11.5px;line-height:1.5;cursor:default}
+        .mc-sus{margin-top:10px;padding:9px 11px;border-radius:9px;background:#F1ECF4;color:#27344A;font-size:11.5px;line-height:1.5;cursor:default}
         .mc-sus.alerta{background:#FFFBEB;color:#92400E}
         .mc-link{display:inline;margin-left:6px;background:none;border:none;padding:0;color:inherit;font-weight:700;text-decoration:underline;cursor:pointer;font-family:inherit;font-size:11.5px}
         .mc-link:disabled{opacity:.6;cursor:default}
         @font-face{font-family:'Avigea';src:url('/fonts/Avigea.ttf') format('truetype');font-display:swap}
         .mc-cab{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:16px;flex-wrap:wrap}
         .mc-cab .mc-titulo{margin-bottom:0}
-        .mc-nov{border:none;background:none;color:#8B5CF6;font-weight:700;font-size:12px;cursor:pointer;font-family:inherit;padding:4px 0}
+        .mc-nov{border:none;background:none;color:#626B91;font-weight:700;font-size:12px;cursor:pointer;font-family:inherit;padding:4px 0}
         .mc-tabs{display:flex;gap:6px;margin-bottom:18px;overflow-x:auto}
         .mc-tab{flex-shrink:0;padding:8px 12px;border-radius:20px;border:1px solid #E5E5E5;background:white;font-size:12.5px;font-weight:700;color:#525252;cursor:pointer;font-family:inherit}
         .mc-tab.on{background:#140F24;border-color:#140F24;color:#F4EFE6}
@@ -472,7 +472,7 @@ export default function MisCursosPage() {
                         <div className="mc-fila-t">{f.leccion_titulo || 'Lección'}</div>
                         <div className="mc-fila-s">{i?.course.titulo || 'Curso'}{f.modulo_titulo ? ` · ${f.modulo_titulo}` : ''}{n ? ` · 📓 ${n} apunte${n === 1 ? '' : 's'}` : ''}</div>
                       </div>
-                      <span style={{fontSize:'12px',fontWeight:700,color: bloqueada ? '#A3A3A3' : '#8B5CF6',flexShrink:0}}>{bloqueada ? '🔒' : 'Ver →'}</span>
+                      <span style={{fontSize:'12px',fontWeight:700,color: bloqueada ? '#A3A3A3' : '#626B91',flexShrink:0}}>{bloqueada ? '🔒' : 'Ver →'}</span>
                     </div>
                     {avisoBloqueo === f.lesson_id && (
                       <div className="mc-sus alerta" style={{marginTop:'-4px',marginBottom:'10px'}}>

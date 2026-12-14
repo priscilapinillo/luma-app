@@ -62,7 +62,7 @@ export default function CompartirLogro({ datos, onCerrar }: { datos: DatosLogro;
             : !error ? <span style={{ color: '#C9A84C', fontSize: '13px' }}>Preparando tu imagen ✦</span> : null}
         </div>
         {error && <div style={{ marginTop: '10px', fontSize: '12px', color: '#92400E', background: '#FEF3C7', padding: '10px', borderRadius: '10px' }}>{error}</div>}
-        {aviso && <div style={{ marginTop: '10px', fontSize: '12px', color: '#5B21B6', background: '#F5F3FF', padding: '10px', borderRadius: '10px', lineHeight: 1.5 }}>{aviso}</div>}
+        {aviso && <div style={{ marginTop: '10px', fontSize: '12px', color: '#27344A', background: '#F1ECF4', padding: '10px', borderRadius: '10px', lineHeight: 1.5 }}>{aviso}</div>}
         {blob && (<>
           {puedeCompartir && (
             <button onClick={compartir}

@@ -207,13 +207,13 @@ export default function AdminNovedadesPage() {
   if (estado === 'no') return (
     <div style={{padding:'60px 20px',fontFamily:'sans-serif',textAlign:'center'}}>
       <div style={{fontSize:'18px',fontWeight:700,marginBottom:'10px'}}>Esta página no existe</div>
-      <a href="/dashboard" style={{color:'#7C3AED'}}>Volver al inicio</a>
+      <a href="/dashboard" style={{color:'#27344A'}}>Volver al inicio</a>
     </div>
   )
 
   const pestanaBtn = (id: typeof pestana, texto: string) => (
     <button onClick={() => setPestana(id)}
-      style={{...btnChico,padding:'9px 14px',fontSize:'13px',background: pestana === id ? '#7C3AED' : 'white',color: pestana === id ? 'white' : '#525252',border:'1px solid ' + (pestana === id ? '#7C3AED' : '#E5E5E5')}}>
+      style={{...btnChico,padding:'9px 14px',fontSize:'13px',background: pestana === id ? '#27344A' : 'white',color: pestana === id ? 'white' : '#525252',border:'1px solid ' + (pestana === id ? '#27344A' : '#E5E5E5')}}>
       {texto}
     </button>
   )
@@ -221,14 +221,14 @@ export default function AdminNovedadesPage() {
   return (
     <div style={{minHeight:'100vh',background:'#FAFAFA',fontFamily:"'Inter',sans-serif",padding:'28px 18px 80px'}}>
       <div style={{maxWidth:'680px',margin:'0 auto'}}>
-        <div style={{fontSize:'12px',fontWeight:700,letterSpacing:'2px',color:'#7C3AED',textTransform:'uppercase'}}>Solo vos</div>
-        <a href="/admin" style={{fontSize:'13px',fontWeight:700,color:'#7C3AED',textDecoration:'none'}}>← Panel de Admin</a>
+        <div style={{fontSize:'12px',fontWeight:700,letterSpacing:'2px',color:'#27344A',textTransform:'uppercase'}}>Solo vos</div>
+        <a href="/admin" style={{fontSize:'13px',fontWeight:700,color:'#27344A',textDecoration:'none'}}>← Panel de Admin</a>
         <h1 style={{fontSize:'24px',fontWeight:800,margin:'4px 0 16px'}}>Panel de Novedades</h1>
         <div style={{display:'flex',gap:'8px',flexWrap:'wrap',marginBottom:'18px'}}>
           {pestanaBtn('novedades', '✦ Novedades')}
           {pestanaBtn('proximas', `🗓️ Próximas (${proximas.filter(p => p.visible).length})`)}
           {pestanaBtn('ideas', `💡 Ideas recibidas (${ideas.length})`)}
-          <a href="/roadmap" style={{marginLeft:'auto',alignSelf:'center',fontSize:'13px',color:'#7C3AED'}}>Ver la página →</a>
+          <a href="/roadmap" style={{marginLeft:'auto',alignSelf:'center',fontSize:'13px',color:'#27344A'}}>Ver la página →</a>
         </div>
 
         {/* ── NOVEDADES */}
@@ -236,9 +236,9 @@ export default function AdminNovedadesPage() {
           <div style={{...tarjeta,display:'flex',flexDirection:'column',gap:'12px'}}>
             <div style={{fontSize:'15px',fontWeight:800}}>Publicar novedad</div>
             {proximaALanzar && (
-              <div style={{fontSize:'12px',background:'#F4F0FF',color:'#5B21B6',padding:'10px 12px',borderRadius:'10px',display:'flex',gap:'8px',alignItems:'center'}}>
+              <div style={{fontSize:'12px',background:'#F1ECF4',color:'#27344A',padding:'10px 12px',borderRadius:'10px',display:'flex',gap:'8px',alignItems:'center'}}>
                 <span style={{flex:1}}>🚀 Lanzando "{proximaALanzar.titulo}": al publicar se saca de Próximas.</span>
-                <button onClick={() => { setProximaALanzar(null); setForm(VACIO) }} style={{...btnChico,background:'white',color:'#5B21B6'}}>Cancelar</button>
+                <button onClick={() => { setProximaALanzar(null); setForm(VACIO) }} style={{...btnChico,background:'white',color:'#27344A'}}>Cancelar</button>
               </div>
             )}
             <label style={{fontSize:'12px',fontWeight:700}}>Título *
@@ -260,7 +260,7 @@ export default function AdminNovedadesPage() {
             <div style={{fontSize:'12px',fontWeight:700}}>Imagen (opcional, 820 x 312 px)
               <div style={{marginTop:'6px',display:'flex',gap:'10px',alignItems:'center',flexWrap:'wrap'}}>
                 {form.imagen_url && <img src={form.imagen_url} alt="" style={{width:'160px',aspectRatio:'820/312',objectFit:'cover',borderRadius:'8px'}}/>}
-                <label style={{fontSize:'13px',color:'#7C3AED',cursor:'pointer',fontWeight:600}}>
+                <label style={{fontSize:'13px',color:'#27344A',cursor:'pointer',fontWeight:600}}>
                   {subiendo ? 'Subiendo…' : form.imagen_url ? 'Cambiar imagen' : 'Subir imagen'}
                   <input type="file" accept="image/*" style={{display:'none'}} disabled={subiendo}
                     onChange={e => { const f = e.target.files?.[0]; if (f) subirImagen(f); e.target.value = '' }}/>
@@ -277,7 +277,7 @@ export default function AdminNovedadesPage() {
               Mandar notificación al celular
             </label>
             <button onClick={publicar} disabled={publicando || subiendo}
-              style={{padding:'13px',border:'none',borderRadius:'12px',background:'linear-gradient(135deg,#8B5CF6,#7C3AED)',color:'white',fontWeight:700,fontSize:'14px',cursor:'pointer',opacity: publicando ? 0.6 : 1}}>
+              style={{padding:'13px',border:'none',borderRadius:'12px',background:'linear-gradient(135deg,#626B91,#27344A)',color:'white',fontWeight:700,fontSize:'14px',cursor:'pointer',opacity: publicando ? 0.6 : 1}}>
               {publicando ? 'Publicando…' : '✦ Publicar novedad'}
             </button>
             {resultado && <div style={{fontSize:'13px',color:'#059669',fontWeight:600}}>{resultado}</div>}
@@ -307,7 +307,7 @@ export default function AdminNovedadesPage() {
           {proximas.length === 0 && <div style={{fontSize:'13px',color:'#737373',marginBottom:'12px'}}>No hay próximas actualizaciones cargadas.</div>}
           <div style={{display:'flex',flexDirection:'column',gap:'8px'}}>
             {proximas.map((p, i) => editando?.id === p.id ? (
-              <div key={p.id} style={{...tarjeta,display:'flex',flexDirection:'column',gap:'8px',borderColor:'#C4B5FD'}}>
+              <div key={p.id} style={{...tarjeta,display:'flex',flexDirection:'column',gap:'8px',borderColor:'#A99BB8'}}>
                 <div style={{display:'flex',gap:'8px'}}>
                   <input style={{...campo,width:'64px',textAlign:'center'}} maxLength={8} value={editando.icono} onChange={e => setEditando({...editando, icono: e.target.value})}/>
                   <input style={campo} maxLength={120} value={editando.titulo} onChange={e => setEditando({...editando, titulo: e.target.value})}/>
@@ -321,7 +321,7 @@ export default function AdminNovedadesPage() {
                   ))}
                 </div>
                 <div style={{display:'flex',gap:'8px'}}>
-                  <button onClick={guardarEdicion} disabled={guardandoProx} style={{...btnChico,background:'#7C3AED',color:'white',padding:'8px 14px'}}>{guardandoProx ? 'Guardando…' : 'Guardar'}</button>
+                  <button onClick={guardarEdicion} disabled={guardandoProx} style={{...btnChico,background:'#27344A',color:'white',padding:'8px 14px'}}>{guardandoProx ? 'Guardando…' : 'Guardar'}</button>
                   <button onClick={() => setEditando(null)} style={{...btnChico,background:'#F5F5F5',color:'#525252',padding:'8px 14px'}}>Cancelar</button>
                 </div>
               </div>
@@ -338,7 +338,7 @@ export default function AdminNovedadesPage() {
                 </div>
                 <div style={{display:'flex',gap:'6px',flexWrap:'wrap',justifyContent:'flex-end'}}>
                   <button onClick={() => lanzar(p)} style={{...btnChico,background:'#DCFCE7',color:'#166534'}}>🚀 Ya la lancé</button>
-                  <button onClick={() => setEditando(p)} style={{...btnChico,background:'#F4F0FF',color:'#5B21B6'}}>Editar</button>
+                  <button onClick={() => setEditando(p)} style={{...btnChico,background:'#F1ECF4',color:'#27344A'}}>Editar</button>
                   <button onClick={() => cambiarVisible(p)} style={{...btnChico,background:'#F5F5F5',color:'#525252'}}>{p.visible ? 'Ocultar' : 'Mostrar'}</button>
                   <button onClick={() => borrarProxima(p)} style={{...btnChico,background:'#FEF2F2',color:'#EF4444'}}>Borrar</button>
                 </div>
@@ -360,7 +360,7 @@ export default function AdminNovedadesPage() {
                   style={{width:'24px',height:'24px',borderRadius:'50%',background:c,border: nuevaProx.color === c ? '3px solid #0A0A0A' : '1px solid #E5E5E5',cursor:'pointer'}}/>
               ))}
             </div>
-            <button onClick={crearProxima} disabled={guardandoProx} style={{padding:'11px',border:'none',borderRadius:'10px',background:'#7C3AED',color:'white',fontWeight:700,cursor:'pointer'}}>
+            <button onClick={crearProxima} disabled={guardandoProx} style={{padding:'11px',border:'none',borderRadius:'10px',background:'#27344A',color:'white',fontWeight:700,cursor:'pointer'}}>
               {guardandoProx ? 'Guardando…' : '+ Agregar'}
             </button>
           </div>
@@ -379,7 +379,7 @@ export default function AdminNovedadesPage() {
                   <div style={{fontSize:'14px',color:'#404040',lineHeight:1.6,whiteSpace:'pre-line'}}>{idea.contenido}</div>
                   <div style={{display:'flex',gap:'6px',marginTop:'10px'}}>
                     <button onClick={() => { setNuevaProx({ ...PROX_VACIA, titulo: idea.contenido.slice(0, 80) }); setPestana('proximas') }}
-                      style={{...btnChico,background:'#F4F0FF',color:'#5B21B6'}}>→ Pasar a Próximas</button>
+                      style={{...btnChico,background:'#F1ECF4',color:'#27344A'}}>→ Pasar a Próximas</button>
                     <button onClick={() => borrarIdea(idea.id)} style={{...btnChico,background:'#FEF2F2',color:'#EF4444'}}>Borrar</button>
                   </div>
                 </div>

@@ -80,30 +80,30 @@ export default function PasarALumaPage() {
       <style>{`
         *{box-sizing:border-box;margin:0;padding:0}
         .pl-wrap{min-height:100vh;font-family:'Jost',sans-serif;padding:36px 16px 60px;color:#F9F6F0;
-          background:linear-gradient(135deg,#0D0620 0%,#1A0A3C 35%,#2D1060 65%,#1A0A2E 100%)}
+          background:linear-gradient(135deg,#141B28 0%,#1F2A3D 35%,#27344A 65%,#1A2232 100%)}
         .pl-inner{max-width:880px;margin:0 auto}
-        .pl-logo{font-family:'Cormorant Garamond',serif;font-size:24px;color:#C4A8FF;letter-spacing:5px;text-transform:uppercase;text-align:center;margin-bottom:8px}
+        .pl-logo{font-family:'Cormorant Garamond',serif;font-size:24px;color:#A99BB8;letter-spacing:5px;text-transform:uppercase;text-align:center;margin-bottom:8px}
         .pl-title{font-family:'Cormorant Garamond',serif;font-size:clamp(26px,5vw,34px);font-weight:400;text-align:center;margin-bottom:8px}
         .pl-sub{font-size:14px;color:#C9BEEA;text-align:center;line-height:1.6;max-width:560px;margin:0 auto 28px}
         .pl-grid{display:grid;grid-template-columns:1fr;gap:18px;margin-bottom:24px}
         @media(min-width:640px){.pl-grid{grid-template-columns:1fr 1fr}}
-        .pl-card{background:rgba(255,255,255,0.97);color:#1A1035;border-radius:22px;padding:28px 24px;position:relative}
-        .pl-card.dest{box-shadow:0 0 0 2px #8B5CF6,0 24px 60px rgba(139,92,246,0.35)}
-        .pl-badge{position:absolute;top:-11px;left:50%;transform:translateX(-50%);background:linear-gradient(135deg,#7C3AED,#A78BFA);color:white;font-size:10px;font-weight:700;padding:4px 12px;border-radius:20px}
+        .pl-card{background:rgba(255,255,255,0.97);color:#27344A;border-radius:22px;padding:28px 24px;position:relative}
+        .pl-card.dest{box-shadow:0 0 0 2px #626B91,0 24px 60px rgba(98,107,145,0.35)}
+        .pl-badge{position:absolute;top:-11px;left:50%;transform:translateX(-50%);background:linear-gradient(135deg,#27344A,#A99BB8);color:white;font-size:10px;font-weight:700;padding:4px 12px;border-radius:20px}
         .pl-nombre{font-family:'Cormorant Garamond',serif;font-size:24px;margin-bottom:8px}
-        .pl-precio{font-family:'Cormorant Garamond',serif;font-size:36px;color:#4C1D95;line-height:1}
-        .pl-per{font-size:12px;color:#9B8EC4;margin-bottom:16px}
-        .pl-feat{display:flex;gap:8px;font-size:13px;color:#4A3F6B;line-height:1.4;margin-bottom:8px}
-        .pl-check{width:18px;height:18px;border-radius:50%;background:linear-gradient(135deg,#8B5CF6,#A78BFA);display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-top:1px}
+        .pl-precio{font-family:'Cormorant Garamond',serif;font-size:36px;color:#27344A;line-height:1}
+        .pl-per{font-size:12px;color:#8790C2;margin-bottom:16px}
+        .pl-feat{display:flex;gap:8px;font-size:13px;color:#4C5580;line-height:1.4;margin-bottom:8px}
+        .pl-check{width:18px;height:18px;border-radius:50%;background:linear-gradient(135deg,#626B91,#A99BB8);display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-top:1px}
         .pl-box{background:rgba(255,255,255,0.07);border:1px solid rgba(255,255,255,0.14);border-radius:16px;padding:18px 20px;margin-bottom:16px;font-size:13.5px;line-height:1.65;color:#E4DCFA}
         .pl-box h3{font-size:14px;color:white;margin-bottom:8px}
         .pl-box ul{padding-left:18px}
         .pl-aviso{background:rgba(251,191,36,0.12);border-color:rgba(251,191,36,0.4)}
         .pl-btn{display:block;width:100%;max-width:420px;margin:22px auto 0;padding:16px;border:none;border-radius:14px;cursor:pointer;
-          background:linear-gradient(135deg,#7C3AED,#8B5CF6,#A78BFA);color:white;font-size:15px;font-weight:700;font-family:inherit;box-shadow:0 10px 28px rgba(124,58,237,0.4)}
+          background:linear-gradient(135deg,#27344A,#626B91,#A99BB8);color:white;font-size:15px;font-weight:700;font-family:inherit;box-shadow:0 10px 28px rgba(39,52,74,0.4)}
         .pl-btn:disabled{opacity:.6;cursor:not-allowed}
         .pl-error{max-width:520px;margin:14px auto 0;background:rgba(248,113,113,0.12);border:1px solid rgba(248,113,113,0.35);color:#FCA5A5;padding:12px 14px;border-radius:10px;font-size:13px;text-align:center}
-        .pl-volver{display:block;text-align:center;margin-top:18px;font-size:13px;color:#C4B5FD}
+        .pl-volver{display:block;text-align:center;margin-top:18px;font-size:13px;color:#A99BB8}
       `}</style>
       <div className="pl-wrap">
         <div className="pl-inner">

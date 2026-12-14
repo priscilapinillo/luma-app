@@ -44,13 +44,13 @@ export default function TarjetaDescargable({ courseId, titulo, imagen, terapeuta
   const bonus = (archivos || []).filter(a => a.es_bonus)
   const fila = (a: Archivo) => (
     <div key={a.id} style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '9px 0', borderTop: '1px solid rgba(0,0,0,0.06)' }}>
-      <span style={{ width: 34, height: 34, borderRadius: 10, background: '#F3EEFF', color: '#6B3FA0', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}><IconoArchivo nombre={a.nombre} size={16}/></span>
+      <span style={{ width: 34, height: 34, borderRadius: 10, background: '#F1ECF4', color: '#4C5580', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}><IconoArchivo nombre={a.nombre} size={16}/></span>
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ fontSize: 13, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{a.nombre}</div>
         <div style={{ fontSize: 11, color: '#8A7FA8' }}>{tipoLegible(a.nombre)} · {pesoLegible(a.tamano)}</div>
       </div>
       <button type="button" onClick={e => { e.stopPropagation(); descargar(a) }} disabled={bajando === a.id}
-        style={{ display: 'flex', alignItems: 'center', gap: 6, background: '#6B3FA0', color: 'white', border: 'none', borderRadius: 10, padding: '8px 12px', fontSize: 12, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', flexShrink: 0, minHeight: 36 }}>
+        style={{ display: 'flex', alignItems: 'center', gap: 6, background: '#4C5580', color: 'white', border: 'none', borderRadius: 10, padding: '8px 12px', fontSize: 12, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', flexShrink: 0, minHeight: 36 }}>
         <Download size={14}/> {bajando === a.id ? 'Preparando…' : 'Descargar'}
       </button>
     </div>
@@ -75,7 +75,7 @@ export default function TarjetaDescargable({ courseId, titulo, imagen, terapeuta
         ) : estado === 'baja' ? (
           <div style={{ fontSize: 12, color: '#92400E', lineHeight: 1.5 }}>
             Tu acceso terminó. Escribile a {terapeuta || 'la terapeuta'}.
-            {whatsapp && <a href={`https://wa.me/${whatsapp.replace(/\D/g, '').replace(/^0+/, '')}`} target="_blank" rel="noopener noreferrer" style={{ display: 'block', marginTop: 6, color: '#6B3FA0', fontWeight: 700 }}>Escribir por WhatsApp</a>}
+            {whatsapp && <a href={`https://wa.me/${whatsapp.replace(/\D/g, '').replace(/^0+/, '')}`} target="_blank" rel="noopener noreferrer" style={{ display: 'block', marginTop: 6, color: '#4C5580', fontWeight: 700 }}>Escribir por WhatsApp</a>}
           </div>
         ) : (
           <div style={{ fontSize: 12, color: '#92400E', background: '#FFFBEB', border: '1px solid #FDE68A', borderRadius: 10, padding: '8px 10px', lineHeight: 1.5 }}>

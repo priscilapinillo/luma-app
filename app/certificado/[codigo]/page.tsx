@@ -7,11 +7,11 @@ import { dibujarCertificadoLuma } from '@/lib/dibujos'
 import { pdfDeCanvas, descargarBlob } from '@/lib/pdfImagenes'
 
 const TEMPLATES: Record<string, any> = {
-  luna: { bg: '#0D0B14', bg2: '#1A1628', primary: '#C9A84C', primaryLight: '#E8D5A3', primaryDim: 'rgba(201,168,76,0.3)', accent: '#6B3FA0', accentLight: '#9B6DD0', accentDim: 'rgba(107,63,160,0.25)', cream: '#F0E8D5', textDim: '#7A6B8A', border: 'rgba(201,168,76,0.3)' },
-  aura: { bg: '#1F1730', bg2: '#2A2040', primary: '#A78BFA', primaryLight: '#DDD6FE', primaryDim: 'rgba(167,139,250,0.3)', accent: '#EC4899', accentLight: '#F9A8D4', accentDim: 'rgba(236,72,153,0.25)', cream: '#F8F4FF', textDim: '#9B8EC4', border: 'rgba(167,139,250,0.3)' },
+  luna: { bg: '#141B28', bg2: '#1A1628', primary: '#C9A84C', primaryLight: '#E8D5A3', primaryDim: 'rgba(201,168,76,0.3)', accent: '#4C5580', accentLight: '#9B6DD0', accentDim: 'rgba(76,85,128,0.25)', cream: '#F0E8D5', textDim: '#6E7388', border: 'rgba(201,168,76,0.3)' },
+  aura: { bg: '#1F1730', bg2: '#2A2040', primary: '#A99BB8', primaryLight: '#E9E3EF', primaryDim: 'rgba(169,155,184,0.3)', accent: '#EC4899', accentLight: '#F9A8D4', accentDim: 'rgba(236,72,153,0.25)', cream: '#F8F4FF', textDim: '#8790C2', border: 'rgba(169,155,184,0.3)' },
   tierra: { bg: '#241A0F', bg2: '#332417', primary: '#D97706', primaryLight: '#FCD34D', primaryDim: 'rgba(217,119,6,0.3)', accent: '#065F46', accentLight: '#34D399', accentDim: 'rgba(6,95,70,0.25)', cream: '#FAF7F0', textDim: '#A8927A', border: 'rgba(217,119,6,0.3)' },
   rosa: { bg: '#2D0A25', bg2: '#3D1233', primary: '#F472B6', primaryLight: '#FBCFE8', primaryDim: 'rgba(244,114,182,0.3)', accent: '#9D174D', accentLight: '#EC4899', accentDim: 'rgba(157,23,77,0.25)', cream: '#FFF0F6', textDim: '#B98CA8', border: 'rgba(244,114,182,0.3)' },
-  violeta: { bg: '#1E0A3C', bg2: '#2D1058', primary: '#C084FC', primaryLight: '#E9D5FF', primaryDim: 'rgba(192,132,252,0.3)', accent: '#A855F7', accentLight: '#D8B4FE', accentDim: 'rgba(168,85,247,0.25)', cream: '#FAF5FF', textDim: '#8B5CF6', border: 'rgba(192,132,252,0.3)' },
+  violeta: { bg: '#1E0A3C', bg2: '#2D1058', primary: '#A99BB8', primaryLight: '#E9E3EF', primaryDim: 'rgba(192,132,252,0.3)', accent: '#626B91', accentLight: '#A99BB8', accentDim: 'rgba(168,85,247,0.25)', cream: '#FBF7F1', textDim: '#626B91', border: 'rgba(192,132,252,0.3)' },
   verde: { bg: '#022C22', bg2: '#0A3D2E', primary: '#34D399', primaryLight: '#A7F3D0', primaryDim: 'rgba(52,211,153,0.3)', accent: '#065F46', accentLight: '#10B981', accentDim: 'rgba(6,95,70,0.25)', cream: '#F0FDF4', textDim: '#6EE7B7', border: 'rgba(52,211,153,0.3)' },
 }
 
@@ -56,13 +56,13 @@ export default function CertificadoPage() {
   }
 
   if (loading) return (
-    <div style={{minHeight:'100vh',display:'flex',alignItems:'center',justifyContent:'center',background:'#0D0B14',color:'#C4B8DE',fontFamily:'sans-serif',fontSize:'14px'}}>
+    <div style={{minHeight:'100vh',display:'flex',alignItems:'center',justifyContent:'center',background:'#141B28',color:'#C4B8DE',fontFamily:'sans-serif',fontSize:'14px'}}>
       Verificando...
     </div>
   )
 
   if (noEncontrado || !cert) return (
-    <div style={{minHeight:'100vh',display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center',background:'#0D0B14',color:'#F0E8D5',fontFamily:'sans-serif',gap:'12px',padding:'20px',textAlign:'center'}}>
+    <div style={{minHeight:'100vh',display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center',background:'#141B28',color:'#F0E8D5',fontFamily:'sans-serif',gap:'12px',padding:'20px',textAlign:'center'}}>
       <div style={{fontSize:'32px'}}>✦</div>
       <div style={{fontSize:'16px',fontWeight:700}}>Certificado no encontrado</div>
       <div style={{fontSize:'13px',color:'#8B7BA8'}}>El código "{codigo}" no corresponde a ningún certificado emitido por Luma.</div>

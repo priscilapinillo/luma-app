@@ -17,19 +17,19 @@ import type { ResumenVisitas } from '@/lib/visitas'
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
 const num = (n: number) => (Number(n) || 0).toLocaleString('es-AR')
 const nombreMes = (k: string) => { const [a, m] = k.split('-').map(Number); return `${MESES[m - 1] || ''} ${a}` }
-const tarjeta: React.CSSProperties = { background: 'white', borderRadius: '16px', padding: '16px 18px', border: '1px solid #EDE9FF' }
+const tarjeta: React.CSSProperties = { background: 'white', borderRadius: '16px', padding: '16px 18px', border: '1px solid #EFE7DB' }
 
 const CSS = `
-.vl-graf{display:flex;align-items:flex-end;gap:2px;height:120px;margin-top:10px;border-bottom:1px solid #EDE9FF}
+.vl-graf{display:flex;align-items:flex-end;gap:2px;height:120px;margin-top:10px;border-bottom:1px solid #EFE7DB}
 .vl-col{flex:1;min-width:0;height:100%;display:flex;align-items:flex-end;cursor:default;outline:none;border-radius:4px 4px 0 0}
-.vl-col:focus-visible{box-shadow:0 0 0 2px #8B5CF6}
-.vl-bar{width:100%;background:#8B5CF6;border-radius:4px 4px 0 0}
-.vl-col.act .vl-bar{background:#6D28D9}
-.vl-eje{display:flex;justify-content:space-between;font-size:11px;color:#7C6BAA;margin-top:4px}
-.vl-tip{font-size:12.5px;color:#1A1035;min-height:18px}
+.vl-col:focus-visible{box-shadow:0 0 0 2px #626B91}
+.vl-bar{width:100%;background:#626B91;border-radius:4px 4px 0 0}
+.vl-col.act .vl-bar{background:#27344A}
+.vl-eje{display:flex;justify-content:space-between;font-size:11px;color:#6E7388;margin-top:4px}
+.vl-tip{font-size:12.5px;color:#27344A;min-height:18px}
 .vl-fila{display:grid;grid-template-columns:minmax(90px,130px) 1fr auto;gap:10px;align-items:center;padding:6px 0;font-size:13px}
-.vl-pista{height:8px;border-radius:6px;background:#F0EEFF;overflow:hidden}
-.vl-pista i{display:block;height:100%;background:#8B5CF6;border-radius:6px}
+.vl-pista{height:8px;border-radius:6px;background:#F5EEE4;overflow:hidden}
+.vl-pista i{display:block;height:100%;background:#626B91;border-radius:6px}
 .vl-num{font-weight:700;font-variant-numeric:tabular-nums;text-align:right}
 .vl-tabla{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:8px}
 .vl-tabla td{padding:4px 0;border-top:1px solid #F4F1FF}
@@ -65,7 +65,7 @@ export default function VisitasLuma({ v }: { v: (ResumenVisitas & { faltaSql?: u
         <div style={tarjeta}>
           <div className="ad-kpi-n">{num(r.mes)}</div>
           <div className="ad-kpi-t">Este mes{mm ? ` (${MESES[mm - 1]})` : ''}</div>
-          {r.cambio !== null && <div style={{ fontSize: 12, marginTop: 4, fontWeight: 700, color: r.cambio >= 0 ? '#047857' : '#B91C1C' }}>{r.cambio >= 0 ? '▲ +' : '▼ '}{r.cambio}% <span style={{ fontWeight: 500, color: '#7C6BAA' }}>vs. los mismos días de {mesPasadoNombre}</span></div>}
+          {r.cambio !== null && <div style={{ fontSize: 12, marginTop: 4, fontWeight: 700, color: r.cambio >= 0 ? '#047857' : '#B91C1C' }}>{r.cambio >= 0 ? '▲ +' : '▼ '}{r.cambio}% <span style={{ fontWeight: 500, color: '#6E7388' }}>vs. los mismos días de {mesPasadoNombre}</span></div>}
         </div>
         <div style={tarjeta}><div className="ad-kpi-n">{num(r.hoy)}</div><div className="ad-kpi-t">Hoy</div></div>
         <div style={tarjeta}><div className="ad-kpi-n">{num(r.mesPasado)}</div><div className="ad-kpi-t">Todo {mesPasadoNombre}</div></div>
@@ -73,7 +73,7 @@ export default function VisitasLuma({ v }: { v: (ResumenVisitas & { faltaSql?: u
 
       <div style={{ ...tarjeta, marginTop: 10 }}>
         <div style={{ fontSize: 13, fontWeight: 700 }}>Por día{mm ? ` · ${MESES[mm - 1]} ${aa}` : ''}</div>
-        {r.mes === 0 ? <div style={{ fontSize: 13, color: '#7C6BAA', marginTop: 8 }}>Todavía no hay visitas este mes.</div> : (<>
+        {r.mes === 0 ? <div style={{ fontSize: 13, color: '#6E7388', marginTop: 8 }}>Todavía no hay visitas este mes.</div> : (<>
           <div className="vl-tip" aria-live="polite" style={{ marginTop: 6 }}>{porDia[sel] ? <><b>{num(porDia[sel].visitas)}</b> visita{porDia[sel].visitas !== 1 ? 's' : ''} el {diaTxt(sel)}</> : null}</div>
           <div className="vl-graf" role="img" aria-label={`Visitas por día: ${porDia.map((d, i) => `${diaTxt(i)}, ${d.visitas}`).join('; ')}`} onMouseLeave={() => setAct(null)}>
             {porDia.map((d, i) => (
@@ -85,7 +85,7 @@ export default function VisitasLuma({ v }: { v: (ResumenVisitas & { faltaSql?: u
           </div>
           <div className="vl-eje"><span>1</span><span>máx. {num(max)}</span><span>{porDia.length}</span></div>
           <details style={{ marginTop: 8, fontSize: 12.5 }}>
-            <summary style={{ cursor: 'pointer', color: '#6B3FA0', fontWeight: 600 }}>Ver como tabla</summary>
+            <summary style={{ cursor: 'pointer', color: '#4C5580', fontWeight: 600 }}>Ver como tabla</summary>
             <table className="vl-tabla"><tbody>{porDia.map((d, i) => <tr key={d.dia}><td>{diaTxt(i)}</td><td>{num(d.visitas)}</td></tr>)}</tbody></table>
           </details>
         </>)}
@@ -94,17 +94,17 @@ export default function VisitasLuma({ v }: { v: (ResumenVisitas & { faltaSql?: u
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(260px,1fr))', gap: 10, marginTop: 10 }}>
         <div style={tarjeta}>
           <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 6 }}>De dónde llegan (este mes)</div>
-          {(r.porOrigen || []).length === 0 ? <div style={{ fontSize: 13, color: '#7C6BAA' }}>Sin datos todavía.</div> : r.porOrigen.map(o => (
+          {(r.porOrigen || []).length === 0 ? <div style={{ fontSize: 13, color: '#6E7388' }}>Sin datos todavía.</div> : r.porOrigen.map(o => (
             <div key={o.origen} className="vl-fila">
               <span>{o.nombre}</span>
               <span className="vl-pista"><i style={{ width: `${o.visitas / maxOrigen * 100}%` }}/></span>
-              <span className="vl-num">{num(o.visitas)} <span style={{ fontWeight: 500, color: '#7C6BAA' }}>· {Math.round(o.visitas / Math.max(1, r.mes) * 100)}%</span></span>
+              <span className="vl-num">{num(o.visitas)} <span style={{ fontWeight: 500, color: '#6E7388' }}>· {Math.round(o.visitas / Math.max(1, r.mes) * 100)}%</span></span>
             </div>
           ))}
         </div>
         <div style={tarjeta}>
           <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 6 }}>Registro por mes</div>
-          {(r.porMes || []).every(m => !m.visitas) ? <div style={{ fontSize: 13, color: '#7C6BAA' }}>Sin datos todavía.</div> : (r.porMes || []).map(m => (
+          {(r.porMes || []).every(m => !m.visitas) ? <div style={{ fontSize: 13, color: '#6E7388' }}>Sin datos todavía.</div> : (r.porMes || []).map(m => (
             <div key={m.mes} className="vl-fila">
               <span style={{ textTransform: 'capitalize' }}>{nombreMes(m.mes)}</span>
               <span className="vl-pista"><i style={{ width: `${m.visitas / maxMes * 100}%` }}/></span>

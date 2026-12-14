@@ -32,7 +32,7 @@ function duracion(texto: string) {
   return Math.min(9000, Math.max(3500, 2000 + texto.length * 45))
 }
 
-const COLOR: Record<ToastType, string> = { success: '#34D399', error: '#F87171', info: '#C4B5FD' }
+const COLOR: Record<ToastType, string> = { success: '#34D399', error: '#F87171', info: '#A99BB8' }
 
 function Icono({ type }: { type: ToastType }) {
   const c = COLOR[type]

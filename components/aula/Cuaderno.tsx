@@ -399,7 +399,7 @@ export default function Cuaderno({ ctx, control, esTexto, zonaTexto, pausarAlEsc
           </div>
 
           {avisoOtro && (
-            <div className="cu-msg" style={{ background: '#F5F3FF', color: '#5B21B6' }}>
+            <div className="cu-msg" style={{ background: '#F1ECF4', color: '#27344A' }}>
               Este apunte se cambió en otro dispositivo. Quedó guardada tu versión de acá.
               <button type="button" onClick={() => setAvisoOtro(false)} style={{ marginLeft: '6px', border: 'none', background: 'none', color: 'inherit', fontWeight: 700, cursor: 'pointer', textDecoration: 'underline' }}>Entendido</button>
             </div>

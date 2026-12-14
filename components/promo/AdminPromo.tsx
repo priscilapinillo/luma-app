@@ -10,7 +10,7 @@ type Promo = { id: string; nombre: string; descuento: number; desde: string; has
 type Uso = { id: string; promo_id: string; email: string; plan: string; monto_promo: number; monto_normal: number; estado: string; intentos: number; error: string | null; creado_en: string; aplicada_en: string | null; restaurada_en: string | null }
 
 const ESTADOS: Record<string, { txt: string; color: string; fondo: string }> = {
-  pendiente: { txt: 'Armó el pago', color: '#5B21B6', fondo: '#EDE8FF' },
+  pendiente: { txt: 'Armó el pago', color: '#27344A', fondo: '#F1ECF4' },
   aplicada: { txt: 'Cobrada, volviendo a precio normal', color: '#92400E', fondo: '#FEF3C7' },
   restaurada: { txt: 'En orden', color: '#166534', fondo: '#DCFCE7' },
   error: { txt: 'Error: sigue con descuento', color: '#991B1B', fondo: '#FEE2E2' },
@@ -32,7 +32,7 @@ export default function AdminPromo() {
   const cargar = useCallback(() => llamar('GET').then(setD), [])
   useEffect(() => { let vivo = true; llamar('GET').then(r => { if (vivo) setD(r) }); return () => { vivo = false } }, [])
 
-  if (!d) return <div style={{ color: '#7C6BAA' }}>Cargando la promo…</div>
+  if (!d) return <div style={{ color: '#6E7388' }}>Cargando la promo…</div>
   if (d.sinSQL) return <div style={{ background: '#FFFBEB', border: '1px solid #FDE68A', borderRadius: 16, padding: 16, fontSize: 13 }}>La promo todavía no está en la base: falta correr la sección 1 de <b>SQL-diciembre-2026.sql</b>. Mientras tanto nadie ve ni usa la promo.</div>
   if (d.error) return <div style={{ color: '#991B1B' }}>{d.error} <button onClick={cargar}>Reintentar</button></div>
 
@@ -43,16 +43,16 @@ export default function AdminPromo() {
       {(d.promos || []).map(p => {
         const vigente = p.activa && ahora >= Date.parse(p.desde) && ahora <= Date.parse(p.hasta)
         return (
-          <div key={p.id} style={{ background: 'white', borderRadius: 16, padding: 16, border: '1px solid #EDE9FF', display: 'flex', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', alignItems: 'center' }}>
+          <div key={p.id} style={{ background: 'white', borderRadius: 16, padding: 16, border: '1px solid #EFE7DB', display: 'flex', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', alignItems: 'center' }}>
             <div>
               <div style={{ fontWeight: 800 }}>{p.nombre} · {p.descuento}% en el primer cobro{p.codigo ? ` · código ${p.codigo}` : ''}</div>
-              <div style={{ fontSize: 12.5, color: '#7C6BAA' }}>{fecha(p.desde)} → {fecha(p.hasta)} · {vigente ? 'Vigente ahora' : p.activa ? 'Fuera de fecha' : 'Pausada'}</div>
+              <div style={{ fontSize: 12.5, color: '#6E7388' }}>{fecha(p.desde)} → {fecha(p.hasta)} · {vigente ? 'Vigente ahora' : p.activa ? 'Fuera de fecha' : 'Pausada'}</div>
             </div>
             <button disabled={ocupado} onClick={() => correr(async () => {
               const r = await llamar('POST', { accion: p.activa ? 'pausar' : 'reanudar', id: p.id })
               if (r.ok) { toast(p.activa ? 'Promo pausada: nadie nuevo la ve. Los pagos ya armados se respetan.' : 'Promo reanudada.'); cargar() }
               else toast(r.error || 'No se pudo cambiar.', 'error')
-            })} style={{ padding: '10px 14px', borderRadius: 10, border: '1px solid #DDD5F5', background: p.activa ? 'white' : '#8B5CF6', color: p.activa ? '#5B21B6' : 'white', fontWeight: 700, cursor: 'pointer', minHeight: 44 }}>
+            })} style={{ padding: '10px 14px', borderRadius: 10, border: '1px solid #E6DCCE', background: p.activa ? 'white' : '#626B91', color: p.activa ? '#27344A' : 'white', fontWeight: 700, cursor: 'pointer', minHeight: 44 }}>
               {p.activa ? 'Pausar' : 'Reanudar'}
             </button>
           </div>
@@ -61,14 +61,14 @@ export default function AdminPromo() {
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
         {Object.entries(ESTADOS).map(([k, v]) => <span key={k} style={{ fontSize: 12.5, fontWeight: 700, padding: '6px 10px', borderRadius: 99, background: v.fondo, color: v.color }}>{v.txt}: {cuenta(k)}</span>)}
       </div>
-      <div style={{ background: 'white', borderRadius: 16, border: '1px solid #EDE9FF', overflow: 'hidden' }}>
-        {usos.length === 0 ? <div style={{ padding: 16, fontSize: 13, color: '#7C6BAA' }}>Todavía nadie usó la promo.</div> : usos.map(u => {
+      <div style={{ background: 'white', borderRadius: 16, border: '1px solid #EFE7DB', overflow: 'hidden' }}>
+        {usos.length === 0 ? <div style={{ padding: 16, fontSize: 13, color: '#6E7388' }}>Todavía nadie usó la promo.</div> : usos.map(u => {
           const e = ESTADOS[u.estado] || ESTADOS.pendiente
           return (
-            <div key={u.id} style={{ padding: '12px 16px', borderTop: '1px solid #F3F0FF', display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', fontSize: 13 }}>
+            <div key={u.id} style={{ padding: '12px 16px', borderTop: '1px solid #EFE7DB', display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', fontSize: 13 }}>
               <div style={{ minWidth: 0 }}>
                 <div style={{ fontWeight: 700, overflowWrap: 'anywhere' }}>{u.email || 'cuenta sin email'} · {u.plan === 'premium' ? 'Premium' : 'Básico'}</div>
-                <div style={{ color: '#7C6BAA', fontSize: 12 }}>{pesos(u.monto_promo)} → {pesos(u.monto_normal)} · armó {fecha(u.creado_en)}{u.aplicada_en ? ` · cobró ${fecha(u.aplicada_en)}` : ''}{u.restaurada_en ? ` · precio normal ${fecha(u.restaurada_en)}` : ''}</div>
+                <div style={{ color: '#6E7388', fontSize: 12 }}>{pesos(u.monto_promo)} → {pesos(u.monto_normal)} · armó {fecha(u.creado_en)}{u.aplicada_en ? ` · cobró ${fecha(u.aplicada_en)}` : ''}{u.restaurada_en ? ` · precio normal ${fecha(u.restaurada_en)}` : ''}</div>
                 {u.error && <div style={{ color: '#991B1B', fontSize: 12 }}>Mercado Pago: {u.error} · {u.intentos} intento(s). Se reintenta cada hora.</div>}
               </div>
               <span style={{ alignSelf: 'center', fontSize: 11.5, fontWeight: 700, padding: '4px 9px', borderRadius: 99, background: e.fondo, color: e.color }}>{e.txt}</span>

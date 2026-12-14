@@ -209,18 +209,18 @@ export default function SuscripcionPage() {
         .sus-wrap{
           min-height:100vh;display:flex;align-items:center;justify-content:center;
           font-family:'Jost',sans-serif;padding:40px 20px;
-          background:linear-gradient(135deg,#0D0620 0%,#1A0A3C 30%,#2D1060 60%,#1A0A2E 100%);
+          background:linear-gradient(135deg,#141B28 0%,#1F2A3D 30%,#27344A 60%,#1A2232 100%);
           position:relative;overflow:hidden;
         }
-        .sus-orb1{position:absolute;width:500px;height:500px;border-radius:50%;background:radial-gradient(circle,rgba(139,92,246,0.2),transparent);top:-150px;left:-150px;pointer-events:none}
+        .sus-orb1{position:absolute;width:500px;height:500px;border-radius:50%;background:radial-gradient(circle,rgba(98,107,145,0.2),transparent);top:-150px;left:-150px;pointer-events:none}
         .sus-orb2{position:absolute;width:400px;height:400px;border-radius:50%;background:radial-gradient(circle,rgba(201,168,76,0.1),transparent);bottom:-100px;right:-100px;pointer-events:none}
 
         .sus-inner{position:relative;z-index:1;width:100%;max-width:880px}
-        .sus-logo{font-family:'Cormorant Garamond',serif;font-size:26px;font-weight:300;color:#C4A8FF;letter-spacing:5px;text-transform:uppercase;display:block;text-align:center;margin-bottom:6px}
+        .sus-logo{font-family:'Cormorant Garamond',serif;font-size:26px;font-weight:300;color:#A99BB8;letter-spacing:5px;text-transform:uppercase;display:block;text-align:center;margin-bottom:6px}
         .sus-title{font-family:'Cormorant Garamond',serif;font-size:32px;font-weight:300;color:white;text-align:center;margin-bottom:8px;letter-spacing:-0.5px}
-        .sus-sub{font-size:13px;color:#B8A8DE;text-align:center;margin-bottom:36px}
+        .sus-sub{font-size:13px;color:#A99BB8;text-align:center;margin-bottom:36px}
 
-        .sus-estado{max-width:620px;margin:0 auto 24px;background:rgba(255,255,255,0.08);border:1px solid rgba(201,168,76,0.35);color:#EDE6FF;padding:14px 18px;border-radius:14px;font-size:13px;line-height:1.6;text-align:center}
+        .sus-estado{max-width:620px;margin:0 auto 24px;background:rgba(255,255,255,0.08);border:1px solid rgba(201,168,76,0.35);color:#E9E3EF;padding:14px 18px;border-radius:14px;font-size:13px;line-height:1.6;text-align:center}
         .sus-estado strong{color:#F4E3B0}
         .sus-error{max-width:500px;margin:0 auto 20px;background:rgba(248,113,113,0.12);border:1px solid rgba(248,113,113,0.3);color:#FCA5A5;padding:12px 16px;border-radius:10px;font-size:12px;text-align:center}
 
@@ -234,71 +234,71 @@ export default function SuscripcionPage() {
           display:flex;flex-direction:column;
           position:relative;
         }
-        .sus-card.destacado{box-shadow:0 30px 70px rgba(139,92,246,0.35),0 0 0 2px #8B5CF6}
-        .sus-badge{position:absolute;top:-12px;left:50%;transform:translateX(-50%);background:linear-gradient(135deg,#7C3AED,#A78BFA);color:white;font-size:10px;font-weight:700;padding:5px 14px;border-radius:20px;letter-spacing:0.5px}
+        .sus-card.destacado{box-shadow:0 30px 70px rgba(98,107,145,0.35),0 0 0 2px #626B91}
+        .sus-badge{position:absolute;top:-12px;left:50%;transform:translateX(-50%);background:linear-gradient(135deg,#27344A,#A99BB8);color:white;font-size:10px;font-weight:700;padding:5px 14px;border-radius:20px;letter-spacing:0.5px}
 
-        .sus-plan-nombre{font-family:'Cormorant Garamond',serif;font-size:24px;font-weight:500;color:#1A1035;margin-bottom:12px}
-        .sus-precio-num{font-family:'Cormorant Garamond',serif;font-size:40px;font-weight:300;color:#4C1D95;line-height:1}
-        .sus-precio-per{font-size:12px;color:#9B8EC4;margin-bottom:20px}
+        .sus-plan-nombre{font-family:'Cormorant Garamond',serif;font-size:24px;font-weight:500;color:#27344A;margin-bottom:12px}
+        .sus-precio-num{font-family:'Cormorant Garamond',serif;font-size:40px;font-weight:300;color:#27344A;line-height:1}
+        .sus-precio-per{font-size:12px;color:#8790C2;margin-bottom:20px}
 
         .sus-features{text-align:left;margin-bottom:24px;display:flex;flex-direction:column;gap:9px;flex:1}
-        .sus-feat{display:flex;align-items:flex-start;gap:9px;font-size:12.5px;color:#4A3F6B;line-height:1.4}
-        .sus-feat-check{width:18px;height:18px;border-radius:50%;background:linear-gradient(135deg,#8B5CF6,#A78BFA);display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-top:1px}
+        .sus-feat{display:flex;align-items:flex-start;gap:9px;font-size:12.5px;color:#4C5580;line-height:1.4}
+        .sus-feat-check{width:18px;height:18px;border-radius:50%;background:linear-gradient(135deg,#626B91,#A99BB8);display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-top:1px}
 
         .sus-btn{
           width:100%;padding:14px;
-          background:linear-gradient(135deg,#7C3AED,#8B5CF6,#A78BFA);
+          background:linear-gradient(135deg,#27344A,#626B91,#A99BB8);
           color:white;border:none;border-radius:12px;
           font-size:13px;font-weight:600;cursor:pointer;
           font-family:'Jost',sans-serif;letter-spacing:0.5px;
-          box-shadow:0 8px 24px rgba(124,58,237,0.35);
+          box-shadow:0 8px 24px rgba(39,52,74,0.35);
           transition:all 0.3s;
         }
-        .sus-btn:hover{transform:translateY(-1px);box-shadow:0 12px 32px rgba(124,58,237,0.45)}
+        .sus-btn:hover{transform:translateY(-1px);box-shadow:0 12px 32px rgba(39,52,74,0.45)}
         .sus-btn:disabled{opacity:0.6;cursor:not-allowed;transform:none}
 
-        .sus-seguro{font-size:11px;color:#B8A8DE;margin-top:24px;text-align:center;display:flex;align-items:center;justify-content:center;gap:5px}
-        .sus-transfer-link{display:block;margin:14px auto 0;font-size:11.5px;color:#9B8EC4;background:none;border:none;cursor:pointer;font-family:'Jost',sans-serif;text-decoration:underline;text-align:center}
-        .sus-transfer-link:hover{color:#C4B5FD}
+        .sus-seguro{font-size:11px;color:#A99BB8;margin-top:24px;text-align:center;display:flex;align-items:center;justify-content:center;gap:5px}
+        .sus-transfer-link{display:block;margin:14px auto 0;font-size:11.5px;color:#8790C2;background:none;border:none;cursor:pointer;font-family:'Jost',sans-serif;text-decoration:underline;text-align:center}
+        .sus-transfer-link:hover{color:#A99BB8}
         .sus-transfer-box{max-width:440px;margin:16px auto 0;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.12);border-radius:16px;padding:20px 22px}
         .sus-transfer-tabs{display:flex;gap:8px;margin-bottom:16px}
-        .sus-transfer-tab{flex:1;padding:8px;border-radius:8px;border:1px solid rgba(255,255,255,0.15);background:transparent;color:#B8A8DE;font-size:12px;font-weight:600;cursor:pointer;font-family:'Jost',sans-serif}
-        .sus-transfer-tab.act{background:rgba(139,92,246,0.3);border-color:#8B5CF6;color:white}
+        .sus-transfer-tab{flex:1;padding:8px;border-radius:8px;border:1px solid rgba(255,255,255,0.15);background:transparent;color:#A99BB8;font-size:12px;font-weight:600;cursor:pointer;font-family:'Jost',sans-serif}
+        .sus-transfer-tab.act{background:rgba(98,107,145,0.3);border-color:#626B91;color:white}
         .sus-transfer-row{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid rgba(255,255,255,0.08);font-size:12.5px}
         .sus-transfer-row:last-of-type{border-bottom:none}
-        .sus-transfer-lbl{color:#9B8EC4}
+        .sus-transfer-lbl{color:#8790C2}
         .sus-transfer-val{color:white;font-weight:600}
-        .sus-transfer-nota{font-size:11.5px;color:#B8A8DE;line-height:1.6;margin-top:14px;padding-top:14px;border-top:1px solid rgba(255,255,255,0.1)}
-        .sus-transfer-nota a{color:#C4B5FD}
+        .sus-transfer-nota{font-size:11.5px;color:#A99BB8;line-height:1.6;margin-top:14px;padding-top:14px;border-top:1px solid rgba(255,255,255,0.1)}
+        .sus-transfer-nota a{color:#A99BB8}
         .sus-divider{border:none;border-top:0.5px solid rgba(255,255,255,0.1);margin:16px auto;max-width:200px}
-        .sus-logout{font-size:12px;color:#C4B5FD;cursor:pointer;background:none;border:none;font-family:'Jost',sans-serif;padding:0;display:block;margin:0 auto;transition:color 0.2s}
+        .sus-logout{font-size:12px;color:#A99BB8;cursor:pointer;background:none;border:none;font-family:'Jost',sans-serif;padding:0;display:block;margin:0 auto;transition:color 0.2s}
         .sus-logout:hover{color:white}
       
         .sus-ciclo{display:flex;gap:4px;max-width:360px;margin:0 auto 26px;background:rgba(255,255,255,0.08);border-radius:14px;padding:4px}
-        .sus-ciclo button{flex:1;padding:10px;border:none;border-radius:11px;background:transparent;color:#B8A8DE;font-size:13px;font-weight:600;cursor:pointer;font-family:'Jost',sans-serif;display:flex;align-items:center;justify-content:center;gap:6px;transition:background .2s,color .2s}
-        .sus-ciclo button.act{background:#8B5CF6;color:white}
+        .sus-ciclo button{flex:1;padding:10px;border:none;border-radius:11px;background:transparent;color:#A99BB8;font-size:13px;font-weight:600;cursor:pointer;font-family:'Jost',sans-serif;display:flex;align-items:center;justify-content:center;gap:6px;transition:background .2s,color .2s}
+        .sus-ciclo button.act{background:#626B91;color:white}
         .sus-ciclo-badge{font-size:10px;background:#F0A3C8;color:#2A1A4A;border-radius:8px;padding:2px 6px;font-weight:700}
-        .sus-equivale{font-size:11.5px;color:#9B8EC4;margin:-14px 0 18px}
-        .sus-card.elegida{box-shadow:0 30px 70px rgba(139,92,246,0.35),0 0 0 3px #A78BFA}
-        .sus-pago{max-width:560px;margin:28px auto 0;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.14);border-radius:22px;padding:22px;color:#EDE6FF;animation:susEntra .25s ease}
+        .sus-equivale{font-size:11.5px;color:#8790C2;margin:-14px 0 18px}
+        .sus-card.elegida{box-shadow:0 30px 70px rgba(98,107,145,0.35),0 0 0 3px #A99BB8}
+        .sus-pago{max-width:560px;margin:28px auto 0;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.14);border-radius:22px;padding:22px;color:#E9E3EF;animation:susEntra .25s ease}
         @keyframes susEntra{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
         @media (prefers-reduced-motion: reduce){.sus-pago{animation:none}}
-        .sus-pago-resumen{font-size:12.5px;color:#B8A8DE}
+        .sus-pago-resumen{font-size:12.5px;color:#A99BB8}
         .sus-pago-titulo{font-family:'Cormorant Garamond',serif;font-size:26px;color:white;margin:2px 0 14px}
         .sus-opt{display:flex;gap:12px;align-items:flex-start;width:100%;text-align:left;border:1px solid rgba(255,255,255,0.14);border-radius:16px;padding:14px;margin-bottom:10px;background:transparent;color:inherit;cursor:pointer;font-family:'Jost',sans-serif;transition:border-color .2s,background .2s}
-        .sus-opt.sel{border:2px solid #A78BFA;background:rgba(139,92,246,0.16);padding:13px}
+        .sus-opt.sel{border:2px solid #A99BB8;background:rgba(98,107,145,0.16);padding:13px}
         .sus-opt:disabled{opacity:.55;cursor:not-allowed}
-        .sus-opt-ico{color:#C4B5FD;flex-shrink:0;margin-top:1px}
+        .sus-opt-ico{color:#A99BB8;flex-shrink:0;margin-top:1px}
         .sus-opt-tit{font-size:14px;font-weight:700;color:white;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-        .sus-opt-sub{font-size:12px;color:#B8A8DE;line-height:1.5;margin-top:3px}
+        .sus-opt-sub{font-size:12px;color:#A99BB8;line-height:1.5;margin-top:3px}
         .sus-reco{font-size:9.5px;background:#34D399;color:#053;border-radius:8px;padding:2px 6px;font-weight:800;letter-spacing:.3px}
         .sus-monto{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin:6px 0 6px}
         .sus-monto b{font-size:26px;color:white}
         .sus-detalle{font-size:12.5px;color:#C9BEEB;line-height:1.55;margin-bottom:14px}
         .sus-ok{background:rgba(52,211,153,.12);border:1px solid rgba(52,211,153,.35);border-radius:12px;padding:10px 12px;font-size:12.5px;line-height:1.5;color:#B7F5DA;margin:10px 0}
         .sus-pend{background:rgba(251,191,36,.12);border:1px solid rgba(251,191,36,.4);border-radius:14px;padding:12px 14px;font-size:12.5px;line-height:1.55;color:#FDE9B5;margin:10px 0}
-        .sus-btn-sec{width:100%;padding:13px;background:transparent;color:#EDE6FF;border:1px solid rgba(255,255,255,0.25);border-radius:12px;font-size:13px;font-weight:600;cursor:pointer;font-family:'Jost',sans-serif}
-        .sus-upgrade{max-width:560px;margin:22px auto 0;border:1px dashed rgba(201,168,76,0.5);border-radius:18px;padding:16px 18px;color:#EDE6FF;font-size:13px;line-height:1.55}
+        .sus-btn-sec{width:100%;padding:13px;background:transparent;color:#E9E3EF;border:1px solid rgba(255,255,255,0.25);border-radius:12px;font-size:13px;font-weight:600;cursor:pointer;font-family:'Jost',sans-serif}
+        .sus-upgrade{max-width:560px;margin:22px auto 0;border:1px dashed rgba(201,168,76,0.5);border-radius:18px;padding:16px 18px;color:#E9E3EF;font-size:13px;line-height:1.55}
 `}</style>
 
       <div className="sus-wrap">
@@ -382,7 +382,7 @@ export default function SuscripcionPage() {
             ))}
           </div>
 
-          {ciclo === 'anual' && <p style={{ marginTop: '14px', lineHeight: 1.5, fontSize: '12px', color: '#B8A8DE', textAlign: 'center' }}>El anual se paga <strong style={{ color: '#EDE6FF' }}>una sola vez</strong> y no se renueva solo: te avisamos por mail antes de que venza.</p>}
+          {ciclo === 'anual' && <p style={{ marginTop: '14px', lineHeight: 1.5, fontSize: '12px', color: '#A99BB8', textAlign: 'center' }}>El anual se paga <strong style={{ color: '#E9E3EF' }}>una sola vez</strong> y no se renueva solo: te avisamos por mail antes de que venza.</p>}
 
           {planSel && (
             <div className="sus-pago" ref={panelRef}>
@@ -431,7 +431,7 @@ export default function SuscripcionPage() {
 
               {/* UN MES / ANUAL POR MERCADO PAGO o TRANSFERENCIA */}
               {(metodo === 'mercadopago' || metodo === 'transferencia') && (
-                cotizando || !cotiz ? <div style={{ fontSize: '13px', color: '#B8A8DE', padding: '10px 0' }}>Calculando…</div>
+                cotizando || !cotiz ? <div style={{ fontSize: '13px', color: '#A99BB8', padding: '10px 0' }}>Calculando…</div>
                 : cotiz.error ? <div className="sus-pend" role="alert">{cotiz.error}</div>
                 : (<>
                   <div className="sus-monto"><span>Pagás</span><b>{pesos(cotiz.monto || 0)}</b></div>

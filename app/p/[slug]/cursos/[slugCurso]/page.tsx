@@ -256,7 +256,7 @@ export default function CursoPublicoPage() {
     <div style={{padding:'60px 24px',fontSize:'14px',color:'#374151',fontFamily:'sans-serif',lineHeight:1.6,maxWidth:'480px',margin:'0 auto',textAlign:'center'}}>
       <div style={{fontWeight:700,fontSize:'17px',marginBottom:'8px'}}>Esto no está disponible</div>
       <div style={{color:'#6B7280',marginBottom:'18px'}}>Puede que se haya despublicado o que el link tenga un error.</div>
-      {terapeuta && <a href={`/p/${slug}`} style={{color:'#6B3FA0',fontWeight:700}}>Ver la página de {terapeuta.nombre_profesional}</a>}
+      {terapeuta && <a href={`/p/${slug}`} style={{color:'#4C5580',fontWeight:700}}>Ver la página de {terapeuta.nombre_profesional}</a>}
     </div>
   )
 
