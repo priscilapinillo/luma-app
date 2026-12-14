@@ -603,8 +603,8 @@ type Testimonio = {
       </div>
 
       {pregunta && (
-        <div style={{position:'fixed',inset:0,background:'rgba(0,0,0,0.5)',zIndex:9999,display:'flex',alignItems:'center',justifyContent:'center',padding:'20px'}}>
-          <div style={{background:'var(--bg-card)',borderRadius:'20px',padding:'24px',width:'100%',maxWidth:'440px'}}>
+        <div className="hoja-vieja" style={{position:'fixed',inset:0,background:'rgba(0,0,0,0.5)',zIndex:9999,display:'flex',alignItems:'center',justifyContent:'center',padding:'20px'}}>
+          <div className="hoja-vieja-caja" style={{background:'var(--bg-card)',borderRadius:'20px',padding:'24px',width:'100%',maxWidth:'440px'}}>
             {pregunta.tipo === 'precio' ? (<>
               <div style={{fontSize:'16px',fontWeight:800,color:'var(--text-primary)',marginBottom:'8px'}}>
                 {pregunta.precioAhora > pregunta.precioAntes ? 'Subiste el precio' : 'Bajaste el precio'}: ${pregunta.precioAntes.toLocaleString('es-AR')} → ${pregunta.precioAhora.toLocaleString('es-AR')}

@@ -293,3 +293,67 @@ html.dark .panel-luma {
 /* el fondo de atrás de todo (se ve al estirar la pantalla en el celu) */
 body:has(.panel-luma) { background: #F5EEE4; }
 html.dark body:has(.panel-luma) { background: #1A2232; }
+
+/* ═══════════ MODALES DEL PANEL = HOJA QUE SUBE DESDE ABAJO (13/12) ═══════════
+   Todos los modales viejos del panel (agendar turno, servicio, paciente, ficha, detalle del turno, confirmaciones,
+   módulos y lecciones de cursos…) se ven como la HojaInferior nueva: suben desde abajo como el teclado del celular,
+   ocupan como mucho ~70% del alto, con agarradera, esquinas de arriba redondeadas y un velo casi transparente.
+   Es solo diseño: no cambia qué hace cada modal (abrir, guardar y cerrar siguen igual en cada pantalla).
+
+   QUÉ HACE, PASO A PASO
+   1. El fondo (velo) deja de ser oscuro y con desenfoque: queda casi transparente y aparece en fundido.
+   2. La caja se pega abajo, a lo ancho (máx. 680 px, centrada en compu) y entra deslizándose desde abajo (~260 ms).
+   3. Alto máximo 70% de la pantalla visible; si el contenido es más largo, scrollea adentro.
+   4. Se dibuja una agarradera arriba y la X pasa a ser un círculo de 40 px.
+
+   FORMAS DE ROMPERSE Y CÓMO SE EVITA
+   1/2. Doble toque o spam en abrir/cerrar: la lógica de cada modal no cambia (este bloque es solo CSS).
+   3–5. Carga, error o sin internet: lo maneja cada modal como antes; la hoja crece o scrollea sola.
+   6. Contenido vacío o muy corto: la hoja mide lo que necesita (alto automático), no queda un hueco.
+   7. Formularios largos (agendar turno): tope de 70% y scroll interno con overscroll-behavior:contain.
+   8. Estilos en línea o reglas de cada página (anchos 340 px, 95vw !important, alturas fijas de 75vh): se pisan con !important
+      y con más especificidad (.panel-luma + clase), así todas quedan iguales.
+   9. Textos largos: el ancho sale de la pantalla, no del texto; los títulos siguen rompiendo línea como antes.
+   10. Modo oscuro o plantillas: colores por variables (--bg-card, --border), nada fijo.
+   11. Pantalla chica o barra del navegador que se mueve: dvh (con vh de respaldo) y el área segura de abajo.
+   12–14. Sesión, recarga, atrás, dos pestañas: no aplica (no hay estado nuevo).
+   15. Fuente que no carga: el tamaño no depende de la fuente.
+   16. Accesibilidad: X de 40 px, reducir movimiento = sin deslizamiento; el resto (teclado, Esc) queda como estaba.
+   17. La ficha del paciente (con foto arriba) no lleva relleno extra: la foto llega al borde y la hoja llega a 88%.
+   18. Solo aplica dentro del panel (.panel-luma): la página pública, el aula, Admin y la landing no cambian. */
+@keyframes hlSube { from { transform: translateY(100%); } to { transform: translateY(0); } }
+@keyframes hlVelo { from { background: rgba(26,34,50,0); } to { background: rgba(26,34,50,.10); } }
+.panel-luma :is(.mo-overlay, .det-overlay, .ficha-modal-overlay, .confirm-overlay, .modal-overlay, .al-mo, .hoja-vieja) {
+  align-items: flex-end !important; justify-content: center !important; padding: 0 !important;
+  background: rgba(26,34,50,.10) !important; backdrop-filter: blur(0px) !important;
+  animation: hlVelo .26s ease both; overflow: hidden;
+}
+.panel-luma :is(.mo-box, .det-panel, .ficha-modal-box, .confirm-box, .modal-box, .al-mo-box, .hoja-vieja-caja) {
+  position: relative; box-sizing: border-box; margin: 0 !important;
+  width: 100% !important; max-width: 680px !important; height: auto !important;
+  max-height: 70vh !important; max-height: 70dvh !important; overflow-y: auto; overscroll-behavior: contain;
+  border-radius: 28px 28px 0 0 !important; border-bottom: none !important;
+  padding: 24px 18px calc(16px + env(safe-area-inset-bottom)) !important;
+  box-shadow: 0 -10px 40px rgba(26,34,50,.18), 0 -1px 0 rgba(26,34,50,.05) !important;
+  animation: hlSube .26s cubic-bezier(.2,.9,.25,1) both;
+}
+/* agarradera (indica que es una hoja que sube) */
+.panel-luma :is(.mo-box, .det-panel, .ficha-modal-box, .confirm-box, .modal-box, .al-mo-box, .hoja-vieja-caja)::before {
+  content: ''; position: absolute; top: 8px; left: 50%; translate: -50% 0; width: 40px; height: 5px;
+  border-radius: 99px; background: var(--border, #E4DCCF); z-index: 3; pointer-events: none;
+}
+/* ficha del paciente: foto al borde, hoja más alta */
+.panel-luma .ficha-modal-box { padding: 0 0 env(safe-area-inset-bottom) !important; max-width: 900px !important; max-height: 88vh !important; max-height: 88dvh !important; }
+/* compacto: menos aire en la cabecera, X redonda de 40 px */
+.panel-luma .mo-hdr { margin-bottom: 12px !important; gap: 10px; }
+.panel-luma :is(.mo-close, .al-mo-x) {
+  width: 40px !important; height: 40px !important; border-radius: 50% !important; border: none !important;
+  background: var(--bg, #F4EFE6) !important; flex-shrink: 0;
+}
+@media (min-width: 700px) {
+  .panel-luma :is(.mo-box, .det-panel, .confirm-box, .modal-box, .al-mo-box, .hoja-vieja-caja) { padding-left: 24px !important; padding-right: 24px !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .panel-luma :is(.mo-overlay, .det-overlay, .ficha-modal-overlay, .confirm-overlay, .modal-overlay, .al-mo, .hoja-vieja),
+  .panel-luma :is(.mo-box, .det-panel, .ficha-modal-box, .confirm-box, .modal-box, .al-mo-box, .hoja-vieja-caja) { animation: none; }
+}
