@@ -13,6 +13,7 @@
 // · Mercado Pago caído o token vencido → no cambia nada; se reintenta en la próxima vuelta
 // · la revisión de cada hora tiene tope de tiempo (Netlify corta a los 10 s) y de cantidad: lo que no entra va en la siguiente
 import { supabaseServicio, tokenMPDeTerapeuta } from '@/lib/mpReservas'
+import { mandarMailAcceso } from '@/lib/mailAccesoCurso'
 
 export type ResultadoPagoCurso = { ok: boolean; motivo?: string; status: number }
 
@@ -111,6 +112,8 @@ export async function confirmarPagoCurso(enrollmentId: string, paymentId: string
     return { ok: false, motivo: 'error_guardando', status: 500 }
   }
 
+  // mail "Tu curso está listo" (una sola vez por alumna y curso). Si falla, el acceso ya quedó: no cambia la respuesta.
+  await mandarMailAcceso(insc.id).catch(err => console.error('mail de acceso', insc.id, err))
   return { ok: true, status: 200 }
 }
 

@@ -1,6 +1,6 @@
 // Conexión con Loops (mails automáticos). Solo servidor.
 // - Si la llave LOOPS_API_KEY no está cargada, no hace nada (nada se rompe).
-// - Solo se mandan a Loops las cuentas de Luma y de Luma Links: NUNCA las alumnas
+// - Solo se cargan como contactos de Loops las cuentas de Luma y de Luma Links: NUNCA las alumnas
 //   (son clientas de cada terapeuta, no de Luma).
 // - Si Loops falla, se anota en los registros y sigue todo normal.
 import { createClient } from '@supabase/supabase-js'
@@ -159,4 +159,13 @@ export async function sincronizarLoops(limite = 40, hastaMs = Date.now() + 15000
     await new Promise(ok => setTimeout(ok, 120)) // respeta el límite de Loops (10 por segundo)
   }
   return { enviadas, pendientes: Math.max(0, cambiadas.length - enviadas) }
+}
+
+// Mail transaccional de Loops (por ejemplo "Tu curso está listo") a UNA persona.
+// No la agrega a ninguna lista ni audiencia (addToAudience:false): las alumnas siguen sin ser contactos de Luma.
+// `idem` evita que el mismo mail salga dos veces si se reintenta (Loops lo frena por 24 h).
+export async function transaccionalLoops(email: string, transactionalId: string, variables: Record<string, string>, idem?: string): Promise<boolean> {
+  if (!loopsActivo() || !email || !transactionalId) return false
+  const r = await llamar('POST', '/transactional', { email, transactionalId, addToAudience: false, dataVariables: variables }, idem)
+  return r.ok
 }

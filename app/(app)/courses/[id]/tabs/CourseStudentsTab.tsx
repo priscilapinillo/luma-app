@@ -262,6 +262,8 @@ export default function CourseStudentsTab({ cursoId }: { cursoId: string }) {
         ? { ...a, estado: 'activa', fechaConfirmacion: new Date().toISOString(), fechaVencimiento: datos.fecha_vencimiento || a.fechaVencimiento }
         : a))
       await registrarPago(enrollmentId, monto, 'compra', enUSD)
+      // mail «Tu curso está listo» a la alumna (una sola vez; si falla, el acceso ya quedó y no se muestra error)
+      tokenSesion().then(accessToken => fetch('/api/cursos/mail-acceso', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ enrollmentId, accessToken }) })).catch(() => {})
     } finally { setConfirmando(null) }
   }
 
