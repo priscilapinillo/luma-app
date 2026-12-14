@@ -15,6 +15,7 @@ import { createClient } from '@/lib/supabase'
 import { PlanAltar } from '@/components/altar/PlanAltar'
 import { datosIniciales, LIMITES, NOMBRES_PLANTILLA } from '@/lib/altar'
 import { mensajeEstrategia } from '@/lib/estrategia'
+import { EstilosAltar } from '@/components/altar/NavAltar'
 import CuadernoEstrategia, { type FilaEstrategia, type FilaContenido } from '@/components/altar/CuadernoEstrategia'
 
 type Estado = { tipo: 'cargando' } | { tipo: 'error'; texto: string; falta?: boolean } | { tipo: 'listo'; e: FilaEstrategia; c: FilaContenido }
@@ -58,8 +59,10 @@ export default function PaginaEstrategia() {
   const centro: React.CSSProperties = { maxWidth: 460, margin: '0 auto', padding: '70px 20px', textAlign: 'center' }
   const boton: React.CSSProperties = { height: 46, padding: '0 20px', borderRadius: 23, background: 'var(--al-acento)', color: 'var(--al-sobre-acento)', font: '900 14.5px Nunito,sans-serif', display: 'inline-flex', alignItems: 'center', textDecoration: 'none', border: 'none', cursor: 'pointer' }
 
+  // todos los estados cargan los estilos base del Altar (botones, campos y títulos), como las otras páginas del Altar
   if (nivel !== 'premium') return (
     <div style={centro}>
+      <EstilosAltar/>
       <span style={{ width: 60, height: 60, borderRadius: 20, background: 'var(--al-suave)', color: 'var(--al-acento)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}><Lock size={26}/></span>
       <div className="al-f" style={{ fontSize: 26, margin: '14px 0 8px' }}>La estrategia de contenido es de Premium</div>
       <div style={{ color: 'var(--al-texto2)', fontWeight: 700, marginBottom: 22, lineHeight: 1.5 }}>Siete pasos guiados para saber qué publicar, para quién y con qué ritmo. Tu calendario de Contenido sigue disponible.</div>
@@ -71,6 +74,7 @@ export default function PaginaEstrategia() {
   )
   if (estado.tipo === 'error') return (
     <div style={centro}>
+      <EstilosAltar/>
       <div className="al-f" style={{ fontSize: 24, margin: '10px 0 8px' }}>{estado.falta ? 'Tu estrategia todavía no está lista' : 'No pudimos abrir tu estrategia'}</div>
       <div style={{ color: 'var(--al-texto2)', fontWeight: 700, marginBottom: 20 }}>{estado.texto}</div>
       {!estado.falta && <button style={boton} onClick={() => { setEstado({ tipo: 'cargando' }); setIntento(n => n + 1) }}>Reintentar</button>}
@@ -85,5 +89,5 @@ export default function PaginaEstrategia() {
       <div className="es-esq" style={{ height: 300 }}/>
     </div>
   )
-  return <CuadernoEstrategia key={estado.e.id} filaE={estado.e} filaC={estado.c} limitePiezas={LIMITES[nivel].piezas}/>
+  return <><EstilosAltar/><CuadernoEstrategia key={estado.e.id} filaE={estado.e} filaC={estado.c} limitePiezas={LIMITES[nivel].piezas}/></>
 }

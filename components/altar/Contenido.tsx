@@ -220,10 +220,19 @@ function Calendario({ d, visibles, hoy, soloLectura, eligiendo, setEligiendo, ab
   const dias = Array.from({ length: 7 }, (_, k) => fechaLocal(sumarDias(lunes, k)))
   const elegida = eligiendo ? d.items.find(i => i.id === eligiendo) : null
 
+  // Un día del calendario acepta: una pieza del mismo calendario (arrastrando) o una idea que viene de «Ideas sin fecha»
+  // (otra parte de la pantalla: trae su id en el arrastre). Solo se mueve si el id existe en Contenido.
+  const traeIdea = (e: React.DragEvent) => Array.from(e.dataTransfer.types || []).includes('text/plain')
   const zonaSoltar = (f: string) => ({
-    onDragOver: (e: React.DragEvent) => { if (arrastrando) { e.preventDefault(); setSobre(f) } },
+    onDragOver: (e: React.DragEvent) => { if (arrastrando || traeIdea(e)) { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; setSobre(f) } },
     onDragLeave: () => setSobre(s => s === f ? null : s),
-    onDrop: (e: React.DragEvent) => { e.preventDefault(); if (arrastrando) ponerEnDia(arrastrando, f); setArrastrando(null); setSobre(null) },
+    onDrop: (e: React.DragEvent) => {
+      e.preventDefault()
+      let id = arrastrando
+      if (!id) { try { id = e.dataTransfer.getData('text/plain') } catch {} }
+      if (id && d.items.some(i => i.id === id)) ponerEnDia(id, f)
+      setArrastrando(null); setSobre(null)
+    },
   })
   function agregar(f: string) {
     if (nuevaPieza(texto, f)) toast('Agregada al día.')
@@ -362,7 +371,7 @@ function IdeasSinFecha({ piezas, d, soloLectura, eligiendo, setEligiendo, abrir,
             const pil = d.pilares.find(x => x.id === p.pilar), c = pil ? colorPilar(pil.color) : null, on = eligiendo === p.id
             return (
               <div key={p.id} className="co-idea" style={{ borderColor: on ? 'var(--al-acento)' : 'transparent' }} draggable={!soloLectura}
-                onDragStart={ev => { try { ev.dataTransfer.setData('text/plain', p.id) } catch {} }}>
+                onDragStart={ev => { ev.dataTransfer.effectAllowed = 'move'; try { ev.dataTransfer.setData('text/plain', p.id) } catch {} }}>
                 <button onClick={() => abrir(p.id)} style={{ border: 'none', background: 'transparent', padding: 0, textAlign: 'left', display: 'flex', gap: 8, alignItems: 'flex-start', color: 'var(--al-texto)', minHeight: 44, cursor: 'pointer' }}>
                   <GripVertical size={17} style={{ flexShrink: 0, marginTop: 2, color: 'var(--al-texto2)' }} aria-hidden="true"/>
                   <span style={{ font: '900 14px/1.35 Nunito,sans-serif', overflowWrap: 'anywhere' }}>{p.titulo || 'Sin título'}</span>
