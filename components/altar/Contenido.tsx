@@ -25,7 +25,7 @@
 // · Pilar archivado → sus piezas lo siguen mostrando; no aparece para elegir en piezas nuevas.
 import { useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { ChevronLeft, ChevronRight, Plus, Copy, Trash2, Check, X, FileText, Star, Search, Settings2, CalendarPlus, Quote, Archive, RotateCcw, Compass, Clock } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Plus, Copy, Trash2, Check, X, FileText, Star, Search, Settings2, CalendarPlus, Quote, Archive, RotateCcw, Compass, Clock, Filter } from 'lucide-react'
 import { createClient } from '@/lib/supabase'
 import { toast } from '@/components/ToastProvider'
 import ListaArticulos from '@/components/altar/ListaArticulos'
@@ -73,7 +73,7 @@ export default function Contenido({ datos, cambiar, soloLectura, limitePiezas, o
   const [pilarFiltroE, setPilarFiltro] = useState<string | null>(null)
   const pilarFiltro = premium ? pilarFiltroE : null
   const [extra, setExtra] = useState<Pick<Filtro, 'embudo' | 'tipo' | 'canal'>>({})
-  const hayExtra = !!(extra.embudo || extra.tipo || extra.canal)
+  const [verFiltros, setVerFiltros] = useState(false)
   const [abierta, setAbierta] = useState<string | null>(null)
   const [eligiendo, setEligiendo] = useState<string | null>(null) // pieza elegida para poner en un día (celular y teclado)
   const [verPilares, setVerPilares] = useState(false)
@@ -81,6 +81,8 @@ export default function Contenido({ datos, cambiar, soloLectura, limitePiezas, o
   useEffect(() => { const t = setInterval(() => setHoy(fechaLocal()), 60000); return () => clearInterval(t) }, [])
 
   const activos = pilaresActivos(d)
+  const cantFiltros = (pilarFiltro ? 1 : 0) + (extra.embudo ? 1 : 0) + (extra.tipo ? 1 : 0) + (extra.canal ? 1 : 0)
+  const quitarFiltros = () => { setPilarFiltro(null); setExtra({}) }
   const visibles = filtrarPiezas(d.items, { pilar: pilarFiltro, ...extra })
   const sinFecha = visibles.filter(i => !i.fecha && i.estado !== 'publicado')
 
@@ -127,36 +129,15 @@ export default function Contenido({ datos, cambiar, soloLectura, limitePiezas, o
           {premium && <button role="tab" aria-selected={pestana === 'articulos'} className="al-tab" onClick={() => setPestana('articulos')}>Artículos</button>}
         </div>
 
-        {/* franja de pilares: chips que filtran + editar (solo Premium) */}
-        {premium && pestana !== 'articulos' && <div className="co-franja">
-          <span className="co-mini-titulo">Tus pilares</span>
-          {activos.length === 0 && <span style={{ fontWeight: 700, fontSize: 14, color: 'var(--al-texto2)' }}>Todavía no tenés pilares: son los 3 a 5 temas de los que hablás siempre.</span>}
-          {activos.map(p => {
-            const c = colorPilar(p.color), on = pilarFiltro === p.id
-            return (
-              <button key={p.id} aria-pressed={on} onClick={() => setPilarFiltro(on ? null : p.id)} className="co-chip-pilar"
-                style={{ background: on ? c.solid : c.bg, color: on ? '#FFFFFF' : c.tx }}>
-                <span style={{ width: 10, height: 10, borderRadius: '50%', background: on ? '#FFFFFF' : c.solid, flexShrink: 0 }}/>{p.nombre}
-              </button>
-            )
-          })}
-          {pilarFiltro && <button className="al-boton" onClick={() => setPilarFiltro(null)}><X size={14}/> Ver todos</button>}
-          <span style={{ marginLeft: 'auto', display: 'flex', gap: 6 }}>
-            <button className="al-boton" onClick={() => setVerPilares(true)} disabled={soloLectura}><Settings2 size={15}/> {activos.length ? 'Editar pilares' : 'Crear mis pilares'}</button>
-            <Link href="/altar/estrategia" className="al-boton al-boton-lleno" style={{ textDecoration: 'none' }}><Compass size={15}/> Ver mi estrategia</Link>
-          </span>
-        </div>}
-
-        {pestana !== 'ganchos' && pestana !== 'articulos' && (
-          <div className="co-filtros" role="group" aria-label="Filtros">
-            <span className="co-mini-titulo">Filtrar</span>
-            <select className="al-campo co-chico" value={extra.embudo || ''} onChange={e => setExtra({ ...extra, embudo: (e.target.value || null) as Embudo | null })} aria-label="Filtrar por embudo">
-              <option value="">Todo el embudo</option>{EMBUDO.map(x => <option key={x.id} value={x.id}>{x.nombre}</option>)}</select>
-            <select className="al-campo co-chico" value={extra.tipo || ''} onChange={e => setExtra({ ...extra, tipo: (e.target.value || null) as TipoContenido | null })} aria-label="Filtrar por tipo">
-              <option value="">Todos los tipos</option>{TIPOS.map(x => <option key={x.id} value={x.id}>{x.nombre}</option>)}</select>
-            <select className="al-campo co-chico" value={extra.canal || ''} onChange={e => setExtra({ ...extra, canal: (e.target.value || null) as Canal | null })} aria-label="Filtrar por canal">
-              <option value="">Todos los canales</option>{CANALES.map(x => <option key={x.id} value={x.id}>{x.nombre}</option>)}</select>
-            {hayExtra && <button className="al-boton" onClick={() => setExtra({})}><X size={14}/> Quitar filtros</button>}
+        {/* FILTRAR: un botón chico (ícono de embudo) que abre una hoja desde abajo con pilares, embudo, tipo y canal.
+            Muestra cuántos filtros hay activos. En Ganchos solo filtra por pilar (y sin Premium no hay nada que filtrar ahí). */}
+        {pestana !== 'articulos' && !(pestana === 'ganchos' && !premium) && (
+          <div className="co-filtrar-fila">
+            <button className={'co-filtrar' + (cantFiltros ? ' on' : '')} onClick={() => setVerFiltros(true)} aria-haspopup="dialog"
+              aria-label={cantFiltros ? `Filtrar: ${cantFiltros} ${cantFiltros === 1 ? 'filtro activo' : 'filtros activos'}` : 'Filtrar'}>
+              <Filter size={14} aria-hidden="true"/> Filtrar{cantFiltros > 0 && <span className="co-filtrar-n" aria-hidden="true">{cantFiltros}</span>}
+            </button>
+            {cantFiltros > 0 && <button className="co-texto-link" onClick={quitarFiltros}>Quitar filtros</button>}
           </div>
         )}
 
@@ -175,6 +156,41 @@ export default function Contenido({ datos, cambiar, soloLectura, limitePiezas, o
       {abierta && d.items.some(i => i.id === abierta) && (
         <Ficha key={abierta} pieza={d.items.find(i => i.id === abierta)!} d={d} set={set} editar={editar} soloLectura={soloLectura} hoy={hoy}
           cerrar={() => setAbierta(null)} duplicar={() => { duplicar(abierta); setAbierta(null) }}/>
+      )}
+      {verFiltros && (
+        <HojaInferior titulo={<span className="al-f" style={{ fontSize: 22 }}>Filtrar</span>} onCerrar={() => setVerFiltros(false)}
+          pie={cerrar => <>
+            <button className="al-boton" onClick={quitarFiltros} disabled={!cantFiltros}><X size={14}/> Quitar filtros</button>
+            <button className="al-boton al-boton-lleno" style={{ marginLeft: 'auto' }} onClick={cerrar}>
+              {pestana === 'ganchos' ? 'Listo' : `Ver ${visibles.length} ${visibles.length === 1 ? 'pieza' : 'piezas'}`}</button>
+          </>}>
+          {premium && <div className="co-fgrupo">
+            <h3>Mis pilares</h3>
+            {activos.length === 0
+              ? <span style={{ fontWeight: 700, fontSize: 14, color: 'var(--al-texto2)' }}>Todavía no tenés pilares: son los 3 a 5 temas de los que hablás siempre.</span>
+              : <div className="co-fops">{activos.map(p => {
+                const c = colorPilar(p.color), on = pilarFiltro === p.id
+                return <button key={p.id} aria-pressed={on} onClick={() => setPilarFiltro(on ? null : p.id)} className="co-chip-pilar" style={{ background: on ? c.solid : c.bg, color: on ? '#FFFFFF' : c.tx }}>
+                  <span style={{ width: 10, height: 10, borderRadius: '50%', background: on ? '#FFFFFF' : c.solid, flexShrink: 0 }}/>{p.nombre}</button>
+              })}</div>}
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+              <button className="al-boton" onClick={() => { setVerFiltros(false); setVerPilares(true) }} disabled={soloLectura}><Settings2 size={15}/> {activos.length ? 'Editar pilares' : 'Crear mis pilares'}</button>
+              <Link href="/altar/estrategia" className="al-boton" style={{ textDecoration: 'none' }}><Compass size={15}/> Ver mi estrategia</Link>
+            </div>
+          </div>}
+          {pestana !== 'ganchos' && ([
+            ['Embudo', EMBUDO, extra.embudo, (v: string | null) => setExtra({ ...extra, embudo: v as Embudo | null })],
+            ['Tipo', TIPOS, extra.tipo, (v: string | null) => setExtra({ ...extra, tipo: v as TipoContenido | null })],
+            ['Canal', CANALES, extra.canal, (v: string | null) => setExtra({ ...extra, canal: v as Canal | null })],
+          ] as const).map(([titulo, ops, valor, poner]) => (
+            <div key={titulo} className="co-fgrupo" role="group" aria-label={titulo}>
+              <h3>{titulo}</h3>
+              <div className="co-fops">{(ops as readonly { id: string; nombre: string }[]).map(o => (
+                <button key={o.id} className="co-op" aria-pressed={valor === o.id} onClick={() => poner(valor === o.id ? null : o.id)}>{o.nombre}</button>
+              ))}</div>
+            </div>
+          ))}
+        </HojaInferior>
       )}
       {premium && verPilares && <EditorPilares d={d} set={set} cerrar={() => setVerPilares(false)}/>}
     </div>
@@ -822,6 +838,15 @@ const CSS = `
 .co-pagina{box-sizing:border-box;max-width:1280px;margin:0 auto;padding:28px 40px 120px;display:flex;flex-direction:column;gap:20px}
 @media(max-width:900px){.co-pagina{padding:18px 14px 120px;gap:16px}}
 .co-mini-titulo{font:900 12.5px Nunito,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:var(--al-texto2)}
+.co-filtrar-fila{display:flex;align-items:center;gap:12px;margin-top:-4px}
+.co-filtrar{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 13px;border-radius:999px;border:1.5px solid var(--al-borde);background:var(--al-tarjeta);color:var(--al-texto);font:800 13px Nunito,sans-serif;cursor:pointer}
+.co-filtrar.on{border-color:var(--al-acento);background:var(--al-suave)}
+.co-filtrar-n{min-width:20px;height:20px;padding:0 5px;box-sizing:border-box;border-radius:99px;background:var(--al-acento);color:var(--al-sobre-acento);font:900 11.5px Nunito,sans-serif;display:inline-grid;place-items:center}
+.co-fgrupo{display:flex;flex-direction:column;gap:8px;padding:4px 0 8px}
+.co-fgrupo h3{margin:0;font:900 11.5px Nunito,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:var(--al-texto2)}
+.co-fops{display:flex;flex-wrap:wrap;gap:6px}
+.co-op{min-height:40px;padding:0 15px;border-radius:999px;border:1.5px solid var(--al-borde);background:transparent;color:var(--al-texto);font:800 13.5px Nunito,sans-serif;cursor:pointer}
+.co-op[aria-pressed="true"]{background:var(--al-acento);color:var(--al-sobre-acento);border-color:var(--al-acento)}
 .co-franja{display:flex;flex-wrap:wrap;gap:10px 10px;align-items:center;background:var(--al-tarjeta);border:1.5px solid var(--al-borde);border-radius:22px;padding:12px 16px}
 .co-chip-pilar{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;border-radius:999px;border:none;font:900 14px Nunito,sans-serif;cursor:pointer;max-width:100%;overflow-wrap:anywhere;text-align:left}
 .co-redondo{width:44px;height:44px;flex-shrink:0;border-radius:50%;border:1.5px solid var(--al-borde);background:var(--al-tarjeta);color:var(--al-texto);display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
