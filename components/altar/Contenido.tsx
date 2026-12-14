@@ -33,6 +33,8 @@ import { PlanAltar } from './PlanAltar'
 import HojaInferior from '@/components/HojaInferior'
 import Link from 'next/link'
 import Pista from './Pista'
+import { useArrastreTactil } from './useArrastreTactil'
+type Tactil = ReturnType<typeof useArrastreTactil>
 import { SelectorAltar, MenuCrear, EstilosAltar } from './NavAltar'
 import { ESTADOS, COLOR_VENCIDA, nuevoId, fechaLocal, lunesDe, sumarDias, vencida, type EstadoPieza, type ItemPlanner } from '@/lib/altar'
 import {
@@ -56,6 +58,10 @@ export default function Contenido({ datos, cambiar, soloLectura, limitePiezas, o
   const d = useMemo(() => normalizarContenido(datos), [datos])
   const set = (nd: DatosContenido, grupo?: string) => cambiar(nd, grupo)
   const editar = (id: string, c: Partial<PiezaContenido>, grupo?: string) => set({ ...d, items: d.items.map(i => i.id === id ? { ...i, ...c } : i) }, grupo)
+  // Arrastre con el dedo (celu y tablet): mantener apretada una tarjeta o idea y soltarla en un día (data-soltar=fecha)
+  // o en «Ideas sin fecha» (data-soltar=banco, le saca la fecha). Lo comparten el calendario y las ideas.
+  const contenedor = useRef<HTMLDivElement | null>(null)
+  const tactil = useArrastreTactil((id, destino) => { if (!soloLectura && d.items.some(i => i.id === id)) ponerEnDia(id, destino === 'banco' ? null : destino) }, contenedor)
 
   const [pestanaE, setPestanaE] = useState<Pestana>(() => { const p = leer('luma-contenido-pestana'); return p === 'banco' || p === 'ganchos' || p === 'articulos' ? p : 'calendario' })
   const setPestana = (p: Pestana) => { setPestanaE(p); try { localStorage.setItem('luma-contenido-pestana', p) } catch {} }
@@ -104,9 +110,10 @@ export default function Contenido({ datos, cambiar, soloLectura, limitePiezas, o
   }
 
   return (
-    <div style={{ position: 'absolute', inset: 0, overflowY: 'auto' }}>
+    <div ref={contenedor} style={{ position: 'absolute', inset: 0, overflowY: 'auto' }}>
       <EstilosAltar/>
       <style>{CSS}</style>
+      {tactil.fantasma}
       <div className="co-pagina">
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center', justifyContent: 'space-between' }}>
           <SelectorAltar activa="contenido"/>
@@ -154,10 +161,10 @@ export default function Contenido({ datos, cambiar, soloLectura, limitePiezas, o
         )}
 
         {pestana === 'calendario' && <>
-          <Pista clave="contenido2">En la compu arrastrás las tarjetas a otro día. En el celular tocás «Elegir día» en una idea y después el día, o cambiás la fecha desde la ficha.</Pista>
+          <Pista clave="contenido3">En la compu arrastrás las tarjetas a otro día. En el celular mantené apretada una tarjeta o una idea y soltala en un día de arriba (también podés tocar «Elegir día»).</Pista>
           <Calendario d={d} visibles={visibles} hoy={hoy} soloLectura={soloLectura} eligiendo={eligiendo} setEligiendo={setEligiendo}
-            abrir={setAbierta} ponerEnDia={ponerEnDia} nuevaPieza={nuevaPieza}/>
-          <IdeasSinFecha piezas={sinFecha} d={d} soloLectura={soloLectura} eligiendo={eligiendo} setEligiendo={setEligiendo} abrir={setAbierta} duplicar={duplicar} nuevaPieza={nuevaPieza} ponerEnDia={ponerEnDia}/>
+            abrir={setAbierta} ponerEnDia={ponerEnDia} nuevaPieza={nuevaPieza} tactil={tactil}
+            debajo={<IdeasSinFecha piezas={sinFecha} d={d} soloLectura={soloLectura} eligiendo={eligiendo} setEligiendo={setEligiendo} abrir={setAbierta} duplicar={duplicar} nuevaPieza={nuevaPieza} ponerEnDia={ponerEnDia} tactil={tactil}/>}/>
           {premium && <PilaresDelMes d={d} hoy={hoy} onEditar={() => setVerPilares(true)} soloLectura={soloLectura}/>}
         </>}
         {pestana === 'banco' && <Banco visibles={visibles} d={d} soloLectura={soloLectura} abrir={setAbierta} duplicar={duplicar} nuevaPieza={nuevaPieza}/>}
@@ -175,7 +182,7 @@ export default function Contenido({ datos, cambiar, soloLectura, limitePiezas, o
 }
 
 // ───────────────────────── tarjeta chica (calendario)
-function Tarjeta({ p, d, abrir, arrastrable, onArrastre, hoy }: { p: PiezaContenido; d: DatosContenido; abrir: () => void; arrastrable: boolean; onArrastre: (id: string | null) => void; hoy: string }) {
+function Tarjeta({ p, d, abrir, arrastrable, onArrastre, hoy, tactil }: { p: PiezaContenido; d: DatosContenido; abrir: () => void; arrastrable: boolean; onArrastre: (id: string | null) => void; hoy: string; tactil?: Tactil }) {
   const pil = d.pilares.find(x => x.id === p.pilar)
   const c = pil ? colorPilar(pil.color) : null
   const e = ESTADOS.find(x => x.id === p.estado) || ESTADOS[0]
@@ -183,7 +190,8 @@ function Tarjeta({ p, d, abrir, arrastrable, onArrastre, hoy }: { p: PiezaConten
   const emb = EMBUDO.find(x => x.id === p.embudo)
   const venc = vencida(p as unknown as ItemPlanner, hoy)
   return (
-    <button className="co-tarjeta" onClick={abrir} draggable={arrastrable}
+    <button className="co-tarjeta" onClick={() => { if (tactil?.recienSolto()) return; abrir() }} draggable={arrastrable}
+      {...(tactil ? tactil.props(p.id, p.titulo) : {})}
       onDragStart={ev => { onArrastre(p.id); ev.dataTransfer.effectAllowed = 'move'; try { ev.dataTransfer.setData('text/plain', p.id) } catch {} }}
       onDragEnd={() => onArrastre(null)}
       style={{ borderColor: venc ? COLOR_VENCIDA : 'transparent', opacity: p.estado === 'publicado' ? .72 : 1 }}
@@ -199,10 +207,20 @@ function Tarjeta({ p, d, abrir, arrastrable, onArrastre, hoy }: { p: PiezaConten
 }
 
 // ───────────────────────── calendario
-function Calendario({ d, visibles, hoy, soloLectura, eligiendo, setEligiendo, abrir, ponerEnDia, nuevaPieza }: {
+function Calendario({ d, visibles, hoy, soloLectura, eligiendo, setEligiendo, abrir, ponerEnDia, nuevaPieza, tactil, debajo }: {
   d: DatosContenido; visibles: PiezaContenido[]; hoy: string; soloLectura: boolean; eligiendo: string | null; setEligiendo: (s: string | null) => void
   abrir: (id: string) => void; ponerEnDia: (id: string, f: string | null) => void; nuevaPieza: (t: string, f: string | null) => string | null
+  tactil: Tactil; debajo: React.ReactNode
 }) {
+  // SEMANA EN EL CELU (como el diseño anterior): fila de 7 días arriba (fija al scrollear) y abajo solo el día elegido.
+  // Los días de la fila reciben lo que se arrastra con el dedo; «Ideas sin fecha» va dentro de la misma tarjeta para que
+  // la fila siga visible mientras se arrastra una idea desde abajo.
+  // Cómo se rompe y cómo se evita: semana cambiada → el día elegido mantiene el día de la semana; «volver a hoy» elige hoy;
+  // día sin piezas → texto vacío + Agregar; muchas piezas → puntitos con tope de 4; nombres largos → la tarjeta rompe línea;
+  // girar el celu o agrandar la ventana → matchMedia cambia a las 7 columnas sin perder nada; reducir movimiento → sin escala.
+  const [celu, setCelu] = useState(false)
+  useEffect(() => { const m = window.matchMedia('(max-width: 767px)'); const f = () => setCelu(m.matches); f(); m.addEventListener('change', f); return () => m.removeEventListener('change', f) }, [])
+  const [diaSel, setDiaSel] = useState(() => (new Date().getDay() + 6) % 7)
   const [vista, setVistaE] = useState<'semana' | 'mes'>(() => leer('luma-contenido-cal') === 'mes' ? 'mes' : 'semana')
   const setVista = (v: 'semana' | 'mes') => { setVistaE(v); try { localStorage.setItem('luma-contenido-cal', v) } catch {} }
   const [lunes, setLunes] = useState(() => lunesDe(new Date()))
@@ -212,9 +230,9 @@ function Calendario({ d, visibles, hoy, soloLectura, eligiendo, setEligiendo, ab
   const [sobre, setSobre] = useState<string | null>(null)
   const [nuevoEn, setNuevoEn] = useState<string | null>(null)
   const [texto, setTexto] = useState('')
-  const [tactil, setTactil] = useState(false)
-  useEffect(() => { const m = window.matchMedia('(pointer: coarse)'); const f = () => setTactil(m.matches); f(); m.addEventListener('change', f); return () => m.removeEventListener('change', f) }, [])
-  const arrastrable = !soloLectura && !tactil
+  const [pantallaTactil, setPantallaTactil] = useState(false)
+  useEffect(() => { const m = window.matchMedia('(pointer: coarse)'); const f = () => setPantallaTactil(m.matches); f(); m.addEventListener('change', f); return () => m.removeEventListener('change', f) }, [])
+  const arrastrable = !soloLectura && !pantallaTactil
 
   const delDia = (f: string) => visibles.filter(i => i.fecha === f).sort(ordenarDelDia)
   const dias = Array.from({ length: 7 }, (_, k) => fechaLocal(sumarDias(lunes, k)))
@@ -258,9 +276,11 @@ function Calendario({ d, visibles, hoy, soloLectura, eligiendo, setEligiendo, ab
     else setMes(x => { const y = new Date(x.a, x.m + n, 1); return { a: y.getFullYear(), m: y.getMonth() } })
   }
   const esActual = vista === 'semana' ? dias.includes(hoy) : (() => { const x = new Date(); return x.getFullYear() === mes.a && x.getMonth() === mes.m })()
-  const volverHoy = () => { setLunes(lunesDe(new Date())); const x = new Date(); setMes({ a: x.getFullYear(), m: x.getMonth() }); setDiaAbierto(null) }
+  const volverHoy = () => { setLunes(lunesDe(new Date())); const x = new Date(); setMes({ a: x.getFullYear(), m: x.getMonth() }); setDiaAbierto(null); setDiaSel((x.getDay() + 6) % 7) }
+  const semanaCelu = vista === 'semana' && celu
+  const fSel = dias[diaSel]
 
-  return (
+  return (<>
     <section className="al-tarjeta-g co-cal" aria-label="Calendario de contenido" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       <div className="co-cal-cabeza">
         <div className="co-cal-nav">
@@ -282,17 +302,43 @@ function Calendario({ d, visibles, hoy, soloLectura, eligiendo, setEligiendo, ab
         </div>
       )}
 
-      {vista === 'semana' ? (
+      {semanaCelu ? (
+        <div className="co-celu">
+          <div className="co-chips" role="group" aria-label="Días de la semana">
+            {dias.map((f, n) => {
+              const cant = delDia(f).length
+              return (
+                <button key={f} data-soltar={f} className={'co-chip' + (f === hoy ? ' hoy' : '') + (tactil.sobre === f ? ' sobre' : '')} aria-pressed={n === diaSel}
+                  aria-label={`${nombreDia(f)}: ${cant} ${cant === 1 ? 'pieza' : 'piezas'}${eligiendo ? '. Poner acá' : ''}`}
+                  onClick={() => { if (eligiendo) ponerEnDia(eligiendo, f); setDiaSel(n) }}>
+                  <span>{f === hoy ? 'HOY' : DIAS[n]}</span><span className="co-chip-n">{deFecha(f).getDate()}</span>
+                  <span className="co-chip-p" aria-hidden="true">{Array.from({ length: Math.min(cant, 4) }, (_, k) => <i key={k}/>)}</span>
+                </button>
+              )
+            })}
+          </div>
+          <div className="co-dia-celu" data-soltar={fSel} style={{ background: tactil.sobre === fSel ? 'var(--al-suave)' : undefined }}>
+            <div className="co-dia-cab"><span>{DIAS[diaSel].toUpperCase()}</span><b className="al-f">{deFecha(fSel).getDate()}</b></div>
+            {delDia(fSel).length === 0 && <div style={{ textAlign: 'center', fontWeight: 700, color: 'var(--al-texto2)', fontSize: 14 }}>Nada para este día todavía.</div>}
+            {delDia(fSel).map(p => <Tarjeta key={p.id} p={p} d={d} abrir={() => abrir(p.id)} arrastrable={false} onArrastre={() => {}} hoy={hoy} tactil={soloLectura ? undefined : tactil}/>)}
+            {agregarEn(fSel)}
+            {!soloLectura && nuevoEn !== fSel && (eligiendo
+              ? <button className="co-soltar co-soltar-on" onClick={() => ponerEnDia(eligiendo, fSel)}>Poner acá</button>
+              : <button className="co-soltar" onClick={() => { setNuevoEn(fSel); setTexto('') }} aria-label={`Agregar pieza el ${nombreDia(fSel)}`}><Plus size={14}/> Agregar</button>)}
+          </div>
+          {debajo}
+        </div>
+      ) : vista === 'semana' ? (
         <div className="co-semana">
           {dias.map((f, n) => {
             const piezas = delDia(f), esHoy = f === hoy
             return (
-              <div key={f} className="co-dia" {...zonaSoltar(f)} style={{ background: sobre === f ? 'var(--al-suave)' : esHoy ? 'rgba(98,107,145,.10)' : 'var(--al-bg)', borderColor: esHoy ? 'var(--al-acento)' : 'transparent' }}>
+              <div key={f} className="co-dia" data-soltar={f} {...zonaSoltar(f)} style={{ background: sobre === f || tactil.sobre === f ? 'var(--al-suave)' : esHoy ? 'rgba(98,107,145,.10)' : 'var(--al-bg)', borderColor: esHoy ? 'var(--al-acento)' : 'transparent' }}>
                 <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', padding: '2px 4px' }}>
                   <span className="co-mini-titulo" style={{ color: esHoy ? 'var(--al-acento)' : undefined }}>{esHoy ? 'Hoy' : DIAS[n]}</span>
                   <span className="al-f" style={{ fontSize: 22 }}>{deFecha(f).getDate()}</span>
                 </div>
-                {piezas.map(p => <Tarjeta key={p.id} p={p} d={d} abrir={() => abrir(p.id)} arrastrable={arrastrable} onArrastre={setArrastrando} hoy={hoy}/>)}
+                {piezas.map(p => <Tarjeta key={p.id} p={p} d={d} abrir={() => abrir(p.id)} arrastrable={arrastrable} onArrastre={setArrastrando} hoy={hoy} tactil={soloLectura ? undefined : tactil}/>)}
                 {agregarEn(f)}
                 {!soloLectura && nuevoEn !== f && (eligiendo
                   ? <button className="co-soltar co-soltar-on" onClick={() => ponerEnDia(eligiendo, f)}>Poner acá</button>
@@ -340,23 +386,29 @@ function Calendario({ d, visibles, hoy, soloLectura, eligiendo, setEligiendo, ab
         </div>
       )}
     </section>
-  )
+    {!semanaCelu && debajo}
+  </>)
 }
 
 // ───────────────────────── Ideas sin fecha
-function IdeasSinFecha({ piezas, d, soloLectura, eligiendo, setEligiendo, abrir, duplicar, nuevaPieza, ponerEnDia }: {
+function IdeasSinFecha({ piezas, d, soloLectura, eligiendo, setEligiendo, abrir, duplicar, nuevaPieza, ponerEnDia, tactil }: {
   piezas: PiezaContenido[]; d: DatosContenido; soloLectura: boolean; eligiendo: string | null; setEligiendo: (s: string | null) => void
   abrir: (id: string) => void; duplicar: (id: string) => void; nuevaPieza: (t: string, f: string | null) => string | null; ponerEnDia: (id: string, f: string | null) => void
+  tactil: Tactil
 }) {
   const [texto, setTexto] = useState('')
-  const [sobre, setSobre] = useState(false)
+  const [sobre, setSobre0] = useState(false)
+  const [dedo, setDedo] = useState(false) // pantalla táctil: cambia el texto de ayuda
+  useEffect(() => { const m = window.matchMedia('(pointer: coarse)'); const f = () => setDedo(m.matches); f(); m.addEventListener('change', f); return () => m.removeEventListener('change', f) }, [])
+  const sobreAca = sobre || tactil.sobre === 'banco'
+  const setSobre = setSobre0
   return (
-    <section className="al-tarjeta-g" aria-label="Ideas sin fecha" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}
+    <section className="al-tarjeta-g co-ideas-sec" aria-label="Ideas sin fecha" data-soltar="banco" style={{ display: 'flex', flexDirection: 'column', gap: 14, background: tactil.sobre === 'banco' ? 'var(--al-suave)' : undefined }}
       onDragOver={e => { e.preventDefault(); setSobre(true) }} onDragLeave={() => setSobre(false)}
       onDrop={e => { e.preventDefault(); setSobre(false); const id = e.dataTransfer.getData('text/plain'); if (id && d.items.some(i => i.id === id)) ponerEnDia(id, null) }}>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'baseline', justifyContent: 'space-between' }}>
         <h2 className="al-f" style={{ margin: 0, fontSize: 26 }}>Ideas sin fecha <span style={{ color: 'var(--al-acento)' }}>{piezas.length}</span></h2>
-        <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--al-texto2)' }}>{sobre ? 'Soltala acá para sacarle la fecha.' : 'Arrastralas a un día, o tocá «Elegir día». Duplicar sirve para reutilizar una idea que funcionó.'}</div>
+        <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--al-texto2)' }}>{sobreAca ? 'Soltala acá para sacarle la fecha.' : dedo ? 'Mantené apretada una y arrastrala a un día de arriba, o tocá «Elegir día».' : 'Arrastralas a un día, o tocá «Elegir día». Duplicar sirve para reutilizar una idea que funcionó.'}</div>
       </div>
       {!soloLectura && (
         <form onSubmit={e => { e.preventDefault(); if (nuevaPieza(texto, null)) toast('Idea guardada.'); setTexto('') }} style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -371,8 +423,9 @@ function IdeasSinFecha({ piezas, d, soloLectura, eligiendo, setEligiendo, abrir,
             const pil = d.pilares.find(x => x.id === p.pilar), c = pil ? colorPilar(pil.color) : null, on = eligiendo === p.id
             return (
               <div key={p.id} className="co-idea" style={{ borderColor: on ? 'var(--al-acento)' : 'transparent' }} draggable={!soloLectura}
-                onDragStart={ev => { ev.dataTransfer.effectAllowed = 'move'; try { ev.dataTransfer.setData('text/plain', p.id) } catch {} }}>
-                <button onClick={() => abrir(p.id)} style={{ border: 'none', background: 'transparent', padding: 0, textAlign: 'left', display: 'flex', gap: 8, alignItems: 'flex-start', color: 'var(--al-texto)', minHeight: 44, cursor: 'pointer' }}>
+                onDragStart={ev => { ev.dataTransfer.effectAllowed = 'move'; try { ev.dataTransfer.setData('text/plain', p.id) } catch {} }}
+                {...tactil.props(p.id, p.titulo, !soloLectura)}>
+                <button onClick={() => { if (tactil.recienSolto()) return; abrir(p.id) }} style={{ border: 'none', background: 'transparent', padding: 0, textAlign: 'left', display: 'flex', gap: 8, alignItems: 'flex-start', color: 'var(--al-texto)', minHeight: 44, cursor: 'pointer' }}>
                   <GripVertical size={17} style={{ flexShrink: 0, marginTop: 2, color: 'var(--al-texto2)' }} aria-hidden="true"/>
                   <span style={{ font: '900 14px/1.35 Nunito,sans-serif', overflowWrap: 'anywhere' }}>{p.titulo || 'Sin título'}</span>
                 </button>
@@ -752,6 +805,23 @@ const CSS = `
 .co-redondo:disabled{opacity:.4;cursor:default}
 .co-eligiendo{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:10px 14px;border-radius:18px;background:var(--al-suave);font:700 14px Nunito,sans-serif}
 .co-semana{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px}
+/* semana en el celu (diseño anterior): fila de días fija arriba + el día elegido */
+.co-celu{display:flex;flex-direction:column;gap:14px}
+.co-chips{position:sticky;top:0;z-index:6;display:flex;gap:5px;margin:0 -6px;padding:8px 6px;background:var(--al-tarjeta)}
+.co-chip{flex:1 1 0;min-width:0;min-height:62px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:6px 0;border-radius:15px;border:1.5px solid var(--al-borde);background:var(--al-bg);color:var(--al-texto);font:800 12px Nunito,sans-serif;cursor:pointer;transition:scale .12s ease,background .12s ease;-webkit-touch-callout:none}
+.co-chip-n{font:900 17px/1.1 Nunito,sans-serif}
+.co-chip-p{display:flex;gap:3px;height:5px}
+.co-chip-p i{width:5px;height:5px;border-radius:50%;background:currentColor;opacity:.7}
+.co-chip.hoy{border:2px solid var(--al-acento)}
+.co-chip[aria-pressed="true"]{background:var(--al-acento);color:var(--al-sobre-acento);border-color:var(--al-acento)}
+.co-chip.sobre{outline:3px dashed var(--al-acento);outline-offset:2px;scale:1.08}
+.co-dia-celu{display:flex;flex-direction:column;gap:10px;border-radius:20px;padding:4px 2px;transition:background .15s}
+.co-dia-cab{display:flex;flex-direction:column;align-items:center;padding:4px 0 2px}
+.co-dia-cab span{font:900 12px Nunito,sans-serif;letter-spacing:.16em;color:var(--al-texto2)}
+.co-dia-cab b{font-size:38px;line-height:1.05}
+.co-celu .co-ideas-sec{margin-top:6px;border-style:dashed;box-shadow:none;background:rgba(169,155,184,.12)}
+.co-tarjeta,.co-idea{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+@media(prefers-reduced-motion:reduce){.co-chip{transition:none}.co-chip.sobre{scale:none}}
 .co-dia{border:2px solid transparent;border-radius:22px;padding:10px;min-height:240px;display:flex;flex-direction:column;gap:8px;transition:background .15s}
 @media(max-width:900px){.co-semana{grid-template-columns:1fr}.co-dia{min-height:0}}
 .co-tarjeta{display:flex;flex-direction:column;gap:8px;width:100%;text-align:left;background:var(--al-tarjeta);border:1.5px solid transparent;border-radius:16px;padding:10px 11px;box-shadow:0 2px 8px rgba(39,52,74,.12);color:var(--al-texto);cursor:pointer;font-family:Nunito,sans-serif}
