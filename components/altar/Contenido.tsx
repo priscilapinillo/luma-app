@@ -396,7 +396,6 @@ function IdeasSinFecha({ piezas, d, soloLectura, eligiendo, setEligiendo, abrir,
   abrir: (id: string) => void; duplicar: (id: string) => void; nuevaPieza: (t: string, f: string | null) => string | null; ponerEnDia: (id: string, f: string | null) => void
   tactil: Tactil
 }) {
-  const [texto, setTexto] = useState('')
   const [sobre, setSobre0] = useState(false)
   const [dedo, setDedo] = useState(false) // pantalla táctil: cambia el texto de ayuda
   useEffect(() => { const m = window.matchMedia('(pointer: coarse)'); const f = () => setDedo(m.matches); f(); m.addEventListener('change', f); return () => m.removeEventListener('change', f) }, [])
@@ -408,14 +407,9 @@ function IdeasSinFecha({ piezas, d, soloLectura, eligiendo, setEligiendo, abrir,
       onDrop={e => { e.preventDefault(); setSobre(false); const id = e.dataTransfer.getData('text/plain'); if (id && d.items.some(i => i.id === id)) ponerEnDia(id, null) }}>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'baseline', justifyContent: 'space-between' }}>
         <h2 className="al-f" style={{ margin: 0, fontSize: 26 }}>Ideas sin fecha <span style={{ color: 'var(--al-acento)' }}>{piezas.length}</span></h2>
-        <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--al-texto2)' }}>{sobreAca ? 'Soltala acá para sacarle la fecha.' : dedo ? 'Mantené apretada una y arrastrala a un día de arriba, o tocá «Elegir día».' : 'Arrastralas a un día, o tocá «Elegir día». Duplicar sirve para reutilizar una idea que funcionó.'}</div>
+        <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--al-texto2)' }}>{sobreAca ? 'Soltala acá para sacarle la fecha.' : dedo ? 'Sin fecha todavía · mantené una apretada y arrastrala a un día' : 'Sin fecha todavía · arrastralas a un día'}</div>
       </div>
-      {!soloLectura && (
-        <form onSubmit={e => { e.preventDefault(); if (nuevaPieza(texto, null)) toast('Idea guardada.'); setTexto('') }} style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <input value={texto} maxLength={TOPES.titulo} onChange={e => setTexto(e.target.value)} placeholder="Anotá una idea…" aria-label="Nueva idea sin fecha" className="al-campo" style={{ flex: '1 1 260px' }}/>
-          <button className="al-boton al-boton-lleno" disabled={!texto.trim()}><Plus size={15}/> Guardar</button>
-        </form>
-      )}
+      {!soloLectura && <AgregarIdea onGuardar={t => nuevaPieza(t, null)}/>}
       {piezas.length === 0
         ? <div style={{ fontWeight: 700, color: 'var(--al-texto2)', fontSize: 14 }}>No tenés ideas sueltas. Cuando se te ocurra algo sin fecha, anotalo acá.</div>
         : <div className="co-ideas">
@@ -447,6 +441,33 @@ function IdeasSinFecha({ piezas, d, soloLectura, eligiendo, setEligiendo, abrir,
           })}
         </div>}
     </section>
+  )
+}
+
+// ───────────────────────── «+ Agregar idea»: botón que se convierte en caja de texto (como el «+ Agregar» de cada día)
+// QUÉ HACE: tocar → aparece la caja con el cursor adentro; Enter guarda y vuelve a ser botón; Esc o tocar afuera sin texto
+// la cierra; tocar afuera con texto, la guarda. CÓMO SE ROMPE: Enter + salir de la caja a la vez guardarían dos veces → la
+// referencia «guardando» deja guardar una sola vez por apertura; texto vacío o solo espacios → no guarda; texto larguísimo →
+// tope de caracteres; límite de piezas → nuevaPieza avisa y no se cierra la caja (no se pierde lo escrito).
+function AgregarIdea({ onGuardar }: { onGuardar: (t: string) => string | null }) {
+  const [abierto, setAbierto] = useState(false)
+  const [texto, setTexto] = useState('')
+  const guardando = useRef(false)
+  const guardar = () => {
+    if (guardando.current) return
+    const t = texto.trim()
+    if (!t) { setAbierto(false); return }
+    guardando.current = true
+    const ok = onGuardar(t)
+    guardando.current = false
+    if (ok) { toast('Idea guardada.'); setTexto(''); setAbierto(false) }
+  }
+  if (!abierto) return <button className="co-soltar co-agregar-idea" onClick={() => setAbierto(true)}><Plus size={15}/> Agregar idea</button>
+  return (
+    <form onSubmit={e => { e.preventDefault(); guardar() }}>
+      <input autoFocus value={texto} maxLength={TOPES.titulo} onChange={e => setTexto(e.target.value)} placeholder="Escribí tu idea y tocá Enter" aria-label="Nueva idea"
+        enterKeyHint="done" onKeyDown={e => { if (e.key === 'Escape') { setTexto(''); setAbierto(false) } }} onBlur={guardar} className="al-campo" style={{ width: '100%' }}/>
+    </form>
   )
 }
 
@@ -504,7 +525,6 @@ function Banco({ visibles, d, soloLectura, abrir, duplicar, nuevaPieza }: {
 }) {
   const [estado, setEstado] = useState<EstadoPieza | null>(null)
   const [q, setQ] = useState('')
-  const [texto, setTexto] = useState('')
   const lista = filtrarPiezas(visibles, { estado, texto: q })
   return (
     <section className="al-tarjeta-g" aria-label="Banco de ideas" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
@@ -519,12 +539,7 @@ function Banco({ visibles, d, soloLectura, abrir, duplicar, nuevaPieza }: {
           <input value={q} onChange={e => setQ(e.target.value)} placeholder="Buscar" aria-label="Buscar en el banco" className="al-campo" style={{ flex: 1, paddingLeft: 36 }}/>
         </label>
       </div>
-      {!soloLectura && (
-        <form onSubmit={e => { e.preventDefault(); if (nuevaPieza(texto, null)) toast('Idea guardada.'); setTexto('') }} style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <input value={texto} maxLength={TOPES.titulo} onChange={e => setTexto(e.target.value)} placeholder="Anotá una idea…" aria-label="Nueva idea" className="al-campo" style={{ flex: '1 1 260px' }}/>
-          <button className="al-boton al-boton-lleno" disabled={!texto.trim()}><Plus size={15}/> Guardar</button>
-        </form>
-      )}
+      {!soloLectura && <AgregarIdea onGuardar={t => nuevaPieza(t, null)}/>}
       {lista.length === 0
         ? <div style={{ fontWeight: 700, color: 'var(--al-texto2)', fontSize: 14 }}>{visibles.length ? 'Nada con ese filtro.' : 'Tu banco está vacío. Anotá la primera idea arriba.'}</div>
         : <div className="co-ideas">
@@ -839,6 +854,7 @@ const CSS = `
 .co-tarjeta[draggable="true"]{cursor:grab}
 .co-t-titulo{font-weight:900;font-size:13.5px;line-height:1.3;overflow-wrap:anywhere}
 .co-t-pie{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px;font-size:12px;font-weight:800;color:var(--al-texto2)}
+.co-soltar.co-agregar-idea{flex:none;width:100%;font-size:13.5px;min-height:48px}
 .co-soltar{flex:1;min-height:44px;display:flex;align-items:center;justify-content:center;gap:6px;border:2px dashed var(--al-borde);background:transparent;border-radius:14px;font:800 12.5px Nunito,sans-serif;color:var(--al-texto2);cursor:pointer}
 .co-soltar-on{border-color:var(--al-acento);background:var(--al-suave);color:var(--al-texto)}
 .co-mes{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}

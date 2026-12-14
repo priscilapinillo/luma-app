@@ -27,10 +27,13 @@ export function useArrastreTactil(onSoltar: (id: string, destino: string) => voi
     const el = document.elementFromPoint(x, y) as HTMLElement | null
     return el?.closest('[data-soltar]')?.getAttribute('data-soltar') ?? null
   }
-  // la pantalla se mueve sola cerca de los bordes
+  // la pantalla se mueve sola cerca de los bordes, PERO no si el dedo está sobre un lugar donde se puede soltar:
+  // la fila de días queda fija arriba (cerca del borde) y si la pantalla siguiera subiendo, la fila se iría de debajo del dedo
+  // y al soltar no caería en ningún día.
   const autoScroll = () => {
     const s = st.current, c = contenedor.current
     if (!s?.activo || !c) return
+    if (destinoEn(s.ultimo.x, s.ultimo.y)) { s.raf = requestAnimationFrame(autoScroll); return }
     const r = c.getBoundingClientRect(), y = s.ultimo.y
     const vel = y < r.top + 70 ? -Math.ceil((r.top + 70 - y) / 6) : y > r.bottom - 90 ? Math.ceil((y - (r.bottom - 90)) / 6) : 0
     if (vel) { c.scrollTop += vel; const d = destinoEn(s.ultimo.x, s.ultimo.y); s.destino = d; setSobre(d) }
