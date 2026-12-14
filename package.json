@@ -19,7 +19,8 @@
     "test:historia": "node --test lib/historiaArticulo.test.mjs",
     "test:membresia": "node --test lib/membresia.test.mjs lib/membresiaCobro.test.mjs lib/membresiaNovedad.test.mjs",
     "test:visitas": "node --test lib/visitas.test.mjs",
-    "test:horarios": "node --test lib/horarios.test.mjs"
+    "test:horarios": "node --test lib/horarios.test.mjs",
+    "test:telefono": "node --test lib/telefono.test.mjs"
   },
   "dependencies": {
     "@breezystack/lamejs": "1.2.7",

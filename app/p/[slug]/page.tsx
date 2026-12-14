@@ -6,6 +6,7 @@ import { createClient } from '@/lib/supabase'
 import { horaAMin, slotConflictsWithBlock } from '@/lib/datetime'
 import { ChevronLeft, ChevronRight, Check, Clock, Shield, ChevronDown, Music2, Camera, Mic, PlayCircle, FileDown, Link as LinkIcon } from 'lucide-react'
 import { toast } from '@/components/ToastProvider'
+import { revisarCelular } from '@/lib/telefono'
 import FondoPortada from '@/components/publica/FondoPortada'
 import { temaPublico, temaPagina, degradePie, degradeLateral, idYouTube, comoFuncionaValido, alfa } from '@/lib/plantillas'
 import { fotosValidas, medioValido, urlImagen } from '@/lib/galeria'
@@ -110,6 +111,8 @@ async function buscarOCrearPaciente(
 
 // cupón que la consultante aplicó (lo revisa y lo calcula siempre el servidor)
 let cuponDeReserva = ''
+// último motivo por el que el servidor no guardó la reserva, ya en palabras (lo muestra el formulario en vez de "Hubo un error")
+let errorDeReserva = ''
 function ponerCuponDeReserva(c: string) { cuponDeReserva = c }
 
 async function crearSesionYBooking(
@@ -138,9 +141,12 @@ async function crearSesionYBooking(
         ...(cuponDeReserva ? { cupon: cuponDeReserva } : {}),
       }),
     })
+    errorDeReserva = ''
     const r = await res.json().catch(() => ({ ok: false }))
     if (!r.ok || !r.sesion) {
       console.error('No se pudo crear la reserva:', r.motivo)
+      errorDeReserva = mensajeReserva(r.motivo, r.mensaje)
+      if (r.motivo === 'whatsapp' || r.motivo === 'nombre') { try { window.dispatchEvent(new CustomEvent('luma-dato-mal', { detail: r.motivo })) } catch {} }
       if (r.motivo === 'ocupado') {
         toast('Ese horario se acaba de ocupar. Elegí otro, por favor.', 'error')
         try { window.dispatchEvent(new CustomEvent('luma-dia-completo', { detail: '' })) } catch {} // refresca los horarios
@@ -163,7 +169,25 @@ async function crearSesionYBooking(
     return r.sesion as { id: string }
   } catch (e) {
     console.error('Error creando la reserva:', e)
+    errorDeReserva = 'No hay conexión. Revisá tu internet e intentá de nuevo: tus datos siguen acá.'
     return null
+  }
+}
+// Motivo del servidor → frase clara para la consultante. Los que no conoce quedan en el mensaje general.
+function mensajeReserva(motivo?: string, mensaje?: string): string {
+  switch (motivo) {
+    case 'whatsapp': return mensaje || 'Revisá tu WhatsApp: tiene que llevar el código de país. Ej: 5492236789012.'
+    case 'nombre': return 'Escribí tu nombre completo.'
+    case 'ocupado': return 'Ese horario se acaba de ocupar. Elegí otro, por favor.'
+    case 'fuera_de_horario': return 'Ese horario ya no está disponible. Elegí otro, por favor.'
+    case 'dia_completo': return 'Ese día se acaba de completar. Elegí otro día, por favor.'
+    case 'fecha_pasada': return 'Ese día ya pasó. Elegí otra fecha, por favor.'
+    case 'cupon': return mensaje || 'Este cupón ya no está disponible.'
+    case 'demasiadas': return 'Hiciste muchas reservas seguidas. Esperá un rato e intentá de nuevo.'
+    case 'servicio_invalido': return 'Este servicio ya no está disponible. Actualizá la página, por favor.'
+    case 'no_disponible': return 'Esta página no está tomando reservas en este momento.'
+    case 'datos_invalidos': return 'Falta algún dato de la reserva. Revisá el servicio, el día y el horario.'
+    default: return ''
   }
 }
 // ─── reserva con Mercado Pago ───────────────────────────────────────────────
@@ -329,6 +353,38 @@ export default function PaginaPublica({ params }: { params: Promise<{ slug: stri
   const reservaRef = useRef<HTMLDivElement>(null)
   const horariosRef = useRef<HTMLDivElement>(null)
   const formularioRef = useRef<HTMLDivElement>(null)
+  // AVISO DEL WHATSAPP. QUÉ HACE: revisa el número con la misma regla del servidor (lib/telefono) y, si está mal,
+  // dice exactamente qué falta debajo del campo. Aparece al salir del campo o al tocar reservar, nunca mientras escribe
+  // por primera vez; cuando ya apareció, se actualiza al escribir y se va apenas el número queda bien.
+  // CÓMO SE ROMPE Y CÓMO SE EVITA: número sin código de país, con 0 o con 15 → mensaje con el ejemplo · letras → "solo
+  // números" · tocar reservar con el número mal (1 o 100 veces) → no se llama al servidor, el foco va al campo y el
+  // lector de pantalla lee el aviso (role=alert) · el servidor lo rechaza igual (otra versión de la página abierta) →
+  // el mismo aviso vuelve por el evento luma-dato-mal · sin internet → mensaje de conexión, los datos no se borran ·
+  // tema claro u oscuro → el aviso usa el rojo suave de los errores de la página · número largo pegado → se corta solo.
+  const celularRef = useRef<HTMLInputElement>(null)
+  const nombreRef = useRef<HTMLInputElement>(null)
+  const [verAvisoCel, setVerAvisoCel] = useState(false)
+  const [verAvisoNombre, setVerAvisoNombre] = useState(false)
+  const revCel = revisarCelular(form.whatsapp)
+  const avisoCel = verAvisoCel && !revCel.ok ? revCel.mensaje : ''
+  const avisoNombre = verAvisoNombre && form.nombre.trim().length < 2 ? 'Escribí tu nombre completo.' : ''
+  // lleva el campo al centro de la pantalla (la barra fija de arriba lo tapaba) y le pone el foco
+  function mostrarCampo(el: HTMLInputElement | null) {
+    if (!el) return
+    const suave = !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    el.scrollIntoView({ block: 'center', behavior: suave ? 'smooth' : 'auto' })
+    el.focus({ preventScroll: true })
+  }
+  function datosBien(): boolean {
+    if (form.nombre.trim().length < 2) { setVerAvisoNombre(true); mostrarCampo(nombreRef.current); return false }
+    if (!revCel.ok) { setVerAvisoCel(true); mostrarCampo(celularRef.current); return false }
+    return true
+  }
+  useEffect(() => {
+    const f = (e: Event) => { const d = (e as CustomEvent).detail; if (d === 'whatsapp') { setVerAvisoCel(true); mostrarCampo(celularRef.current) } else if (d === 'nombre') { setVerAvisoNombre(true); mostrarCampo(nombreRef.current) } }
+    window.addEventListener('luma-dato-mal', f)
+    return () => window.removeEventListener('luma-dato-mal', f)
+  }, [])
 
   // ── efectos ──────────────────────────────────────────────────────────────
 
@@ -564,6 +620,7 @@ export default function PaginaPublica({ params }: { params: Promise<{ slug: stri
   // PAGO LIBRE (sin cobro)
   async function confirmarReservaLibre() {
     if (!terapeuta || !servicioSel || !fechaSel || !horaSel || !form.nombre || !form.whatsapp) return
+    if (!datosBien()) return
     setEnviando(true)
     setErrorMsg('')
     try {
@@ -576,7 +633,7 @@ export default function PaginaPublica({ params }: { params: Promise<{ slug: stri
         metodoPago: 'libre',
       })
       if (sesion) setEnviado(true)
-      else setErrorMsg('Hubo un error al confirmar. Intentá de nuevo.')
+      else setErrorMsg(errorDeReserva || 'Hubo un error al confirmar. Intentá de nuevo.')
     } catch (e) {
       console.error(e)
       setErrorMsg('Hubo un error al confirmar. Intentá de nuevo.')
@@ -591,6 +648,7 @@ export default function PaginaPublica({ params }: { params: Promise<{ slug: stri
       setErrorMsg('Para reservar, elegí el servicio, el día y el horario, y completá tu nombre y WhatsApp.')
       return
     }
+    if (!datosBien()) return
     setEnviandoTransferencia(true)
     setErrorMsg('')
     try {
@@ -603,7 +661,7 @@ export default function PaginaPublica({ params }: { params: Promise<{ slug: stri
         metodoPago: 'transferencia',
       })
       if (sesion) setEnviado(true)
-      else setErrorMsg('Hubo un error al confirmar. Intentá de nuevo.')
+      else setErrorMsg(errorDeReserva || 'Hubo un error al confirmar. Intentá de nuevo.')
     } catch (e) {
       console.error(e)
       setErrorMsg('Hubo un error al confirmar. Intentá de nuevo.')
@@ -619,6 +677,7 @@ export default function PaginaPublica({ params }: { params: Promise<{ slug: stri
       setErrorMsg('Para reservar, elegí el servicio, el día y el horario, y completá tu nombre y WhatsApp.')
       return
     }
+    if (!datosBien()) return
     setEnviandoUSD(true)
     setErrorMsg('')
     try {
@@ -631,7 +690,7 @@ export default function PaginaPublica({ params }: { params: Promise<{ slug: stri
         metodoPago: 'usd',
       })
       if (sesion) setEnviado(true)
-      else if (!errorMsg) setErrorMsg('No se pudo reservar. Revisá tu conexión e intentá de nuevo.')
+      else setErrorMsg(errorDeReserva || 'No se pudo reservar. Revisá tu conexión e intentá de nuevo.')
     } catch (e) {
       console.error(e)
       setErrorMsg('No se pudo reservar. Revisá tu conexión e intentá de nuevo.')
@@ -664,6 +723,7 @@ export default function PaginaPublica({ params }: { params: Promise<{ slug: stri
 
   async function prepararMP() {
     if (!terapeuta || !servicioSel || !fechaSel || !horaSel || !form.nombre || !form.whatsapp) return
+    if (!datosBien()) return
     if (preparandoMP) return
     setPreparandoMP(true)
     setMpError('')
@@ -696,7 +756,7 @@ export default function PaginaPublica({ params }: { params: Promise<{ slug: stri
           metodoPago: 'mercadopago',
           id: reservaId,
         })
-        if (!sesion) { setMpError('No pudimos guardar tu turno. Intentá de nuevo en unos minutos.'); return }
+        if (!sesion) { setMpError(errorDeReserva || 'No pudimos guardar tu turno. Intentá de nuevo en unos minutos.'); return }
         guardarReservaMP({ clave, id: reservaId, creada: Date.now(), servicioId: servicioSel.id, servicioNombre: servicioSel.nombre, fecha: fechaSel, hora: horaSel })
       }
 
@@ -1127,12 +1187,19 @@ export default function PaginaPublica({ params }: { params: Promise<{ slug: stri
 
             <div className="field">
               <label>Nombre completo</label>
-              <input placeholder="Ej: María López" value={form.nombre} onChange={e => setForm({...form,nombre:e.target.value})}/>
+              <input ref={nombreRef} id="rs-nombre" autoComplete="name" maxLength={80} placeholder="Ej: María López" value={form.nombre}
+                onChange={e => setForm({...form,nombre:e.target.value})} onBlur={() => { if (form.nombre) setVerAvisoNombre(true) }}
+                aria-invalid={!!avisoNombre} aria-describedby={avisoNombre ? 'rs-nombre-aviso' : undefined} className={avisoNombre ? 'campo-mal' : ''}/>
+              {avisoNombre && <div id="rs-nombre-aviso" className="campo-aviso" role="alert">{avisoNombre}</div>}
             </div>
             <div className="field">
-              <label>WhatsApp</label>
-              <input placeholder="Ej: 5492236789012" value={form.whatsapp} onChange={e => setForm({...form,whatsapp:e.target.value})}/>
-              <div className="field-hint">Incluí el código de país sin el + · Ej: 5492236789012 (Argentina)</div>
+              <label htmlFor="rs-cel">WhatsApp</label>
+              <input ref={celularRef} id="rs-cel" type="tel" inputMode="tel" autoComplete="tel" maxLength={30} placeholder="Ej: 5492236789012" value={form.whatsapp}
+                onChange={e => setForm({...form,whatsapp:e.target.value})} onBlur={() => { if (form.whatsapp.trim()) setVerAvisoCel(true) }}
+                aria-invalid={!!avisoCel} aria-describedby={avisoCel ? 'rs-cel-aviso' : 'rs-cel-ayuda'} className={avisoCel ? 'campo-mal' : ''}/>
+              {avisoCel
+                ? <div id="rs-cel-aviso" className="campo-aviso" role="alert">{avisoCel}</div>
+                : <div id="rs-cel-ayuda" className="field-hint">Con código de país, sin + ni 0 ni 15 · Ej: 5492236789012 (Argentina)</div>}
             </div>
             <div className="field">
               <label>¿Qué querés trabajar? (opcional)</label>
@@ -1740,6 +1807,8 @@ export default function PaginaPublica({ params }: { params: Promise<{ slug: stri
         .field input:focus,.field textarea:focus{border-color:var(--primary-dim)}
         .field textarea{min-height:90px;resize:none;font-size:14px}
         .field-hint{font-size:11px;color:var(--text-dim);font-family:var(--font-subtitle)}
+        .campo-mal{border-color:#F87171 !important;box-shadow:0 0 0 1px rgba(248,113,113,.45)}
+        .campo-aviso{font-size:12px;line-height:1.4;color:#F87171;font-family:var(--font-subtitle);overflow-wrap:anywhere}
         .resumen{background:var(--card-bg);border:0.5px solid var(--border);border-radius:14px;padding:18px;margin-bottom:20px}
         .resumen-row{display:flex;justify-content:space-between;font-size:13px;margin-bottom:8px;font-family:var(--font-subtitle)}
         .resumen-row:last-child{margin-bottom:0;padding-top:10px;border-top:0.5px solid var(--border);font-size:16px}

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/planLuma'
 import { revisarCupon, precioConDescuento, huellaDe, demasiadosIntentos, mensajeCupon, normalizarCodigo } from '@/lib/cupones'
+import { revisarCelular } from '@/lib/telefono'
 
 // La compradora escribe un código (o llega con ?cupon=): se muestra el precio con descuento. NO reserva nada.
 // La terapeuta sale SIEMPRE del curso o del servicio (nunca de lo que mande el navegador).
@@ -39,8 +40,9 @@ export async function POST(req: NextRequest) {
         if (p) quien = 'p:' + p.id
       }
     } else if (tipo === 'sesion') {
-      const w = String(b.whatsapp || '').replace(/\D/g, '')
-      if (w.length >= 6) quien = 'w:' + w
+      // mismo número limpio que guarda la reserva (si no, el "un uso por persona" no la reconocería)
+      const w = revisarCelular(b.whatsapp)
+      if (w.ok) quien = 'w:' + w.numero
     }
     const r = await revisarCupon(codigo, { tipo, id, terapeutaId }, quien)
     if (!r.ok) return NextResponse.json({ ok: false, mensaje: r.mensaje })

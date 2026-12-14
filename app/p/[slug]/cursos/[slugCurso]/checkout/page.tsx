@@ -7,6 +7,7 @@ import { temaPagina } from '@/lib/plantillas'
 import { useParams, useRouter } from 'next/navigation'
 import { Check, Shield } from 'lucide-react'
 import { tieneAccesoCurso } from '@/lib/acceso'
+import { revisarCelular } from '@/lib/telefono'
 
 type Terapeuta = {
   user_id: string; nombre_profesional: string; template?: string; template_modo?: string | null
@@ -330,6 +331,8 @@ export default function CheckoutCursoPage() {
     : `Se cobra $${precioFinal.toLocaleString('es-AR')} por ${periodo}`
 
   async function autenticarAlumna(): Promise<string | null> {
+    const cel = revisarCelular(celular)
+    if (celular.trim() && !cel.ok) { setErrorMsg(cel.mensaje); return null }
     if (sesionAlumna) return sesionAlumna.userId
     const supabase = createClient()
     const { data: signUpData, error: signUpError } = await supabase.auth.signUp({
@@ -374,7 +377,7 @@ export default function CheckoutCursoPage() {
       nombre: partes[0],
       apellido: partes.slice(1).join(' ') || '',
       auth_user_id: userId,
-      celular: celular.trim() || null,
+      celular: (() => { const c = revisarCelular(celular); return c.ok ? c.numero : null })(),
     }).select('id').single()
     if (error) { console.error('Error creando persona:', error); return null }
     return nueva?.id || null
@@ -956,7 +959,9 @@ export default function CheckoutCursoPage() {
             {curso.modalidad === 'suscripcion' && (
               <div className="field">
                 <label>WhatsApp</label>
-                <input type="tel" value={celular} onChange={e => setCelular(e.target.value)} placeholder="Ej: 2236789012 (sin 0 ni 15)"/>
+                <input type="tel" inputMode="tel" autoComplete="tel" maxLength={30} value={celular} onChange={e => setCelular(e.target.value)} placeholder="Ej: 5492236789012"
+                  aria-invalid={!!celular.trim() && !revisarCelular(celular).ok}/>
+                {celular.trim().length > 5 && (() => { const c = revisarCelular(celular); return c.ok ? null : <div className="field-hint" role="alert" style={{color:'#F87171'}}>{c.mensaje}</div> })()}
                 <div className="field-hint">{esMembresia ? 'Lo usamos para avisarte cuando se acerque el vencimiento.' : 'Este curso es de suscripción mensual — lo usamos para avisarte cuando se acerque el vencimiento.'}</div>
               </div>
             )}

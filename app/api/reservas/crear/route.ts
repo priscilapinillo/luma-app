@@ -4,6 +4,7 @@ import { createClient } from '@supabase/supabase-js'
 import { calcularAcceso, pareceDesactualizado } from '@/lib/acceso'
 import { enviarAviso } from '@/lib/push'
 import { entraEnHorario, minDe, type Franja } from '@/lib/horarios'
+import { revisarCelular } from '@/lib/telefono'
 
 // Reserva desde la página pública. Antes el navegador escribía directo en la base (pacientes y turnos),
 // y para eso la base dejaba que CUALQUIERA leyera todos los pacientes y turnos de todas las terapeutas.
@@ -46,14 +47,19 @@ export async function POST(req: NextRequest) {
     const fecha = String(b.fecha || '')
     const hora = String(b.hora || '')
     const nombre = String(b.nombre || '').trim().slice(0, 80)
-    const whatsapp = String(b.whatsapp || '').replace(/[^\d+]/g, '').slice(0, 20)
+    // el WhatsApp se revisa con la misma regla que usa la página; si está mal se devuelve el motivo exacto
+    // (antes caía en "datos_invalidos" y la consultante veía "Hubo un error" sin saber que era el número)
+    const cel = revisarCelular(b.whatsapp)
+    const whatsapp = cel.ok ? cel.numero : ''
     const mensaje = String(b.mensaje || '').slice(0, 1000)
     const metodoPago = ['libre', 'transferencia', 'mercadopago', 'usd'].includes(b.metodoPago) ? b.metodoPago : null
     const id = b.id ? String(b.id) : null
     const codigoCupon = normalizarCodigo(b.cupon)
 
+    if (!cel.ok) return NextResponse.json({ ok: false, motivo: 'whatsapp', mensaje: cel.mensaje }, { status: 400 })
+    if (nombre.length < 2) return NextResponse.json({ ok: false, motivo: 'nombre' }, { status: 400 })
     if (!UUID.test(therapistId) || !UUID.test(serviceId) || !/^\d{4}-\d{2}-\d{2}$/.test(fecha) || !/^\d{2}:\d{2}$/.test(hora)
-      || nombre.length < 2 || whatsapp.replace(/\D/g, '').length < 6 || !metodoPago || (id && !UUID.test(id)) || (metodoPago === 'mercadopago' && !id)) {
+      || !metodoPago || (id && !UUID.test(id)) || (metodoPago === 'mercadopago' && !id)) {
       return NextResponse.json({ ok: false, motivo: 'datos_invalidos' }, { status: 400 })
     }
 
