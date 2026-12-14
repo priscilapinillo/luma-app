@@ -54,7 +54,8 @@ export function EstilosAltar() {
     .al-crear{display:flex;align-items:center;gap:8px;height:48px;padding:0 22px;border-radius:999px;border:none;background:var(--al-acento);color:var(--al-sobre-acento);font:900 16px Nunito,sans-serif;cursor:pointer;box-shadow:0 6px 16px rgba(39,52,74,.22)}
     .al-crear:disabled{opacity:.6;cursor:default}
     .al-menu-crear{right:0}
-    @media(max-width:640px){.al-menu-crear{right:auto;left:0;transform-origin:top left}.al-sel-item{padding:0 14px;font-size:13.5px}}
+    /* el botón Crear está a la derecha: el menú se abre hacia la izquierda (nunca se sale por el borde; ancho máx. pantalla − 36 px) */
+    @media(max-width:640px){.al-sel-item{padding:0 14px;font-size:13.5px}}
     .al-tarjeta-g{background:var(--al-tarjeta);border:1.5px solid var(--al-borde);border-radius:28px;padding:26px 30px;box-shadow:0 10px 30px rgba(39,52,74,.07)}
     @media(max-width:900px){.al-tarjeta-g{padding:20px 16px;border-radius:24px}}
     .al-pastilla{display:inline-flex;align-items:center;gap:6px;font:900 11.5px Nunito,sans-serif;padding:3px 9px;border-radius:999px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
