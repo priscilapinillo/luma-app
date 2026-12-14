@@ -1,6 +1,7 @@
 'use client'
 
 import { toast } from '@/components/ToastProvider'
+import { finDe, minDe } from '@/lib/horarios'
 import { calcularAcceso, pareceDesactualizado, estadoPlan, type TipoEstado } from '@/lib/acceso'
 import { verificarPlanEnVivo } from '@/lib/verificarPlan'
 import { cartelPlan } from '@/lib/textoPlan'
@@ -398,8 +399,10 @@ metodo_pago: s.metodo_pago || 'mercadopago',
     const turnosHoyList = turnos.filter(t => t.fecha === formatDate(hoy)).sort((a, b) => horaAMin(a.hora) - horaAMin(b.hora))
     const durMin = servicios.length > 0 ? Math.round(servicios.reduce((a, s) => a + (s.duracion_estimada || 60), 0) / servicios.length) : 60
     for (const franja of franjasHoy) {
-      const finDisp = horaAMin(franja.hora_fin)
-      let cursor = horaAMin(franja.hora_inicio)
+      // misma lógica que la página pública: 00:00 al final = medianoche; franjas rotas o invertidas se saltean
+      const finDisp = finDe(franja.hora_fin), iniDisp = minDe(franja.hora_inicio)
+      if (finDisp === null || iniDisp === null || finDisp <= iniDisp) continue
+      let cursor = iniDisp
       for (const turno of turnosHoyList) {
         const ini = horaAMin(turno.hora)
         const fin = ini + turno.duracion
