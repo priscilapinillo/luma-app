@@ -20,7 +20,7 @@ export async function POST(req: NextRequest) {
       process.env.SUPABASE_SERVICE_ROLE_KEY!
     )
     if (body?.reservaId) return await preferenciaReserva(req, body, supabase)
-    return await preferenciaLegacy(body, supabase)
+    return await preferenciaLegacy(body, supabase, req.headers.get('origin') || new URL(req.url).origin)
   } catch (err) {
     console.error('Error MP:', err)
     return NextResponse.json({ error: 'Error interno', motivo: 'error_interno' }, { status: 500 })
@@ -130,7 +130,7 @@ async function preferenciaReserva(req: NextRequest, body: any, supabase: any) {
 
 // ─── Cursos ──────────────────────────────────────────────────────────────────
 // El precio se toma de la base (curso de la inscripción), nunca del navegador.
-async function preferenciaLegacy(body: any, supabase: any) {
+async function preferenciaLegacy(body: any, supabase: any, origin: string) {
   const { servicioNombre, monto, therapistId, successUrl, failureUrl, externalReference } = body
 
   const { data: perfil } = await supabase
@@ -145,6 +145,7 @@ async function preferenciaLegacy(body: any, supabase: any) {
 
   let titulo = servicioNombre
   let precio = Number(monto)
+  let esCurso = false // solo si es una inscripción real se pide el aviso de Mercado Pago (webhook-curso)
   if (externalReference && UUID.test(String(externalReference))) {
     const { data: insc } = await supabase
       .from('enrollments').select('course_id, terapeuta_id, estado, precio_acordado, precio_acordado_usd')
@@ -158,6 +159,7 @@ async function preferenciaLegacy(body: any, supabase: any) {
         return NextResponse.json({ error: 'Curso inválido' }, { status: 400 })
       }
       titulo = curso.titulo
+      esCurso = true
       // con cupón: se cobra el precio acordado (lo calculó el servidor al inscribirse)
       const acordado = Number((insc as any).precio_acordado)
       precio = acordado > 0 ? acordado : Number(curso.precio)
@@ -190,6 +192,8 @@ async function preferenciaLegacy(body: any, supabase: any) {
       },
       auto_return: 'approved',
       ...(externalReference ? { external_reference: String(externalReference) } : {}),
+      // aviso por detrás: confirma el pago aunque la alumna cierre la pestaña antes de volver (solo en https: Mercado Pago no avisa a localhost)
+      ...(esCurso && origin.startsWith('https://') ? { notification_url: `${origin}/api/mp/webhook-curso?enrollment_id=${encodeURIComponent(String(externalReference))}` } : {}),
       binary_mode: true,
     }),
   })

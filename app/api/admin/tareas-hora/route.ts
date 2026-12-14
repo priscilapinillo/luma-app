@@ -62,6 +62,11 @@ export async function POST(req: NextRequest) {
   // ── 1b) pagos únicos (un mes, anual, diferencia) que Mercado Pago aprobó pero el aviso no llegó
   try {
     if (quedaTiempo(6500)) resultado.pagosUnicosAplicados = await revisarIntentosPendientes(inicio + 7000)
+    // cursos pagados con Mercado Pago que no se confirmaron (cerró la pestaña, no llegó el aviso o se acreditó después)
+    if (quedaTiempo(6800)) {
+      try { const { revisarCursosPendientes } = await import('@/lib/pagoCurso'); resultado.cursosHabilitados = await revisarCursosPendientes(inicio + 7200) }
+      catch (e) { console.error('tareas-hora: cursos pendientes', e) }
+    }
   } catch (e) { console.error('tareas-hora: pagos únicos', e) }
 
   // ── 1c) promo: reintentar volver al precio normal, subir el precio de links viejos al vencer, avisar antes del 2.º cobro
