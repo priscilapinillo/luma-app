@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState, useContext, useRef, useSyncExternalStore } from 'react'
+import { useDentroDePantalla } from '@/components/useDentroDePantalla'
 import { createClient } from '@/lib/supabase'
 import { Plus, BookOpen, Edit2, Download, Pause, Tag } from 'lucide-react'
 import { useRouter } from 'next/navigation'
@@ -29,6 +30,7 @@ export default function CoursesPage() {
   const { pausa } = useContext(PlanCursos)
   const [menu, setMenu] = useState(false)
   const menuRef = useRef<HTMLDivElement | null>(null)
+  const listaMenu = useDentroDePantalla(menu, menuRef) // la lista se abre hacia el lado donde entra
   // pestañas Cursos / Membresías: se recuerda la última (y ?ver=membresias abre esa)
   const guardada = useSyncExternalStore(() => () => {}, () => {
     try { return new URLSearchParams(location.search).get('ver') === 'membresias' || localStorage.getItem('luma-cursos-vista') === 'membresias' ? 'membresias' : 'cursos' } catch { return 'cursos' }
@@ -140,7 +142,7 @@ export default function CoursesPage() {
                 <Plus size={14}/> Nuevo
               </button>
               {menu && (
-                <div role="menu" className="luma-desplegable nuevo-menu">
+                <div ref={listaMenu} role="menu" className="luma-desplegable nuevo-menu">
                   <div className="nuevo-menu-titulo">¿Qué querés vender?</div>
                   <button role="menuitem" className="nuevo-op" onClick={() => { setMenu(false); router.push('/courses/new') }}>
                     <span className="nuevo-ico"><BookOpen size={18}/></span>

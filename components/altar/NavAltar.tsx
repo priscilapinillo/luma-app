@@ -12,6 +12,7 @@
 // · Plan Básico en algo Premium → ítem visible con candado y link a Premium (la base también lo bloquea).
 // · Menú abierto y toca afuera / Escape → se cierra.                          · Pantalla chica → el menú se abre hacia adentro de la pantalla.
 // · Teclado: botones reales, aria-expanded, Escape devuelve el foco al botón.  · Áreas táctiles de 44 px como mínimo.
+import { useDentroDePantalla } from '@/components/useDentroDePantalla'
 import { useContext, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -54,7 +55,6 @@ export function EstilosAltar() {
     .al-crear{display:flex;align-items:center;gap:8px;height:48px;padding:0 22px;border-radius:999px;border:none;background:var(--al-acento);color:var(--al-sobre-acento);font:900 16px Nunito,sans-serif;cursor:pointer;box-shadow:0 6px 16px rgba(39,52,74,.22)}
     .al-crear:disabled{opacity:.6;cursor:default}
     .al-menu-crear{right:0}
-    /* el botón Crear está a la derecha: el menú se abre hacia la izquierda (nunca se sale por el borde; ancho máx. pantalla − 36 px) */
     @media(max-width:640px){.al-sel-item{padding:0 14px;font-size:13.5px}}
     .al-tarjeta-g{background:var(--al-tarjeta);border:1.5px solid var(--al-borde);border-radius:28px;padding:26px 30px;box-shadow:0 10px 30px rgba(39,52,74,.07)}
     @media(max-width:900px){.al-tarjeta-g{padding:20px 16px;border-radius:24px}}
@@ -137,6 +137,7 @@ export function MenuCrear() {
   const [abierto, setAbierto] = useState(false)
   const caja = useRef<HTMLDivElement | null>(null)
   const boton = useRef<HTMLButtonElement | null>(null)
+  const lista = useDentroDePantalla(abierto, caja) // se abre hacia el lado donde hay lugar
   useEffect(() => {
     if (!abierto) return
     const fuera = (e: PointerEvent) => { if (!caja.current?.contains(e.target as Node)) setAbierto(false) }
@@ -162,7 +163,7 @@ export function MenuCrear() {
         <Plus size={18}/> {c.creando ? 'Creando…' : 'Crear'} <ChevronDown size={16} style={{ rotate: abierto ? '180deg' : '0deg', transition: 'rotate .15s' }}/>
       </button>
       {abierto && (
-        <div className="luma-desplegable al-menu-crear" role="menu" style={{ position: 'absolute', top: 56, zIndex: 30, width: 'min(340px, calc(100vw - 36px))', background: 'var(--al-tarjeta)', border: '1px solid var(--al-borde)', borderRadius: 22, padding: 8, boxShadow: '0 18px 40px rgba(39,52,74,.22)' }}>
+        <div ref={lista} className="luma-desplegable al-menu-crear" role="menu" style={{ position: 'absolute', top: 56, zIndex: 30, width: 'min(340px, calc(100vw - 36px))', background: 'var(--al-tarjeta)', border: '1px solid var(--al-borde)', borderRadius: 22, padding: 8, boxShadow: '0 18px 40px rgba(39,52,74,.22)' }}>
           {item(NotebookPen, '#E2EDE4', '#284633', 'Curso', 'Lo planificás de la idea a la ejecución', c.crearCurso, !c.premium)}
           {ESTRATEGIA_LISTA && item(Compass, '#DFE5F2', '#27344A', 'Estrategia', 'Tu camino guiado de contenido, en 7 pasos', c.abrirEstrategia, !c.premium)}
           {item(CalendarDays, 'var(--al-suave)', 'var(--al-acento)', 'Contenido', 'Calendario, banco de ideas y ganchos', c.abrirContenido)}

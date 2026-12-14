@@ -1,6 +1,7 @@
 'use client'
 // Una pizarra del Altar (libre, planner o banco): barra de arriba con ←, nombre, estado del guardado y deshacer/rehacer.
 import { useContext, useEffect, useRef, useState } from 'react'
+import { useDentroDePantalla } from '@/components/useDentroDePantalla'
 import Link from 'next/link'
 import { useParams, useRouter } from 'next/navigation'
 import { ArrowLeft, Undo2, Redo2, Check, CloudOff, Loader2, AlertCircle, MoreHorizontal, LayoutGrid, List, Trash2, Lock, Sparkles, Pencil } from 'lucide-react'
@@ -71,6 +72,7 @@ function Editor({ fila, nivel, lecturaInicial, otraNombre, onUsarEsta, onPapeler
   const [editNombre, setEditNombre] = useState(false)
   const [nombreTmp, setNombreTmp] = useState(g.nombre)
   const menuRef = useRef<HTMLDivElement | null>(null)
+  const listaMenu = useDentroDePantalla(menu, menuRef) // la lista se abre hacia el lado donde entra
 
   useEffect(() => { if (lecturaInicial) g.setSoloLectura(true) }, [lecturaInicial])
   // Contenido: la primera vez que se abre, trae las ideas de los Bancos de ideas que ya tenía (sin borrar los originales)
@@ -173,7 +175,7 @@ function Editor({ fila, nivel, lecturaInicial, otraNombre, onUsarEsta, onPapeler
         <div ref={menuRef} style={{ position: 'relative' }}>
           <button className="al-ico" onClick={() => setMenu(m => !m)} aria-label="Más opciones" aria-expanded={menu}><MoreHorizontal size={19}/></button>
           {menu && (
-            <div className="luma-desplegable" role="menu" style={{ position: 'absolute', right: 0, top: 44, width: 230, background: 'var(--al-tarjeta)', border: '1px solid var(--al-borde)', borderRadius: 16, padding: 6, boxShadow: '0 16px 36px rgba(39,52,74,.2)' }}>
+            <div ref={listaMenu} className="luma-desplegable" role="menu" style={{ position: 'absolute', right: 0, top: 44, width: 230, maxWidth: 'calc(100vw - 24px)', background: 'var(--al-tarjeta)', border: '1px solid var(--al-borde)', borderRadius: 16, padding: 6, boxShadow: '0 16px 36px rgba(39,52,74,.2)' }}>
               {fila.plantilla === 'libre' && !soloLectura && <>
                 <div style={{ fontSize: 10.5, fontWeight: 900, letterSpacing: '.12em', color: 'var(--al-texto2)', padding: '6px 10px 4px' }}>FONDO</div>
                 {[['puntitos', 'Con puntitos'], ['liso', 'Liso']].map(([f, n]) => (
