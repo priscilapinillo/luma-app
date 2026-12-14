@@ -1,7 +1,7 @@
 'use client'
 
-import React, { useEffect, useState, useMemo, useRef } from 'react'
-import { ChevronLeft, ChevronRight, X, Move, Lock, XCircle, Settings, Info } from 'lucide-react'
+import React, { useEffect, useState, useMemo } from 'react'
+import { ChevronLeft, ChevronRight, X, Move, Lock, BarChart2, XCircle, Settings } from 'lucide-react'
 import { createClient } from '@/lib/supabase'
 import {
   horaAMin,
@@ -12,7 +12,6 @@ import {
 import { toast } from '@/components/ToastProvider'
 
 const HORAS = Array.from({length: 17}, (_, i) => i + 7)
-const ALTO = 76 // alto de cada hora en la grilla de semana (px); tiene que coincidir con --alto del CSS
 const DIAS_SEMANA = ['Dom','Lun','Mar','Mié','Jue','Vie','Sáb']
 const DIAS_COMPLETO = ['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado']
 const MESES = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre']
@@ -86,6 +85,7 @@ export default function AgendaPage() {
   const [guardandoDisp, setGuardandoDisp] = useState(false)
   const [dispLocal, setDispLocal] = useState<Disponibilidad[]>(DISPONIBILIDAD_DEFAULT)
   const [arrastrando, setArrastrando] = useState<string | null>(null)
+  const [isMobile, setIsMobile] = useState(false)
 
   const [formBloqueo, setFormBloqueo] = useState({
     titulo: '', fecha_inicio: '', hora_inicio: '09:00',
@@ -94,6 +94,12 @@ export default function AgendaPage() {
 
   useEffect(() => { cargarDatos() }, [])
 
+  useEffect(() => {
+    const check = () => setIsMobile(window.innerWidth < 768)
+    check()
+    window.addEventListener('resize', check)
+    return () => window.removeEventListener('resize', check)
+  }, [])
 
   async function cargarDatos() {
     try {
@@ -336,22 +342,6 @@ export default function AgendaPage() {
 
   const maxCarga = Math.max(...cargaSemanal.map(d => d.count), 1)
   const cancelados = turnos.filter(t => t.estado_sesion === 'cancelada')
-  // Al abrir la semana (o cambiar de semana): baja hasta el primer turno o el inicio del horario, y en el celu se ubica en hoy.
-  const semRef = useRef<HTMLDivElement>(null)
-  const claveSemana = diasSemana.length ? formatDate(diasSemana[0]) : ''
-  useEffect(() => {
-    const el = semRef.current
-    if (!el || loading || vista !== 'semana' || vistaTab !== 'calendario') return
-    const horasTurnos = diasSemana.flatMap(d => turnosDelDia(d)).map(t => parseInt(t.hora) || 24)
-    const horasDisp = disponibilidad.filter(d => d.activo).map(d => parseInt(d.hora_inicio) || 24)
-    const primera = Math.min(9, ...horasTurnos, ...horasDisp)
-    el.scrollTop = Math.max(0, (primera - HORAS[0]) * ALTO - 8)
-    const idxHoy = diasSemana.findIndex(d => formatDate(d) === formatDate(new Date()))
-    const cab = el.querySelector<HTMLElement>('.ag-dh')
-    el.scrollLeft = idxHoy > 0 && cab ? idxHoy * cab.offsetWidth : 0
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- solo al cambiar de semana, de vista o al terminar de cargar
-  }, [claveSemana, loading, vista, vistaTab])
-
   const periodoLabel = vista === 'semana'
     ? `${diasSemana[0].getDate()} ${MESES[diasSemana[0].getMonth()].slice(0,3)} — ${diasSemana[6].getDate()} ${MESES[diasSemana[6].getMonth()].slice(0,3)} ${diasSemana[6].getFullYear()}`
     : `${MESES[fechaBase.getMonth()]} ${fechaBase.getFullYear()}`
@@ -367,62 +357,65 @@ export default function AgendaPage() {
       <style>{`
         
         *{box-sizing:border-box}
-       .aw{height:100vh;display:flex;flex-direction:column;font-family:'Inter',sans-serif;background:var(--bg);padding:18px 18px 14px;gap:12px;overflow:hidden}
+       .aw{height:100vh;display:flex;flex-direction:column;font-family:'Inter',sans-serif;background:var(--bg);padding:14px;gap:10px;overflow:hidden}
 @media(max-width:768px){
-  .aw{height:auto;min-height:100vh;overflow:visible;padding:14px 10px 90px}
+  .aw{height:auto;min-height:100vh;overflow:visible;padding:10px 10px 80px}
+  .semana-outer{flex:none;min-height:unset;overflow:visible}
+  .semana-scroll{overflow:visible;flex:none}
+  .semana-grid{grid-template-columns:44px repeat(7,minmax(80px,1fr));overflow-x:auto;display:flex;flex-direction:column}
+  .semana-headers{grid-template-columns:44px repeat(7,minmax(80px,1fr));overflow-x:auto}
+  .a-header{flex-wrap:wrap;gap:6px}
+  .a-right{flex-wrap:wrap;gap:4px}
+  .a-tabs{overflow-x:auto}
   .mo-box{width:95vw !important}
   .disp-box{width:95vw !important}
   .det-panel{width:95vw !important}
   .carga-grid{grid-template-columns:repeat(4,1fr)}
 }
-        /* ── Encabezado (rediseño 12/2026): título grande, pestañas en una píldora, acciones abajo */
-        .ag-top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-shrink:0}
-        .ag-tit h1{margin:0;font-size:28px;font-weight:800;letter-spacing:-0.6px;color:var(--text-primary);font-family:'Manrope',sans-serif;line-height:1.1}
-        .ag-per{font-size:14px;color:var(--text-secondary);margin-top:4px}
-        .ag-nav{display:flex;gap:6px;flex-shrink:0}
-        .ag-nav button{min-width:44px;height:44px;border-radius:12px;border:1px solid var(--border-light);background:var(--bg-card);color:var(--text-primary);display:flex;align-items:center;justify-content:center;cursor:pointer;font:600 13px inherit;font-family:inherit;padding:0 12px;box-shadow:var(--shadow-card)}
-        .ag-fila{display:flex;align-items:center;gap:10px;flex-shrink:0;overflow-x:auto;scrollbar-width:none;margin:0 -2px;padding:2px}
-        .ag-fila::-webkit-scrollbar{display:none}
-        .ag-seg{display:flex;gap:2px;background:var(--bg-card);padding:4px;border-radius:14px;border:1px solid var(--border-light);flex-shrink:0}
-        .ag-seg button{min-height:40px;padding:0 16px;border-radius:10px;border:none;background:transparent;color:var(--text-muted);font:600 14px inherit;font-family:inherit;cursor:pointer;white-space:nowrap}
-        .ag-seg button.on{background:var(--accent-light);color:var(--text-primary)}
-        .ag-vista{display:flex;gap:2px;background:var(--bg-card);padding:4px;border-radius:14px;border:1px solid var(--border-light);flex-shrink:0}
-        .ag-vista button{min-height:40px;padding:0 16px;border-radius:10px;border:none;background:transparent;color:var(--text-muted);font:700 14px inherit;font-family:inherit;cursor:pointer}
-        .ag-vista button.on{background:var(--accent);color:var(--bg-card)}
-        .ag-acciones{display:flex;gap:10px;flex-wrap:wrap;flex-shrink:0}
-        .ag-acc{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;border-radius:12px;font:700 14px inherit;font-family:inherit;cursor:pointer;color:var(--text-primary)}
-        .ag-acc.lleno{background:var(--accent-light);border:1px solid var(--accent-light)}
-        .ag-acc.borde{background:var(--bg-card);border:1px solid var(--border-light)}
-        .ag-nav button:focus-visible,.ag-seg button:focus-visible,.ag-vista button:focus-visible,.ag-acc:focus-visible,.ag-ev:focus-visible{outline:2px solid var(--accent-2);outline-offset:2px}
-        .ag-info{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text-secondary);flex-shrink:0;line-height:1.4}
-        .ag-info a{color:var(--text-primary);font-weight:700}
+    .a-header{display:flex;align-items:center;justify-content:space-between;flex-shrink:0;gap:8px}
+        .a-title{font-size:17px;font-weight:800;color:var(--text-primary);letter-spacing:-0.5px;font-family:'Manrope',sans-serif}
+        .a-periodo{font-size:11px;color:var(--text-secondary);margin-top:1px}
+        .a-right{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+        .a-tabs{display:flex;gap:2px;background:var(--bg-card);padding:3px;border-radius:10px;border:0.5px solid var(--border-light)}
+        .a-tab{padding:5px 11px;border-radius:7px;font-size:11px;font-weight:600;cursor:pointer;border:none;background:transparent;color:var(--text-muted);font-family:inherit;transition:all 0.15s;display:flex;align-items:center;gap:4px;white-space:nowrap}
+        .a-tab.active{background:var(--accent-light);color:var(--accent)}
+        .a-vista{display:flex;gap:2px;background:var(--bg-card);padding:3px;border-radius:10px;border:0.5px solid var(--border-light)}
+        .a-vista-btn{padding:5px 11px;border-radius:7px;font-size:11px;font-weight:600;cursor:pointer;border:none;background:transparent;color:var(--text-muted);font-family:inherit;transition:all 0.15s}
+        .a-vista-btn.active{background:linear-gradient(135deg,var(--accent),var(--accent-2));color:white;box-shadow:0 2px 6px rgba(var(--accent-rgb),0.25)}
+        .a-nav{display:flex;align-items:center;gap:4px}
+        .a-nav-btn{width:28px;height:28px;border-radius:7px;border:0.5px solid var(--border);background:var(--bg-card);display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--text-secondary)}
+        .a-nav-btn:hover{border-color:var(--accent);color:var(--accent)}
+        .a-hoy-btn{padding:5px 12px;border-radius:7px;border:0.5px solid var(--border);background:var(--bg-card);font-size:11px;font-weight:600;color:var(--accent);cursor:pointer;font-family:inherit}
+        .a-bloqueo-btn{display:flex;align-items:center;gap:4px;padding:6px 11px;background:var(--accent-light);color:var(--accent);border:none;border-radius:8px;font-size:11px;font-weight:600;cursor:pointer;font-family:inherit}
+        .a-bloqueo-btn:hover{background:var(--accent-hover)}
+        .a-disp-btn{display:flex;align-items:center;gap:4px;padding:6px 11px;background:var(--bg-card);color:var(--text-secondary);border:0.5px solid var(--border);border-radius:8px;font-size:11px;font-weight:600;cursor:pointer;font-family:inherit}
+        .a-disp-btn:hover{border-color:var(--accent);color:var(--accent)}
 
-        /* ── Grilla de semana: una sola para compu y celu (en el celu se ven 3 días y se desliza de costado) */
-        .ag-sem{flex:1;min-height:0;background:var(--bg-card);border-radius:22px;border:1px solid var(--border-light);box-shadow:var(--shadow-card);overflow:auto;overscroll-behavior:contain;--col:0px;--alto:76px}
-        .ag-grid{display:grid;grid-template-columns:52px repeat(7,minmax(var(--col),1fr));width:100%}
-        /* en el celu la grilla mide lo que sus 7 días: así la columna de horas puede quedarse fija al deslizar */
-        @media(max-width:768px){.ag-sem{flex:none;height:calc(100dvh - 250px);min-height:420px;--col:calc((100vw - 20px - 52px) / 3);scroll-snap-type:x mandatory;scroll-padding-left:52px}.ag-grid{width:calc(52px + 7 * var(--col))}}
-        .ag-esq{position:sticky;top:0;left:0;z-index:6;background:var(--bg-card);border-bottom:1px solid var(--border-light);border-right:1px solid var(--border-light)}
-        .ag-dh{position:sticky;top:0;z-index:5;background:var(--bg-card);text-align:center;padding:12px 4px 10px;border-bottom:1px solid var(--border-light);border-right:1px solid var(--border-light);scroll-snap-align:start}
-        .ag-dh small{display:block;font-size:12px;font-weight:600;color:var(--text-muted);text-transform:uppercase;letter-spacing:.04em}
-        .ag-dh b{display:flex;align-items:center;justify-content:center;width:38px;height:38px;margin:4px auto 0;border-radius:50%;font:800 22px 'Manrope',sans-serif;color:var(--text-primary)}
-        .ag-dh.hoy b{background:var(--accent);color:var(--bg-card);font-size:17px}
-        .ag-hora{position:sticky;left:0;z-index:4;background:var(--bg-card);height:var(--alto);border-right:1px solid var(--border-light);border-bottom:1px solid var(--border-light);font-size:12px;font-weight:500;color:var(--text-muted);text-align:right;padding:6px 7px 0 0;font-variant-numeric:tabular-nums}
-        .celda{height:var(--alto);border-right:1px solid var(--border-light);border-bottom:1px solid var(--border-light);position:relative;transition:background .1s}
-        .celda.fuera{background:color-mix(in srgb,var(--bg) 45%,var(--bg-card))}
-        .celda.hoy-col{background:color-mix(in srgb,var(--accent-light) 35%,var(--bg-card))}
-        .celda.fuera.hoy-col{background:color-mix(in srgb,var(--bg) 45%,var(--bg-card))}
-        @media(hover:hover){.celda:not(.fuera):not(.bloqueada):hover{background:var(--accent-hover);cursor:pointer}}
-        .ag-blo{position:absolute;inset:4px 5px;border-radius:10px;padding:6px 8px;z-index:2;display:flex;flex-wrap:wrap;align-items:center;align-content:flex-start;gap:2px 5px;overflow:hidden;border:1.5px dashed}
-        .ag-blo span{order:3;flex-basis:100%;font-size:12px;font-weight:700;line-height:1.3;overflow:hidden;overflow-wrap:break-word;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;min-width:0}
-        .ag-blo button{margin-left:auto;width:24px;height:24px;margin-top:-4px;margin-right:-4px;border-radius:50%;border:none;background:transparent;color:inherit;cursor:pointer;font-size:15px;line-height:1;flex-shrink:0}
-        .ag-ev{position:absolute;left:5px;right:5px;border-radius:9px;border:0;border-left:3px solid;padding:6px 7px 5px 8px;cursor:pointer;z-index:3;overflow:hidden;text-align:left;font-family:inherit;transition:box-shadow .15s}
-        @media(hover:hover){.ag-ev:hover{box-shadow:0 4px 14px rgba(var(--shadow-rgb),.14)}}
-        .ag-ev.dragging{opacity:.4}
-        .ag-ev b{display:block;font-size:13px;font-weight:700;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-        .ag-ev span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:12px;line-height:1.3;opacity:.85;overflow-wrap:anywhere}
-        .ag-ev i{display:block;font-style:normal;font-size:11.5px;opacity:.75;margin-top:1px}
-        @media(prefers-reduced-motion:reduce){.celda,.ag-ev{transition:none}}
+        .semana-outer{flex:1;min-height:0;display:flex;flex-direction:column;background:var(--bg-card);border-radius:18px;box-shadow:0 4px 20px var(--shadow);border:0.5px solid var(--border-light);overflow:hidden}
+        .semana-headers{display:grid;grid-template-columns:44px repeat(7,1fr);flex-shrink:0;border-bottom:0.5px solid var(--border-light);background:var(--bg-input)}
+        .semana-corner{border-right:0.5px solid var(--border-light)}
+        .sdh{padding:8px 4px;text-align:center;border-right:0.5px solid var(--border-light)}
+        .sdh-dia{font-size:10px;font-weight:600;color:var(--text-muted);text-transform:uppercase}
+        .sdh-num{font-size:15px;font-weight:800;color:var(--text-primary);line-height:1;margin-top:2px;font-family:'Manrope',sans-serif}
+        .sdh-num.hoy{width:26px;height:26px;background:linear-gradient(135deg,var(--accent),var(--accent-2));border-radius:50%;display:flex;align-items:center;justify-content:center;color:white;font-size:12px;margin:2px auto 0}
+        .semana-scroll{flex:1;overflow-y:auto;min-height:0}
+        .semana-grid{display:grid;grid-template-columns:44px repeat(7,1fr)}
+        .hora-lbl{border-right:0.5px solid var(--border-light);border-bottom:0.5px solid var(--border-light);height:56px;display:flex;align-items:flex-start;justify-content:flex-end;padding:4px 5px 0;font-size:10px;color:var(--text-muted);font-weight:500;background:var(--bg-input)}
+        .celda{border-right:0.5px solid var(--border-light);border-bottom:0.5px solid var(--border-light);height:56px;position:relative;transition:background 0.1s}
+        .celda.fuera{background:rgba(235, 172, 172, 0.14);opacity:1}
+        .celda.bloqueada{background:repeating-linear-gradient(45deg,#FEF9C3,#FEF9C3 4px,#FFFBEB 4px,#FFFBEB 12px)}
+html.dark .celda.bloqueada{background:repeating-linear-gradient(45deg,#3D2E00,#3D2E00 4px,#1A1200 4px,#1A1200 12px)}
+        .celda.hoy-col{background:rgba(158, 115, 245, 0.14)}
+        .celda:not(.fuera):not(.bloqueada):hover{background:var(--accent-hover);cursor:pointer}
+        .bloqueo-chip{position:absolute;inset:2px 3px;border-radius:6px;padding:3px 6px;z-index:2;display:flex;align-items:center;gap:4px;overflow:hidden}
+        .bloqueo-chip-label{font-size:9px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+        .bloqueo-x{width:14px;height:14px;border-radius:50%;background:rgba(0,0,0,0.1);display:flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0;font-size:9px;margin-left:auto}
+        .turno-chip{position:absolute;left:3px;right:3px;border-radius:8px;padding:4px 7px;cursor:pointer;z-index:3;overflow:hidden;transition:all 0.15s;box-shadow:0 1px 4px rgba(0,0,0,0.1)}
+        .turno-chip:hover{box-shadow:0 3px 10px rgba(0,0,0,0.15);transform:scale(1.01)}
+        .turno-chip.dragging{opacity:0.4}
+        .tc-nombre{font-size:10px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+        .tc-serv{font-size:9px;opacity:0.7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+        .tc-hora{font-size:9px;opacity:0.55;margin-top:1px}
 
         .mes-outer{flex:1;min-height:0;display:flex;flex-direction:column;background:var(--bg-card);border-radius:18px;box-shadow:0 4px 20px var(--shadow);border:0.5px solid var(--border-light);overflow:hidden}
         .mes-hdr-row{display:grid;grid-template-columns:repeat(7,1fr);border-bottom:0.5px solid var(--border-light);background:var(--bg-input);flex-shrink:0}
@@ -515,127 +508,149 @@ export default function AgendaPage() {
         </a>
       )}
       <div className="aw">
-        {/* Encabezado: título y semana, flechas; abajo pestañas (Calendario/Carga/Cancelados) y Semana/Mes; abajo Bloquear y Disponibilidad */}
-        <div className="ag-top">
-          <div className="ag-tit">
-            <h1>Agenda</h1>
-            <div className="ag-per" aria-live="polite">{periodoLabel}</div>
+        <div className="a-header">
+          <div>
+            <div className="a-title">Agenda</div>
+            <div className="a-periodo">{periodoLabel}</div>
           </div>
-          <div className="ag-nav">
-            <button type="button" onClick={navAnterior} aria-label={vista === 'semana' ? 'Semana anterior' : 'Mes anterior'}><ChevronLeft size={18}/></button>
-            <button type="button" onClick={() => setFechaBase(new Date())}>Hoy</button>
-            <button type="button" onClick={navSiguiente} aria-label={vista === 'semana' ? 'Semana siguiente' : 'Mes siguiente'}><ChevronRight size={18}/></button>
-          </div>
-        </div>
-
-        <div className="ag-fila">
-          <div className="ag-seg" role="tablist" aria-label="Qué ver">
-            {([['calendario', 'Calendario'], ['carga', 'Carga'], ['cancelados', 'Cancelados']] as const).map(([id, txt]) => (
-              <button key={id} type="button" role="tab" aria-selected={vistaTab === id} className={vistaTab === id ? 'on' : ''} onClick={() => setVistaTab(id)}>{txt}</button>
-            ))}
-          </div>
-          {vistaTab === 'calendario' && (
-            <div className="ag-vista" role="group" aria-label="Semana o mes">
-              <button type="button" aria-pressed={vista === 'semana'} className={vista === 'semana' ? 'on' : ''} onClick={() => setVista('semana')}>Semana</button>
-              <button type="button" aria-pressed={vista === 'mes'} className={vista === 'mes' ? 'on' : ''} onClick={() => setVista('mes')}>Mes</button>
+          <div className="a-right">
+            <div className="a-tabs">
+              <button className={`a-tab${vistaTab==='calendario'?' active':''}`} onClick={() => setVistaTab('calendario')}>Calendario</button>
+              <button className={`a-tab${vistaTab==='carga'?' active':''}`} onClick={() => setVistaTab('carga')}><BarChart2 size={10}/>Carga</button>
+              <button className={`a-tab${vistaTab==='cancelados'?' active':''}`} onClick={() => setVistaTab('cancelados')}><XCircle size={10}/>Cancelados</button>
             </div>
-          )}
-        </div>
 
-        <div className="ag-acciones">
-          <button type="button" className="ag-acc lleno" onClick={() => setModalBloqueo(true)}><Lock size={16}/>Bloquear</button>
-          <button type="button" className="ag-acc borde" onClick={() => { setDispLocal([...disponibilidad]); setModalDisponibilidad(true) }}><Settings size={16}/>Disponibilidad</button>
+            {
+            vistaTab === 'calendario' && (
+              <div className="a-vista">
+                <button className={`a-vista-btn${vista==='semana'?' active':''}`} onClick={() => setVista('semana')}>Semana</button>
+                <button className={`a-vista-btn${vista==='mes'?' active':''}`} onClick={() => setVista('mes')}>Mes</button>
+              </div>
+            )}
+            <div className="a-nav">
+              <button className="a-nav-btn" onClick={navAnterior}><ChevronLeft size={12}/></button>
+              <button className="a-hoy-btn" onClick={() => setFechaBase(new Date())}>Hoy</button>
+              <button className="a-nav-btn" onClick={navSiguiente}><ChevronRight size={12}/></button>
+            </div>
+            <button className="a-bloqueo-btn" onClick={() => setModalBloqueo(true)}><Lock size={11}/>Bloquear</button>
+            <button className="a-disp-btn" onClick={() => { setDispLocal([...disponibilidad]); setModalDisponibilidad(true) }}><Settings size={11}/>Disponibilidad</button>
+          </div>
         </div>
-
+        
         {vistaTab === 'calendario' && (
-          <div className="ag-info"><Info size={14} style={{flexShrink:0}}/><span>Las entregas no aparecen acá: las ves en el <a href="/dashboard">inicio</a>.</span></div>
+          <div style={{
+            background:'#EFF6FF', border:'0.5px solid #BFDBFE',
+            borderRadius:'12px', padding:'9px 14px',
+            fontSize:'11px', color:'#1D4ED8',
+            display:'flex', alignItems:'center', gap:'8px',
+            flexShrink: 0,
+          }}>
+            <span>📦</span>
+            <span>Los servicios de tipo <strong>entrega</strong> no aparecen en esta vista. Podés verlos y gestionarlos desde el <a href="/dashboard" style={{color:'#2563EB',fontWeight:600,textDecoration:'none'}}>inicio →</a></span>
+          </div>
         )}
 
-        {/* GRILLA DE SEMANA (rediseño 12/2026). Una sola para compu y celu.
-            QUÉ HACE: encabezado de días fijo arriba, horas fijas a la izquierda; cada turno es una tarjeta pastel del color
-            de su servicio con borde a la izquierda, nombre, servicio y hora; los bloqueos, una caja punteada con candado.
-            CÓMO SE PUEDE ROMPER Y CÓMO SE EVITA:
-             1 celu angosto → se ven 3 días y se desliza de costado (con imán por día); al abrir, se ubica en hoy.
-             2 compu → entran los 7 días; pantallas enormes → las columnas se reparten el ancho.
-             3 la hora de arriba en blanco → al abrir baja sola hasta el primer turno o el inicio del horario.
-             4 nombres y servicios larguísimos → nombre en 1 renglón con "…", servicio en 2.
-             5 turno de 15 min → la tarjeta tiene un alto mínimo para que se lea el nombre.
-             6 dos turnos a la misma hora → se reparten el ancho de la columna (ninguno tapa al otro).
-             7 servicio sin color → el azul de Luma.  8 modo oscuro → los fondos pastel (turnos y bloqueos) se mezclan con el fondo de la tarjeta, el texto con el del tema (contraste).
-             9 tocar dos veces un turno → abre el mismo detalle (es un estado, no se duplica).
-            10 arrastrar en el celu → no existe en pantallas táctiles: se toca y se mueve desde el detalle (como antes).
-            11 arrastrar sobre un bloqueo o fuera de horario → no deja soltar.  12 borrar bloqueo → mismo botón de antes, con nombre accesible.
-            13 teclado → tarjetas y botones enfocables; lector de pantalla → cada tarjeta dice nombre, servicio y hora.
-            14 la barra del navegador del celu que sube y baja → alto en dvh.  15 reducir movimiento → sin transiciones.
-            16 semana sin turnos → la grilla vacía con las horas (sigue sirviendo para bloquear).  17 cargando → igual que antes. */}
-        {vistaTab === 'calendario' && vista === 'semana' && (
-          <div className="ag-sem" ref={semRef}>
-            <div className="ag-grid">
-              <div className="ag-esq"/>
+        {vistaTab === 'calendario' && vista === 'semana' && !isMobile && (
+          <div className="semana-outer">
+            <div className="semana-headers">
+              <div className="semana-corner"/>
               {diasSemana.map((dia, i) => (
-                <div key={i} className={`ag-dh${formatDate(dia)===formatDate(hoy)?' hoy':''}`}>
-                  <small>{['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'][i]}</small>
-                  <b>{dia.getDate()}</b>
+                <div key={i} className="sdh">
+                  <div className="sdh-dia">{['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'][i]}</div>
+                  <div className={`sdh-num${formatDate(dia)===formatDate(hoy)?' hoy':''}`}>{dia.getDate()}</div>
                 </div>
               ))}
-              {HORAS.map(hora => (
-                <React.Fragment key={hora}>
-                  <div className="ag-hora">{hora}:00</div>
-                  {diasSemana.map((dia, di) => {
-                    const bsCelda = bloqueosEnCelda(dia, hora)
-                    const esBloqueada = bsCelda.length > 0
-                    const esFuera = esFueraDeHorario(dia, hora)
-                    const esHoy = formatDate(dia) === formatDate(hoy)
-                    const turnosHora = turnosEnHora(dia, hora)
+            </div>
+            <div className="semana-scroll">
+              <div className="semana-grid">
+                {HORAS.map(hora => (
+                  <React.Fragment key={hora}>
+                    <div className="hora-lbl">{hora}:00</div>
+                    {diasSemana.map((dia, di) => {
+                      const bsCelda = bloqueosEnCelda(dia, hora)
+                      const esBloqueada = bsCelda.length > 0
+                      const esFuera = esFueraDeHorario(dia, hora)
+                      const esHoy = formatDate(dia) === formatDate(hoy)
+                      const turnosHora = turnosEnHora(dia, hora)
+                      return (
+                        <div key={`${hora}-${di}`}
+                          className={`celda${esBloqueada?' bloqueada':esFuera?' fuera':''}${esHoy?' hoy-col':''}`}
+                          onDragOver={e => { if (!esBloqueada && !esFuera) e.preventDefault() }}
+                          onDrop={e => {
+                            e.preventDefault()
+                            const id = e.dataTransfer.getData('turnoId')
+                            if (id && !esBloqueada && !esFuera) moverTurno(id, formatDate(dia), `${String(hora).padStart(2,'0')}:00`)
+                          }}>
+                          {esBloqueada && bsCelda.map(b => {
+                            const c = COLORES_TIPO[b.tipo] || COLORES_TIPO.bloqueo
+                            return (
+                              <div key={b.id} className="bloqueo-chip" style={{background:c.bg,border:`1px dashed ${c.border}`}}>
+                                <span className="bloqueo-chip-label" style={{color:c.text}}>🔒 {b.titulo}</span>
+                                <span className="bloqueo-x" onClick={() => borrarBloqueo(b.id)}>×</span>
+                              </div>
+                            )
+                          })}
+                          {turnosHora.map((t, ti) => {
+                            const colorBase = t.color || '#626B91'
+                            const cs = { bg: colorBase + '22', text: colorBase }
+                            const h = Math.max(((t.duracion||60)/60)*56-4, 22)
+                            const minutos = parseInt(t.hora.split(':')[1] || '0')
+                            const offsetTop = (minutos / 60) * 56
+                            return (
+                              <div key={t.id}
+                                className={`turno-chip${arrastrando===t.id?' dragging':''}`}
+                                style={{background:cs.bg,top:offsetTop+ti*2,height:`${h}px`,left:ti>0?`${3+ti*8}px`:'3px'}}
+                                draggable
+                                onDragStart={e => { e.dataTransfer.setData('turnoId',t.id); setArrastrando(t.id) }}
+                                onDragEnd={() => setArrastrando(null)}
+                                onClick={() => setTurnoSeleccionado(t)}>
+                                <div className="tc-nombre" style={{color:cs.text}}>{t.paciente_nombre}</div>
+                                <div className="tc-serv" style={{color:cs.text}}>{t.servicio_nombre}</div>
+                                <div className="tc-hora" style={{color:cs.text}}>{t.hora}</div>
+                              </div>
+                            )
+                          })}
+                        </div>
+                      )
+                    })}
+                  </React.Fragment>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+        {vistaTab === 'calendario' && isMobile && (
+          <div style={{display:'flex',flexDirection:'column',gap:'8px',flex:1,overflowY:'auto'}}>
+            {diasSemana.map((dia, di) => {
+              const turnosDia = turnosDelDia(dia)
+              const esHoy = formatDate(dia) === formatDate(hoy)
+              return (
+                <div key={di} style={{background:'var(--bg-card)',borderRadius:'16px',padding:'12px 14px',border:`0.5px solid ${esHoy?'var(--accent)':'var(--border-light)'}`,boxShadow:'0 2px 10px var(--shadow)'}}>
+                  <div style={{display:'flex',alignItems:'center',gap:'8px',marginBottom:turnosDia.length>0?'10px':'0'}}>
+                    <div style={{width:'32px',height:'32px',borderRadius:'50%',background:esHoy?'linear-gradient(135deg,var(--accent),var(--accent-2))':'var(--bg-input)',display:'flex',alignItems:'center',justifyContent:'center',fontSize:'13px',fontWeight:700,color:esHoy?'white':'var(--text-primary)',fontFamily:"'Manrope',sans-serif",flexShrink:0}}>{dia.getDate()}</div>
+                    <div>
+                      <div style={{fontSize:'12px',fontWeight:700,color:esHoy?'var(--accent)':'var(--text-primary)'}}>{DIAS_COMPLETO[dia.getDay()]}</div>
+                      <div style={{fontSize:'10px',color:'var(--text-muted)'}}>{turnosDia.length === 0 ? 'Sin turnos' : `${turnosDia.length} turno${turnosDia.length>1?'s':''}`}</div>
+                    </div>
+                  </div>
+                  {turnosDia.map((t, ti) => {
+                    const colorBase = t.color || '#626B91'
                     return (
-                      <div key={`${hora}-${di}`}
-                        className={`celda${esBloqueada?' bloqueada':esFuera?' fuera':''}${esHoy?' hoy-col':''}`}
-                        onDragOver={e => { if (!esBloqueada && !esFuera) e.preventDefault() }}
-                        onDrop={e => {
-                          e.preventDefault()
-                          const id = e.dataTransfer.getData('turnoId')
-                          if (id && !esBloqueada && !esFuera) moverTurno(id, formatDate(dia), `${String(hora).padStart(2,'0')}:00`)
-                        }}>
-                        {esBloqueada && bsCelda.map(b => {
-                          // un bloqueo se dibuja UNA vez, en su primera hora del día, con el alto de todas las horas que ocupa
-                          if (hora > HORAS[0] && bloqueosEnCelda(dia, hora - 1).some(x => x.id === b.id)) return null
-                          let horasB = 1
-                          while (hora + horasB <= HORAS[HORAS.length - 1] && bloqueosEnCelda(dia, hora + horasB).some(x => x.id === b.id)) horasB++
-                          const c = COLORES_TIPO[b.tipo] || COLORES_TIPO.bloqueo
-                          return (
-                            <div key={b.id} className="ag-blo" style={{bottom:'auto',height:horasB * ALTO - 8,background:`color-mix(in srgb,${c.border} 22%,var(--bg-card))`,borderColor:c.border,color:`color-mix(in srgb,${c.text} 65%,var(--text-primary))`}}>
-                              <Lock size={13} style={{flexShrink:0,marginTop:1}}/>
-                              <span>{b.titulo}</span>
-                              <button type="button" onClick={() => borrarBloqueo(b.id)} aria-label={`Quitar el bloqueo ${b.titulo}`}>×</button>
-                            </div>
-                          )
-                        })}
-                        {turnosHora.map((t, ti) => {
-                          const color = t.color || '#626B91'
-                          const h = Math.max(((t.duracion||60)/60)*ALTO-6, 30)
-                          const minutos = parseInt(t.hora.split(':')[1] || '0')
-                          const offsetTop = (minutos / 60) * ALTO + 3
-                          return (
-                            <button type="button" key={t.id}
-                              className={`ag-ev${arrastrando===t.id?' dragging':''}`}
-                              style={{background:`color-mix(in srgb,${color} 16%,var(--bg-card))`,borderLeftColor:color,color:`color-mix(in srgb,${color} 72%,var(--text-primary))`,top:offsetTop,height:`${h}px`,...(turnosHora.length > 1 ? {left:`calc(5px + ${ti} * (100% - 10px) / ${turnosHora.length})`,right:'auto',width:`calc((100% - 10px) / ${turnosHora.length} - 2px)`} : {})}}
-                              aria-label={`${t.paciente_nombre}, ${t.servicio_nombre}, ${t.hora}`}
-                              draggable
-                              onDragStart={e => { e.dataTransfer.setData('turnoId',t.id); setArrastrando(t.id) }}
-                              onDragEnd={() => setArrastrando(null)}
-                              onClick={() => setTurnoSeleccionado(t)}>
-                              <b>{t.paciente_nombre}</b>
-                              {h >= 44 && <span>{t.servicio_nombre}</span>}
-                              {h >= 64 && <i>{t.hora}</i>}
-                            </button>
-                          )
-                        })}
+                      <div key={ti} style={{display:'flex',alignItems:'center',gap:'10px',background:colorBase+'15',borderRadius:'10px',padding:'8px 10px',marginBottom:'6px',border:`0.5px solid ${colorBase}33`,cursor:'pointer'}} onClick={() => setTurnoSeleccionado(t)}>
+                        <div style={{width:'3px',height:'36px',borderRadius:'2px',background:colorBase,flexShrink:0}}/>
+                        <div style={{flex:1,minWidth:0}}>
+                          <div style={{fontSize:'12px',fontWeight:600,color:'var(--text-primary)',fontFamily:"'Manrope',sans-serif"}}>{t.paciente_nombre}</div>
+                          <div style={{fontSize:'10px',color:'var(--text-muted)',marginTop:'1px'}}>{t.hora} · {t.duracion}min · {t.servicio_nombre}</div>
+                        </div>
+                        <div style={{fontSize:'10px',fontWeight:600,color:t.estado_pago==='pagado'?'#166534':t.estado_pago==='señado'?'#1E40AF':'#854D0E',padding:'3px 7px',borderRadius:'20px',background:t.estado_pago==='pagado'?'#DCFCE7':t.estado_pago==='señado'?'#DBEAFE':'#FEF9C3',flexShrink:0}}>
+                          {t.estado_pago==='pagado'?'✓':t.estado_pago==='señado'?'💛':'⚡'}
+                        </div>
                       </div>
                     )
                   })}
-                </React.Fragment>
-              ))}
-            </div>
+                </div>
+              )
+            })}
           </div>
         )}
         {vistaTab === 'calendario' && vista === 'mes' && (
