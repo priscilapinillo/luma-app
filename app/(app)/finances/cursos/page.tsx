@@ -11,6 +11,7 @@ import Link from 'next/link'
 import { ChevronLeft, GraduationCap, Trash2 } from 'lucide-react'
 import { createClient } from '@/lib/supabase'
 import { toast } from '@/components/ToastProvider'
+import { BotonFiltrar, GrupoFiltro, OpcionFiltro } from '@/components/BotonFiltrar'
 
 type Pago = {
   id: string; monto: number; fecha: string
@@ -193,14 +194,20 @@ export default function HistorialCursosPage() {
           <div className="hc-top">
             <div className="hc-total"><small>{etiquetaTotal}</small><b>{formatPesos(totalGeneral)}</b></div>
             {(Object.keys(cursos).length > 1 || hayMemb) && (
-              <select className="hc-select" value={filtroCurso} onChange={e => setFiltroCurso(e.target.value)} aria-label="Filtrar el historial">
-                <option value="">{hayMemb ? 'Todo' : 'Todos los cursos'}</option>
-                {hayMemb && <><option value="_cursos">Solo cursos</option><option value="_memb">Solo membresías</option></>}
-                {hayMemb ? <>
-                  {Object.keys(cursos).length > 0 && <optgroup label="Cursos">{Object.entries(cursos).map(([id, titulo]) => <option key={id} value={id}>{titulo}</option>)}</optgroup>}
-                  {Object.keys(membresias).length > 0 && <optgroup label="Membresías">{Object.entries(membresias).map(([id, n]) => <option key={id} value={id}>{n.replace(/^Membresía · /, '')}</option>)}</optgroup>}
-                </> : Object.entries(cursos).map(([id, titulo]) => <option key={id} value={id}>{titulo}</option>)}
-              </select>
+              // Filtrar (botón chico + hoja desde abajo): un solo valor elegido a la vez, igual que la lista de antes
+              // ('' = todo, '_cursos', '_memb', o el id de un curso / 'memb:<id>'). Tocar la opción elegida la saca (vuelve a Todo).
+              <BotonFiltrar cantidad={filtroCurso ? 1 : 0} onQuitar={() => setFiltroCurso('')} textoListo={`Ver ${filtrados.length} ${filtrados.length === 1 ? 'pago' : 'pagos'}`}>
+                {hayMemb && <GrupoFiltro titulo="Mostrar">
+                  <OpcionFiltro activa={filtroCurso === '_cursos'} onClick={() => setFiltroCurso(filtroCurso === '_cursos' ? '' : '_cursos')}>Solo cursos</OpcionFiltro>
+                  <OpcionFiltro activa={filtroCurso === '_memb'} onClick={() => setFiltroCurso(filtroCurso === '_memb' ? '' : '_memb')}>Solo membresías</OpcionFiltro>
+                </GrupoFiltro>}
+                {Object.keys(cursos).length > 0 && <GrupoFiltro titulo="Cursos">
+                  {Object.entries(cursos).map(([id, titulo]) => <OpcionFiltro key={id} activa={filtroCurso === id} onClick={() => setFiltroCurso(filtroCurso === id ? '' : id)}>{titulo}</OpcionFiltro>)}
+                </GrupoFiltro>}
+                {hayMemb && Object.keys(membresias).length > 0 && <GrupoFiltro titulo="Membresías">
+                  {Object.entries(membresias).map(([id, n]) => <OpcionFiltro key={id} activa={filtroCurso === id} onClick={() => setFiltroCurso(filtroCurso === id ? '' : id)}>{n.replace(/^Membresía · /, '')}</OpcionFiltro>)}
+                </GrupoFiltro>}
+              </BotonFiltrar>
             )}
           </div>
 

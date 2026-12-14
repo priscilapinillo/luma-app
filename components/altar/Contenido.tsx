@@ -25,7 +25,7 @@
 // · Pilar archivado → sus piezas lo siguen mostrando; no aparece para elegir en piezas nuevas.
 import { useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { ChevronLeft, ChevronRight, Plus, Copy, Trash2, Check, X, FileText, Star, Search, Settings2, CalendarPlus, Quote, Archive, RotateCcw, Compass, Clock, Filter } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Plus, Copy, Trash2, Check, X, FileText, Star, Search, Settings2, CalendarPlus, Quote, Archive, RotateCcw, Compass, Clock } from 'lucide-react'
 import { createClient } from '@/lib/supabase'
 import { toast } from '@/components/ToastProvider'
 import ListaArticulos from '@/components/altar/ListaArticulos'
@@ -33,6 +33,7 @@ import { PlanAltar } from './PlanAltar'
 import HojaInferior from '@/components/HojaInferior'
 import Link from 'next/link'
 import Pista from './Pista'
+import { BotonFiltrar, GrupoFiltro, OpcionFiltro } from '@/components/BotonFiltrar'
 import { useArrastreTactil } from './useArrastreTactil'
 type Tactil = ReturnType<typeof useArrastreTactil>
 import { SelectorAltar, MenuCrear, EstilosAltar } from './NavAltar'
@@ -73,7 +74,8 @@ export default function Contenido({ datos, cambiar, soloLectura, limitePiezas, o
   const [pilarFiltroE, setPilarFiltro] = useState<string | null>(null)
   const pilarFiltro = premium ? pilarFiltroE : null
   const [extra, setExtra] = useState<Pick<Filtro, 'embudo' | 'tipo' | 'canal'>>({})
-  const [verFiltros, setVerFiltros] = useState(false)
+  const [procesoBanco, setProcesoBanco] = useState<EstadoPieza | null>(null) // filtro de Banco de ideas
+  const [fG, setFG] = useState<Pick<FiltroGancho, 'uso' | 'fav' | 'formato'>>({}) // filtros de Ganchos
   const [abierta, setAbierta] = useState<string | null>(null)
   const [eligiendo, setEligiendo] = useState<string | null>(null) // pieza elegida para poner en un día (celular y teclado)
   const [verPilares, setVerPilares] = useState(false)
@@ -81,9 +83,15 @@ export default function Contenido({ datos, cambiar, soloLectura, limitePiezas, o
   useEffect(() => { const t = setInterval(() => setHoy(fechaLocal()), 60000); return () => clearInterval(t) }, [])
 
   const activos = pilaresActivos(d)
-  const cantFiltros = (pilarFiltro ? 1 : 0) + (extra.embudo ? 1 : 0) + (extra.tipo ? 1 : 0) + (extra.canal ? 1 : 0)
-  const quitarFiltros = () => { setPilarFiltro(null); setExtra({}) }
+  const quitarFiltros = () => { setPilarFiltro(null); setExtra({}); setProcesoBanco(null); setFG({}) }
   const visibles = filtrarPiezas(d.items, { pilar: pilarFiltro, ...extra })
+  // cuántos filtros hay activos y cuántos resultados quedan, según la pestaña (para el botón Filtrar y su hoja)
+  const ganchosVisibles = filtrarGanchos(d.ganchos, { ...fG, pilar: pilarFiltro })
+  const cantFiltros = (pilarFiltro ? 1 : 0) + (pestana === 'ganchos'
+    ? (fG.uso ? 1 : 0) + (fG.fav ? 1 : 0) + (fG.formato ? 1 : 0)
+    : (extra.embudo ? 1 : 0) + (extra.tipo ? 1 : 0) + (extra.canal ? 1 : 0) + (pestana === 'banco' && procesoBanco ? 1 : 0))
+  const nVer = pestana === 'ganchos' ? ganchosVisibles.length : pestana === 'banco' ? filtrarPiezas(visibles, { estado: procesoBanco }).length : visibles.length
+  const textoVer = `Ver ${nVer} ${pestana === 'ganchos' ? (nVer === 1 ? 'gancho' : 'ganchos') : pestana === 'banco' ? (nVer === 1 ? 'idea' : 'ideas') : (nVer === 1 ? 'pieza' : 'piezas')}`
   const sinFecha = visibles.filter(i => !i.fecha && i.estado !== 'publicado')
 
   function nuevaPieza(titulo: string, fecha: string | null): string | null {
@@ -129,16 +137,43 @@ export default function Contenido({ datos, cambiar, soloLectura, limitePiezas, o
           {premium && <button role="tab" aria-selected={pestana === 'articulos'} className="al-tab" onClick={() => setPestana('articulos')}>Artículos</button>}
         </div>
 
-        {/* FILTRAR: un botón chico (ícono de embudo) que abre una hoja desde abajo con pilares, embudo, tipo y canal.
-            Muestra cuántos filtros hay activos. En Ganchos solo filtra por pilar (y sin Premium no hay nada que filtrar ahí). */}
-        {pestana !== 'articulos' && !(pestana === 'ganchos' && !premium) && (
-          <div className="co-filtrar-fila">
-            <button className={'co-filtrar' + (cantFiltros ? ' on' : '')} onClick={() => setVerFiltros(true)} aria-haspopup="dialog"
-              aria-label={cantFiltros ? `Filtrar: ${cantFiltros} ${cantFiltros === 1 ? 'filtro activo' : 'filtros activos'}` : 'Filtrar'}>
-              <Filter size={14} aria-hidden="true"/> Filtrar{cantFiltros > 0 && <span className="co-filtrar-n" aria-hidden="true">{cantFiltros}</span>}
-            </button>
-            {cantFiltros > 0 && <button className="co-texto-link" onClick={quitarFiltros}>Quitar filtros</button>}
-          </div>
+        {/* FILTRAR: un solo botón chico por pestaña (BotonFiltrar). Lo de cada pestaña:
+            Calendario → pilares, embudo, tipo, canal · Banco → lo mismo + proceso · Ganchos → pilares, uso, formato, favoritos. */}
+        {pestana !== 'articulos' && (
+          <div><BotonFiltrar cantidad={cantFiltros} onQuitar={quitarFiltros} textoListo={textoVer}>
+            {premium && <>
+              <GrupoFiltro titulo="Mis pilares">
+                {activos.length === 0
+                  ? <span style={{ fontWeight: 700, fontSize: 14, color: 'var(--al-texto2)' }}>Todavía no tenés pilares: son los 3 a 5 temas de los que hablás siempre.</span>
+                  : activos.map(p => {
+                    const c = colorPilar(p.color), on = pilarFiltro === p.id
+                    return <button key={p.id} type="button" aria-pressed={on} onClick={() => setPilarFiltro(on ? null : p.id)} className="co-chip-pilar" style={{ background: on ? c.solid : c.bg, color: on ? '#FFFFFF' : c.tx }}>
+                      <span style={{ width: 10, height: 10, borderRadius: '50%', background: on ? '#FFFFFF' : c.solid, flexShrink: 0 }}/>{p.nombre}</button>
+                  })}
+              </GrupoFiltro>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: -2 }}>
+                <button className="al-boton" onClick={() => setVerPilares(true)} disabled={soloLectura}><Settings2 size={15}/> {activos.length ? 'Editar pilares' : 'Crear mis pilares'}</button>
+                <Link href="/altar/estrategia" className="al-boton" style={{ textDecoration: 'none' }}><Compass size={15}/> Ver mi estrategia</Link>
+              </div>
+            </>}
+            {pestana === 'banco' && <GrupoFiltro titulo="Proceso">
+              {ESTADOS.map(e => <OpcionFiltro key={e.id} activa={procesoBanco === e.id} onClick={() => setProcesoBanco(procesoBanco === e.id ? null : e.id)}>
+                <span style={{ width: 9, height: 9, borderRadius: '50%', background: e.color }}/>{e.nombre}</OpcionFiltro>)}
+            </GrupoFiltro>}
+            {pestana !== 'ganchos' && <>
+              <GrupoFiltro titulo="Embudo">{EMBUDO.map(x => <OpcionFiltro key={x.id} activa={extra.embudo === x.id} onClick={() => setExtra({ ...extra, embudo: extra.embudo === x.id ? null : x.id })}>{x.nombre}</OpcionFiltro>)}</GrupoFiltro>
+              <GrupoFiltro titulo="Tipo">{TIPOS.map(x => <OpcionFiltro key={x.id} activa={extra.tipo === x.id} onClick={() => setExtra({ ...extra, tipo: extra.tipo === x.id ? null : x.id })}>{x.nombre}</OpcionFiltro>)}</GrupoFiltro>
+              <GrupoFiltro titulo="Canal">{CANALES.map(x => <OpcionFiltro key={x.id} activa={extra.canal === x.id} onClick={() => setExtra({ ...extra, canal: extra.canal === x.id ? null : x.id })}>{x.nombre}</OpcionFiltro>)}</GrupoFiltro>
+            </>}
+            {pestana === 'ganchos' && <>
+              <GrupoFiltro titulo="Uso">
+                <OpcionFiltro activa={fG.uso === 'sin_usar'} onClick={() => setFG({ ...fG, uso: fG.uso === 'sin_usar' ? null : 'sin_usar' })}>Sin usar</OpcionFiltro>
+                <OpcionFiltro activa={fG.uso === 'usados'} onClick={() => setFG({ ...fG, uso: fG.uso === 'usados' ? null : 'usados' })}>Usados</OpcionFiltro>
+                <OpcionFiltro activa={!!fG.fav} onClick={() => setFG({ ...fG, fav: !fG.fav })}><Star size={14} fill={fG.fav ? 'currentColor' : 'none'}/> Favoritos</OpcionFiltro>
+              </GrupoFiltro>
+              <GrupoFiltro titulo="Formato">{FORMATOS.map(x => <OpcionFiltro key={x.id} activa={fG.formato === x.id} onClick={() => setFG({ ...fG, formato: fG.formato === x.id ? null : x.id })}>{x.nombre}</OpcionFiltro>)}</GrupoFiltro>
+            </>}
+          </BotonFiltrar></div>
         )}
 
         {pestana === 'calendario' && <>
@@ -148,49 +183,14 @@ export default function Contenido({ datos, cambiar, soloLectura, limitePiezas, o
             debajo={<IdeasSinFecha piezas={sinFecha} d={d} soloLectura={soloLectura} eligiendo={eligiendo} setEligiendo={setEligiendo} abrir={setAbierta} duplicar={duplicar} nuevaPieza={nuevaPieza} ponerEnDia={ponerEnDia} tactil={tactil}/>}/>
           {premium && <PilaresDelMes d={d} hoy={hoy} onEditar={() => setVerPilares(true)} soloLectura={soloLectura}/>}
         </>}
-        {pestana === 'banco' && <Banco visibles={visibles} d={d} soloLectura={soloLectura} abrir={setAbierta} duplicar={duplicar} nuevaPieza={nuevaPieza}/>}
-        {pestana === 'ganchos' && <Ganchos d={d} set={set} soloLectura={soloLectura} pilarFiltro={pilarFiltro} premium={premium}/>}
+        {pestana === 'banco' && <Banco estado={procesoBanco} visibles={visibles} d={d} soloLectura={soloLectura} abrir={setAbierta} duplicar={duplicar} nuevaPieza={nuevaPieza}/>}
+        {pestana === 'ganchos' && <Ganchos d={d} set={set} soloLectura={soloLectura} pilarFiltro={pilarFiltro} premium={premium} filtro={fG}/>}
         {pestana === 'articulos' && <ListaArticulos/>}
       </div>
 
       {abierta && d.items.some(i => i.id === abierta) && (
         <Ficha key={abierta} pieza={d.items.find(i => i.id === abierta)!} d={d} set={set} editar={editar} soloLectura={soloLectura} hoy={hoy}
           cerrar={() => setAbierta(null)} duplicar={() => { duplicar(abierta); setAbierta(null) }}/>
-      )}
-      {verFiltros && (
-        <HojaInferior titulo={<span className="al-f" style={{ fontSize: 22 }}>Filtrar</span>} onCerrar={() => setVerFiltros(false)}
-          pie={cerrar => <>
-            <button className="al-boton" onClick={quitarFiltros} disabled={!cantFiltros}><X size={14}/> Quitar filtros</button>
-            <button className="al-boton al-boton-lleno" style={{ marginLeft: 'auto' }} onClick={cerrar}>
-              {pestana === 'ganchos' ? 'Listo' : `Ver ${visibles.length} ${visibles.length === 1 ? 'pieza' : 'piezas'}`}</button>
-          </>}>
-          {premium && <div className="co-fgrupo">
-            <h3>Mis pilares</h3>
-            {activos.length === 0
-              ? <span style={{ fontWeight: 700, fontSize: 14, color: 'var(--al-texto2)' }}>Todavía no tenés pilares: son los 3 a 5 temas de los que hablás siempre.</span>
-              : <div className="co-fops">{activos.map(p => {
-                const c = colorPilar(p.color), on = pilarFiltro === p.id
-                return <button key={p.id} aria-pressed={on} onClick={() => setPilarFiltro(on ? null : p.id)} className="co-chip-pilar" style={{ background: on ? c.solid : c.bg, color: on ? '#FFFFFF' : c.tx }}>
-                  <span style={{ width: 10, height: 10, borderRadius: '50%', background: on ? '#FFFFFF' : c.solid, flexShrink: 0 }}/>{p.nombre}</button>
-              })}</div>}
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-              <button className="al-boton" onClick={() => { setVerFiltros(false); setVerPilares(true) }} disabled={soloLectura}><Settings2 size={15}/> {activos.length ? 'Editar pilares' : 'Crear mis pilares'}</button>
-              <Link href="/altar/estrategia" className="al-boton" style={{ textDecoration: 'none' }}><Compass size={15}/> Ver mi estrategia</Link>
-            </div>
-          </div>}
-          {pestana !== 'ganchos' && ([
-            ['Embudo', EMBUDO, extra.embudo, (v: string | null) => setExtra({ ...extra, embudo: v as Embudo | null })],
-            ['Tipo', TIPOS, extra.tipo, (v: string | null) => setExtra({ ...extra, tipo: v as TipoContenido | null })],
-            ['Canal', CANALES, extra.canal, (v: string | null) => setExtra({ ...extra, canal: v as Canal | null })],
-          ] as const).map(([titulo, ops, valor, poner]) => (
-            <div key={titulo} className="co-fgrupo" role="group" aria-label={titulo}>
-              <h3>{titulo}</h3>
-              <div className="co-fops">{(ops as readonly { id: string; nombre: string }[]).map(o => (
-                <button key={o.id} className="co-op" aria-pressed={valor === o.id} onClick={() => poner(valor === o.id ? null : o.id)}>{o.nombre}</button>
-              ))}</div>
-            </div>
-          ))}
-        </HojaInferior>
       )}
       {premium && verPilares && <EditorPilares d={d} set={set} cerrar={() => setVerPilares(false)}/>}
     </div>
@@ -465,7 +465,9 @@ function IdeasSinFecha({ piezas, d, soloLectura, eligiendo, setEligiendo, abrir,
 // la cierra; tocar afuera con texto, la guarda. CÓMO SE ROMPE: Enter + salir de la caja a la vez guardarían dos veces → la
 // referencia «guardando» deja guardar una sola vez por apertura; texto vacío o solo espacios → no guarda; texto larguísimo →
 // tope de caracteres; límite de piezas → nuevaPieza avisa y no se cierra la caja (no se pierde lo escrito).
-function AgregarIdea({ onGuardar }: { onGuardar: (t: string) => string | null }) {
+function AgregarIdea({ onGuardar, etiqueta = 'Agregar idea', ayuda = 'Escribí tu idea y tocá Enter', tope = TOPES.titulo, aviso = 'Idea guardada.' }: {
+  onGuardar: (t: string) => string | boolean | null; etiqueta?: string; ayuda?: string; tope?: number; aviso?: string
+}) {
   const [abierto, setAbierto] = useState(false)
   const [texto, setTexto] = useState('')
   const guardando = useRef(false)
@@ -476,12 +478,12 @@ function AgregarIdea({ onGuardar }: { onGuardar: (t: string) => string | null })
     guardando.current = true
     const ok = onGuardar(t)
     guardando.current = false
-    if (ok) { toast('Idea guardada.'); setTexto(''); setAbierto(false) }
+    if (ok) { if (aviso) toast(aviso); setTexto(''); setAbierto(false) }
   }
-  if (!abierto) return <button className="co-soltar co-agregar-idea" onClick={() => setAbierto(true)}><Plus size={15}/> Agregar idea</button>
+  if (!abierto) return <button className="co-soltar co-agregar-idea" onClick={() => setAbierto(true)}><Plus size={15}/> {etiqueta}</button>
   return (
     <form onSubmit={e => { e.preventDefault(); guardar() }}>
-      <input autoFocus value={texto} maxLength={TOPES.titulo} onChange={e => setTexto(e.target.value)} placeholder="Escribí tu idea y tocá Enter" aria-label="Nueva idea"
+      <input autoFocus value={texto} maxLength={tope} onChange={e => setTexto(e.target.value)} placeholder={ayuda} aria-label={etiqueta}
         enterKeyHint="done" onKeyDown={e => { if (e.key === 'Escape') { setTexto(''); setAbierto(false) } }} onBlur={guardar} className="al-campo" style={{ width: '100%' }}/>
     </form>
   )
@@ -536,20 +538,15 @@ function PilaresDelMes({ d, hoy, onEditar, soloLectura }: { d: DatosContenido; h
 }
 
 // ───────────────────────── Banco de ideas (todas las piezas, filtrable por proceso)
-function Banco({ visibles, d, soloLectura, abrir, duplicar, nuevaPieza }: {
-  visibles: PiezaContenido[]; d: DatosContenido; soloLectura: boolean; abrir: (id: string) => void; duplicar: (id: string) => void; nuevaPieza: (t: string, f: string | null) => string | null
+function Banco({ estado, visibles, d, soloLectura, abrir, duplicar, nuevaPieza }: {
+  estado: EstadoPieza | null; visibles: PiezaContenido[]; d: DatosContenido; soloLectura: boolean; abrir: (id: string) => void; duplicar: (id: string) => void; nuevaPieza: (t: string, f: string | null) => string | null
 }) {
-  const [estado, setEstado] = useState<EstadoPieza | null>(null)
   const [q, setQ] = useState('')
   const lista = filtrarPiezas(visibles, { estado, texto: q })
   return (
     <section className="al-tarjeta-g" aria-label="Banco de ideas" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       <h2 className="al-f" style={{ margin: 0, fontSize: 26 }}>Banco de ideas <span style={{ color: 'var(--al-acento)' }}>{lista.length}</span></h2>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
-        <div className="al-tabs" role="group" aria-label="Filtrar por proceso">
-          <button className="al-tab al-tab-oscuro" aria-pressed={!estado} onClick={() => setEstado(null)}>Todas</button>
-          {ESTADOS.map(e => <button key={e.id} className="al-tab al-tab-oscuro" aria-pressed={estado === e.id} onClick={() => setEstado(estado === e.id ? null : e.id)}><span style={{ display: 'inline-block', width: 9, height: 9, borderRadius: '50%', background: e.color, marginRight: 6 }}/>{e.nombre}</button>)}
-        </div>
         <label style={{ position: 'relative', flex: '1 1 200px', display: 'flex' }}>
           <Search size={16} style={{ position: 'absolute', left: 12, top: 14, color: 'var(--al-texto2)' }} aria-hidden="true"/>
           <input value={q} onChange={e => setQ(e.target.value)} placeholder="Buscar" aria-label="Buscar en el banco" className="al-campo" style={{ flex: 1, paddingLeft: 36 }}/>
@@ -580,21 +577,21 @@ function Banco({ visibles, d, soloLectura, abrir, duplicar, nuevaPieza }: {
 }
 
 // ───────────────────────── Ganchos
-function Ganchos({ d, set, soloLectura, pilarFiltro, premium }: { d: DatosContenido; set: (nd: DatosContenido, g?: string) => void; soloLectura: boolean; pilarFiltro: string | null; premium: boolean }) {
-  const [texto, setTexto] = useState('')
+function Ganchos({ d, set, soloLectura, pilarFiltro, premium, filtro }: { d: DatosContenido; set: (nd: DatosContenido, g?: string) => void; soloLectura: boolean; pilarFiltro: string | null; premium: boolean; filtro: Pick<FiltroGancho, 'uso' | 'fav' | 'formato'> }) {
   const [f, setF] = useState<FiltroGancho>({})
   const [usando, setUsando] = useState<string | null>(null)
   const [pieza, setPieza] = useState('')
   const [notaAbierta, setNotaAbierta] = useState<string | null>(null)
-  const lista = filtrarGanchos(d.ganchos, { ...f, pilar: premium ? (pilarFiltro || f.pilar) : null })
+  const lista = filtrarGanchos(d.ganchos, { ...filtro, texto: f.texto, pilar: premium ? pilarFiltro : null })
   const activos = premium ? pilaresActivos(d) : []
   const editarG = (id: string, c: Partial<Gancho>, grupo?: string) => set({ ...d, ganchos: d.ganchos.map(g => g.id === id ? { ...g, ...c } : g) }, grupo)
   const candidatas = d.items.filter(i => i.estado !== 'publicado')
 
-  function agregar() {
-    const nd = agregarGancho(d, texto, pilarFiltro ? { pilar: pilarFiltro } : {})
-    if (!nd) { toast(d.ganchos.length >= TOPES.ganchos ? `Llegaste a ${TOPES.ganchos} ganchos. Borrá alguno para sumar más.` : texto.trim() ? 'Ese gancho ya lo tenés.' : 'Escribí el gancho.', 'info'); return }
-    set(nd); setTexto(''); toast('Gancho guardado.')
+  // devuelve true si lo guardó (así «+ Agregar gancho» se cierra); si no, avisa por qué y deja la caja abierta con el texto
+  function agregar(t: string) {
+    const nd = agregarGancho(d, t, pilarFiltro ? { pilar: pilarFiltro } : {})
+    if (!nd) { toast(d.ganchos.length >= TOPES.ganchos ? `Llegaste a ${TOPES.ganchos} ganchos. Borrá alguno para sumar más.` : t.trim() ? 'Ese gancho ya lo tenés.' : 'Escribí el gancho.', 'info'); return false }
+    set(nd); return true
   }
   function usar(gid: string) {
     if (!pieza) return
@@ -609,25 +606,8 @@ function Ganchos({ d, set, soloLectura, pilarFiltro, premium }: { d: DatosConten
         <h2 className="al-f" style={{ margin: 0, fontSize: 26 }}>Ganchos <span style={{ color: 'var(--al-acento)' }}>{d.ganchos.length}</span></h2>
         <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--al-texto2)' }}>La primera frase que hace que alguien se quede. Guardalas acá y usalas en tus piezas.</div>
       </div>
-      {!soloLectura && (
-        <form onSubmit={e => { e.preventDefault(); agregar() }} style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <input value={texto} maxLength={TOPES.textoGancho} onChange={e => setTexto(e.target.value)} placeholder="Ej: Nadie te cuenta esto del tarot…" aria-label="Nuevo gancho" className="al-campo" style={{ flex: '1 1 280px' }}/>
-          <button className="al-boton al-boton-lleno" disabled={!texto.trim()}><Plus size={15}/> Guardar</button>
-        </form>
-      )}
+      {!soloLectura && <AgregarIdea etiqueta="Agregar gancho" ayuda="Ej: Nadie te cuenta esto del tarot…" tope={TOPES.textoGancho} aviso="Gancho guardado." onGuardar={agregar}/>}
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
-        {!pilarFiltro && activos.length > 0 && (
-          <select className="al-campo" value={f.pilar || ''} onChange={e => setF({ ...f, pilar: e.target.value || null })} aria-label="Filtrar por pilar">
-            <option value="">Todos los pilares</option>{activos.map(p => <option key={p.id} value={p.id}>{p.nombre}</option>)}
-          </select>
-        )}
-        <select className="al-campo" value={f.uso || ''} onChange={e => setF({ ...f, uso: (e.target.value || null) as FiltroGancho['uso'] })} aria-label="Filtrar por uso">
-          <option value="">Usados y sin usar</option><option value="sin_usar">Sin usar</option><option value="usados">Usados</option>
-        </select>
-        <select className="al-campo" value={f.formato || ''} onChange={e => setF({ ...f, formato: (e.target.value || null) as Formato | null })} aria-label="Filtrar por formato">
-          <option value="">Todos los formatos</option>{FORMATOS.map(x => <option key={x.id} value={x.id}>{x.nombre}</option>)}
-        </select>
-        <button className="al-boton" aria-pressed={!!f.fav} onClick={() => setF({ ...f, fav: !f.fav })} style={f.fav ? { background: 'var(--al-suave)' } : undefined}><Star size={15} fill={f.fav ? 'currentColor' : 'none'}/> Favoritos</button>
         <label style={{ position: 'relative', flex: '1 1 180px', display: 'flex' }}>
           <Search size={16} style={{ position: 'absolute', left: 12, top: 14, color: 'var(--al-texto2)' }} aria-hidden="true"/>
           <input value={f.texto || ''} onChange={e => setF({ ...f, texto: e.target.value })} placeholder="Buscar" aria-label="Buscar ganchos" className="al-campo" style={{ flex: 1, paddingLeft: 36 }}/>
