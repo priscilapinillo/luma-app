@@ -25,7 +25,7 @@
 // · Pilar archivado → sus piezas lo siguen mostrando; no aparece para elegir en piezas nuevas.
 import { useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { ChevronLeft, ChevronRight, Plus, Copy, Trash2, Check, X, FileText, Star, Search, Settings2, CalendarPlus, Quote, Archive, RotateCcw, GripVertical, Compass } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Plus, Copy, Trash2, Check, X, FileText, Star, Search, Settings2, CalendarPlus, Quote, Archive, RotateCcw, Compass, Clock } from 'lucide-react'
 import { createClient } from '@/lib/supabase'
 import { toast } from '@/components/ToastProvider'
 import ListaArticulos from '@/components/altar/ListaArticulos'
@@ -420,20 +420,28 @@ function IdeasSinFecha({ piezas, d, soloLectura, eligiendo, setEligiendo, abrir,
         ? <div style={{ fontWeight: 700, color: 'var(--al-texto2)', fontSize: 14 }}>No tenés ideas sueltas. Cuando se te ocurra algo sin fecha, anotalo acá.</div>
         : <div className="co-ideas">
           {piezas.map(p => {
-            const pil = d.pilares.find(x => x.id === p.pilar), c = pil ? colorPilar(pil.color) : null, on = eligiendo === p.id
+            // Tarjeta de idea (como el diseño anterior): tarjeta propia, redondeada y con sombra; arriba el formato (y la hora),
+            // el título, y abajo el proceso (estado). Elegir día y Duplicar quedan como íconos chicos para no recargarla.
+            // En pantallas táctiles NO es draggable nativo: en el iPhone el arrastre del sistema le gana al nuestro y lo corta.
+            const on = eligiendo === p.id, f = formatoDe(p.formato), e = ESTADOS.find(x => x.id === p.estado) || ESTADOS[0]
             return (
-              <div key={p.id} className="co-idea" style={{ borderColor: on ? 'var(--al-acento)' : 'transparent' }} draggable={!soloLectura}
+              <div key={p.id} className="co-idea" style={{ borderColor: on ? 'var(--al-acento)' : undefined }} draggable={!soloLectura && !dedo}
                 onDragStart={ev => { ev.dataTransfer.effectAllowed = 'move'; try { ev.dataTransfer.setData('text/plain', p.id) } catch {} }}
                 {...tactil.props(p.id, p.titulo, !soloLectura)}>
-                <button onClick={() => { if (tactil.recienSolto()) return; abrir(p.id) }} style={{ border: 'none', background: 'transparent', padding: 0, textAlign: 'left', display: 'flex', gap: 8, alignItems: 'flex-start', color: 'var(--al-texto)', minHeight: 44, cursor: 'pointer' }}>
-                  <GripVertical size={17} style={{ flexShrink: 0, marginTop: 2, color: 'var(--al-texto2)' }} aria-hidden="true"/>
-                  <span style={{ font: '900 14px/1.35 Nunito,sans-serif', overflowWrap: 'anywhere' }}>{p.titulo || 'Sin título'}</span>
+                <div className="co-idea-cab">
+                  <span className="al-pastilla" style={{ background: f.fondo, color: f.texto }}>{f.nombre}</span>
+                  {p.hora && <span className="co-idea-hora"><Clock size={13} aria-hidden="true"/>{p.hora}</span>}
+                </div>
+                <button className="co-idea-t" onClick={() => { if (tactil.recienSolto()) return; abrir(p.id) }} aria-label={`${p.titulo || 'Sin título'}. ${f.nombre}, ${e.nombre}. Abrir ficha`}>
+                  {p.titulo || 'Sin título'}
                 </button>
-                {pil && c && <span><span className="al-pastilla" style={{ background: c.bg, color: c.tx }}>{pil.nombre}</span></span>}
-                {!soloLectura && <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                  <button className="al-boton" aria-pressed={on} onClick={() => setEligiendo(on ? null : p.id)} style={on ? { background: 'var(--al-suave)' } : undefined}><CalendarPlus size={15}/> {on ? 'Elegí el día' : 'Elegir día'}</button>
-                  <button className="al-boton" onClick={() => duplicar(p.id)} aria-label={`Duplicar «${p.titulo}»`}><Copy size={15}/> Duplicar</button>
-                </div>}
+                <div className="co-idea-pie">
+                  <span className="co-idea-estado"><span style={{ width: 9, height: 9, borderRadius: '50%', background: e.color }}/>{e.nombre}</span>
+                  {!soloLectura && <>
+                    <button className={'co-idea-ico' + (on ? ' on' : '')} aria-pressed={on} onClick={() => setEligiendo(on ? null : p.id)} aria-label={on ? 'Cancelar elegir día' : `Elegir día para «${p.titulo}»`} title={on ? 'Elegí el día arriba' : 'Elegir día'}><CalendarPlus size={17}/></button>
+                    <button className="co-idea-ico" onClick={() => duplicar(p.id)} aria-label={`Duplicar «${p.titulo}»`} title="Duplicar"><Copy size={16}/></button>
+                  </>}
+                </div>
               </div>
             )
           })}
@@ -844,10 +852,17 @@ const CSS = `
 }
 .co-dia-abierto{display:flex;flex-direction:column;gap:10px;padding:16px;border-radius:22px;background:var(--al-bg);border:1.5px solid var(--al-borde)}
 .co-lista-dia{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px}
-.co-ideas{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.co-ideas{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
 @media(max-width:900px){.co-ideas{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:620px){.co-ideas{grid-template-columns:1fr}}
-.co-idea{background:var(--al-bg);border:2px solid transparent;border-radius:18px;padding:12px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.co-idea{background:var(--al-tarjeta);border:1.5px solid var(--al-borde);border-radius:20px;padding:14px 14px 10px;display:flex;flex-direction:column;gap:8px;min-width:0;box-shadow:0 6px 18px rgba(39,52,74,.09)}
+.co-idea-cab{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.co-idea-hora{display:inline-flex;align-items:center;gap:4px;font:800 12.5px Nunito,sans-serif;color:var(--al-texto2)}
+.co-idea-t{border:none;background:transparent;padding:0;text-align:left;color:var(--al-texto);font:900 15px/1.35 Nunito,sans-serif;overflow-wrap:anywhere;cursor:pointer;min-height:24px}
+.co-idea-pie{display:flex;align-items:center;gap:6px}
+.co-idea-estado{flex:1;min-width:0;display:inline-flex;align-items:center;gap:7px;font:800 13px Nunito,sans-serif;color:var(--al-texto2)}
+.co-idea-ico{width:40px;height:40px;flex-shrink:0;border-radius:50%;border:1.5px solid var(--al-borde);background:transparent;color:var(--al-texto2);display:grid;place-items:center;cursor:pointer}
+.co-idea-ico.on{background:var(--al-acento);color:var(--al-sobre-acento);border-color:var(--al-acento)}
 .co-fila-pilar{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center;padding:14px 0;border-top:1.5px solid var(--al-borde)}
 @media(max-width:900px){.co-fila-pilar>*{flex:1 1 100% !important}}
 .co-gancho{display:flex;flex-direction:column;gap:10px;padding:12px;border-radius:18px;background:var(--al-bg)}
