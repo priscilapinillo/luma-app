@@ -827,7 +827,10 @@ const CSS = `
 .co-dia-cab{display:flex;flex-direction:column;align-items:center;padding:4px 0 2px}
 .co-dia-cab span{font:900 12px Nunito,sans-serif;letter-spacing:.16em;color:var(--al-texto2)}
 .co-dia-cab b{font-size:38px;line-height:1.05}
-.co-celu .co-ideas-sec{margin-top:6px;border-style:dashed;box-shadow:none;background:rgba(169,155,184,.12)}
+/* en el celu, Ideas sin fecha va dentro de la tarjeta del calendario: llega hasta sus bordes (sin doble margen) para que las ideas no se achiquen */
+.co-celu .co-ideas-sec{margin:6px -16px -20px;padding:20px 12px 16px;border:none;border-top:1.5px dashed var(--al-borde);border-radius:0 0 24px 24px;box-shadow:none;background:rgba(169,155,184,.12);gap:12px}
+.co-celu .co-ideas-sec .co-idea{padding:16px 16px 12px}
+.co-celu .co-ideas-sec .co-idea-t{font-size:16px}
 .co-tarjeta,.co-idea{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 @media(prefers-reduced-motion:reduce){.co-chip{transition:none}.co-chip.sobre{scale:none}}
 .co-dia{border:2px solid transparent;border-radius:22px;padding:10px;min-height:240px;display:flex;flex-direction:column;gap:8px;transition:background .15s}
