@@ -10,6 +10,7 @@ import {
   utcTimestampToLocalTime,
 } from '@/lib/datetime'
 import { toast } from '@/components/ToastProvider'
+import { problemasHorario, opcionesHora, dentroDeHorario, enPalabras, finDe, minDe, aHora } from '@/lib/horarios'
 
 const HORAS = Array.from({length: 17}, (_, i) => i + 7)
 const DIAS_SEMANA = ['Dom','Lun','Mar','Mié','Jue','Vie','Sáb']
@@ -63,6 +64,14 @@ const COLORES_SERVICIO: Record<string, { bg: string; text: string }> = {
 function formatDate(d: Date) {
   return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`
 }
+// listas de horas (24 h, con la hora en palabras). Si había guardada una hora fuera de la grilla (ej. 09:15), se suma para no perderla.
+const OPC_INICIO = opcionesHora()
+const OPC_FIN = opcionesHora(true)
+function conActual(opc: { valor: string; texto: string }[], actual: string) {
+  if (!actual || opc.some(o => o.valor === actual) || minDe(actual) === null) return opc
+  return [...opc, { valor: actual, texto: `${actual} · ${enPalabras(actual)}` }].sort((a, b) => (minDe(a.valor) ?? 0) - (minDe(b.valor) ?? 0))
+}
+
 export default function AgendaPage() {
   const hoy = new Date()
   const [vista, setVista] = useState<Vista>('semana')
@@ -229,10 +238,7 @@ export default function AgendaPage() {
 
   // Un día puede tener horario cortado (más de una franja, por ejemplo 10 a 13 y 16 a 20): se miran todas, no solo la primera
   function esFueraDeHorario(fecha: Date, hora: number): boolean {
-    const franjas = disponibilidad.filter(d => d.dia_semana === fecha.getDay() && d.activo)
-    if (franjas.length === 0) return true
-    const horaMin = hora * 60
-    return !franjas.some(f => horaMin >= horaAMin(f.hora_inicio) && horaMin < horaAMin(f.hora_fin))
+    return !dentroDeHorario(disponibilidad, fecha.getDay(), hora * 60)
   }
 
   async function moverTurno(turnoId: string, nuevaFecha: string, nuevaHora: string) {
@@ -295,6 +301,10 @@ export default function AgendaPage() {
 
   async function guardarDisponibilidad() {
     if (guardandoDisp) return
+    const probs = problemasHorario(dispLocal)
+    if (probs.some(x => x.bloquea)) { toast('Revisá los horarios marcados en rojo antes de guardar.', 'error'); return }
+    const madrugada = probs.filter(x => x.tipo === 'madrugada')
+    if (madrugada.length && !confirm(`Vas a ofrecer turnos de madrugada (${madrugada.map(x => DIAS_COMPLETO[x.dia]).join(', ')}). En tu página se van a poder reservar a esa hora. ¿Es así?`)) return
     setGuardandoDisp(true)
     try {
       const supabase = createClient()
@@ -304,7 +314,7 @@ export default function AgendaPage() {
       // (antes, los horarios que venían cargados por defecto no se guardaban y la página quedaba sin horarios)
       const filas = dispLocal
         .filter(d => d.hora_inicio && d.hora_fin)
-        .map(d => ({ user_id: user.id, dia_semana: d.dia_semana, hora_inicio: d.hora_inicio, hora_fin: d.hora_fin, activo: d.activo }))
+        .map(d => ({ user_id: user.id, dia_semana: d.dia_semana, hora_inicio: d.hora_inicio, hora_fin: d.hora_fin === '24:00' ? '00:00' : d.hora_fin, activo: d.activo }))
       const { data: anteriores, error: errLeer } = await supabase.from('availability').select('dia_semana,hora_inicio,hora_fin,activo').eq('user_id', user.id)
       if (errLeer) throw errLeer
       const { error: errBorrar } = await supabase.from('availability').delete().eq('user_id', user.id)
@@ -496,7 +506,15 @@ html.dark .celda.bloqueada{background:repeating-linear-gradient(45deg,#3D2E00,#3
         .disp-slider:before{content:'';position:absolute;width:14px;height:14px;left:3px;top:3px;background:white;border-radius:50%;transition:all 0.2s;box-shadow:0 1px 2px rgba(0,0,0,0.1)}
         .disp-switch input:checked + .disp-slider{background:var(--accent)}
         .disp-switch input:checked + .disp-slider:before{transform:translateX(16px)}
-        .disp-hora{padding:5px 8px;border-radius:7px;border:0.5px solid var(--border);font-size:11px;font-family:inherit;color:var(--text-primary);background:var(--bg-card);outline:none;width:80px}
+        .disp-hora{padding:8px 8px;border-radius:9px;border:0.5px solid var(--border);font-size:13px;font-family:inherit;color:var(--text-primary);background:var(--bg-card);outline:none;width:100%;min-width:0;min-height:40px}
+        .disp-campo{flex:1 1 150px;min-width:0;display:flex;flex-direction:column;gap:3px}
+        .disp-campo span{font-size:10.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--text-muted)}
+        .disp-dia-row{flex-wrap:wrap;align-items:flex-end !important}
+        .disp-quitar{width:32px;height:32px;border-radius:50%;border:none;background:var(--pink-light);color:var(--vencido,#A24B47);cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0}
+        .disp-aviso{font-size:12px;line-height:1.45;font-weight:600;padding:8px 11px;border-radius:10px;margin:2px 0 6px;background:#FEF3C7;color:#8A5A00}
+        .disp-aviso.mal{background:var(--pink-light);color:var(--vencido,#A24B47)}
+        .a-aviso-horario{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 12px;padding:12px 14px;border-radius:14px;background:var(--pink-light);color:var(--vencido,#A24B47);font-size:13px;font-weight:600;line-height:1.45}
+        .a-aviso-horario button{border:none;background:var(--accent);color:#fff;border-radius:999px;padding:8px 14px;font:700 12.5px inherit;cursor:pointer;font-family:inherit}
         .disp-hora:focus{border-color:var(--accent)}
         .disp-hora:disabled{opacity:0.4;cursor:not-allowed}
         .disp-sep{font-size:11px;color:var(--text-muted)}
@@ -537,6 +555,12 @@ html.dark .celda.bloqueada{background:repeating-linear-gradient(45deg,#3D2E00,#3
           </div>
         </div>
         
+        {problemasHorario(disponibilidad).some(x => x.bloquea) && (
+          <div className="a-aviso-horario" role="alert">
+            <span style={{flex:'1 1 220px'}}>Tus horarios de atención tienen algo raro (franjas que se pisan o que terminan antes de empezar). Tu página puede estar mostrando turnos que no querés.</span>
+            <button onClick={() => { setDispLocal([...disponibilidad]); setModalDisponibilidad(true) }}>Revisar horarios</button>
+          </div>
+        )}
         {vistaTab === 'calendario' && (
           <div style={{
             background:'#EFF6FF', border:'0.5px solid #BFDBFE',
@@ -848,37 +872,44 @@ html.dark .celda.bloqueada{background:repeating-linear-gradient(45deg,#3D2E00,#3
                       <span className="disp-slider"/>
                     </label>
                   </div>
-                  {franjasDia.map((franja, fi) => (
+                  {franjasDia.map((franja, fi) => {
+                    const cambiar = (campo: 'hora_inicio' | 'hora_fin', valor: string) => {
+                      const franjaTarget = dispLocal.filter(p => p.dia_semana === dia)[fi]
+                      setDispLocal(prev => prev.map(x => x === franjaTarget ? { ...x, [campo]: valor } : x))
+                    }
+                    const fin = franja.hora_fin === '00:00' ? '24:00' : franja.hora_fin
+                    return (
                     <div key={fi} className="disp-dia-row" style={{marginBottom:'6px'}}>
-                      <input type="time" className="disp-hora" value={franja.hora_inicio} disabled={!estaActivo}
-                        onChange={e => {
-                          const franjasDiaActual = dispLocal.filter(p => p.dia_semana===dia)
-                          const franjaTarget = franjasDiaActual[fi]
-                          setDispLocal(prev => prev.map(x => x === franjaTarget ? {...x, hora_inicio: e.target.value} : x))
-                        }}/>
-                      <span className="disp-sep">a</span>
-                      <input type="time" className="disp-hora" value={franja.hora_fin} disabled={!estaActivo}
-                        onChange={e => {
-                          const franjasDiaActual = dispLocal.filter(p => p.dia_semana===dia)
-                          const franjaTarget = franjasDiaActual[fi]
-                          setDispLocal(prev => prev.map(x => x === franjaTarget ? {...x, hora_fin: e.target.value} : x))
-                        }}/>
+                      <label className="disp-campo"><span>Desde</span><select className="disp-hora" aria-label={`${DIAS_COMPLETO[dia]}: desde`} value={franja.hora_inicio} disabled={!estaActivo} onChange={e => cambiar('hora_inicio', e.target.value)}>
+                        {conActual(OPC_INICIO, franja.hora_inicio).map(o => <option key={o.valor} value={o.valor}>{o.texto}</option>)}
+                      </select></label>
+                      <label className="disp-campo"><span>Hasta</span><select className="disp-hora" aria-label={`${DIAS_COMPLETO[dia]}: hasta`} value={fin} disabled={!estaActivo} onChange={e => cambiar('hora_fin', e.target.value)}>
+                        {conActual(OPC_FIN, fin).map(o => <option key={o.valor} value={o.valor}>{o.texto}</option>)}
+                      </select></label>
                       {franjasDia.length > 1 && (
-                        <button onClick={() => setDispLocal(prev => {
+                        <button aria-label="Quitar esta franja" onClick={() => setDispLocal(prev => {
                           const franjasDiaActual = prev.filter(p => p.dia_semana===dia)
                           const franjaABorrar = franjasDiaActual[fi]
                           return prev.filter(x => x !== franjaABorrar)
                         })}
-                          style={{width:'20px',height:'20px',borderRadius:'50%',border:'none',background:'#FEE2E2',color:'#EF4444',cursor:'pointer',display:'flex',alignItems:'center',justifyContent:'center',fontSize:'12px',flexShrink:0}}>
+                          className="disp-quitar">
                           ×
                         </button>
                       )}
                     </div>
+                    )
+                  })}
+                  {estaActivo && problemasHorario(dispLocal).filter(x => x.dia === dia).map((x, k) => (
+                    <div key={k} role={x.bloquea ? 'alert' : undefined} className={'disp-aviso' + (x.bloquea ? ' mal' : '')}>{x.texto}</div>
                   ))}
                   {estaActivo && (
-                    <button onClick={() => setDispLocal(prev => [...prev, {
-                      dia_semana: dia, hora_inicio: '09:00', hora_fin: '18:00', activo: true, esNueva: true
-                    }])}
+                    <button onClick={() => setDispLocal(prev => {
+                      // la franja nueva arranca donde termina la última del día (así no se pisan); si no entra, 18 a 20
+                      const fines = prev.filter(x => x.dia_semana === dia).map(x => finDe(x.hora_fin)).filter((m): m is number => m !== null)
+                      const desde = fines.length ? Math.max(...fines) : 540
+                      const ini = desde <= 1380 ? desde : 1080, hasta = Math.min(ini + 180, 1440)
+                      return [...prev, { dia_semana: dia, hora_inicio: aHora(ini), hora_fin: hasta === 1440 ? '24:00' : aHora(hasta), activo: true, esNueva: true }]
+                    })}
                       style={{fontSize:'11px',color:'var(--accent)',background:'transparent',border:'0.5px solid var(--accent)',borderRadius:'8px',padding:'4px 10px',cursor:'pointer',fontFamily:'inherit',marginTop:'4px'}}>
                       + Agregar franja
                     </button>
@@ -886,7 +917,7 @@ html.dark .celda.bloqueada{background:repeating-linear-gradient(45deg,#3D2E00,#3
                 </div>
               )
             })}
-            <button className="save-btn" style={{marginTop:'8px'}} onClick={guardarDisponibilidad} disabled={guardandoDisp}>
+            <button className="save-btn" style={{marginTop:'8px'}} onClick={guardarDisponibilidad} disabled={guardandoDisp || problemasHorario(dispLocal).some(x => x.bloquea)}>
               {guardandoDisp ? 'Guardando...' : 'Guardar disponibilidad'}
             </button>
           </div>

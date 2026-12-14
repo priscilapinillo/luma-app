@@ -3,6 +3,7 @@ import { revisarCupon, reservarUso, precioConDescuento, normalizarCodigo } from 
 import { createClient } from '@supabase/supabase-js'
 import { calcularAcceso, pareceDesactualizado } from '@/lib/acceso'
 import { enviarAviso } from '@/lib/push'
+import { entraEnHorario, minDe, type Franja } from '@/lib/horarios'
 
 // Reserva desde la página pública. Antes el navegador escribía directo en la base (pacientes y turnos),
 // y para eso la base dejaba que CUALQUIERA leyera todos los pacientes y turnos de todas las terapeutas.
@@ -95,6 +96,16 @@ export async function POST(req: NextRequest) {
     let maxDia = 0
     const duracion = Number(servicio.duracion_estimada) || 60
     if (!esEntrega && hora !== '00:00') {
+      // el turno tiene que caer completo dentro del horario de atención de ese día (misma cuenta que la página: lib/horarios).
+      // Frena reservas a horas que la terapeuta no ofrece (página abierta desde antes de un cambio, o un pedido armado a mano).
+      // Si no se pudo leer el horario, no se arriesga: mejor un reintento que un turno a las 4 de la mañana.
+      const minHora = minDe(hora)
+      const diaSemana = new Date(fecha + 'T12:00:00').getDay()
+      const { data: franjas, error: errFr } = await s.from('availability').select('dia_semana, hora_inicio, hora_fin, activo').eq('user_id', therapistId)
+      if (errFr) return NextResponse.json({ ok: false, motivo: 'error' }, { status: 503 })
+      if (minHora === null || Number.isNaN(diaSemana) || !entraEnHorario((franjas || []) as Franja[], diaSemana, minHora, duracion)) {
+        return NextResponse.json({ ok: false, motivo: 'fuera_de_horario' }, { status: 409 })
+      }
       const { data: ocupados } = await s.rpc('horarios_ocupados', { p_terapeuta: therapistId })
       const ini = horaAMin(hora), fin = ini + duracion
       const choca = (ocupados || []).some((o: any) => String(o.fecha || '').slice(0, 10) === fecha &&

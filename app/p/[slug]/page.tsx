@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState, useRef, useMemo } from 'react'
+import { iniciosDelDia } from '@/lib/horarios'
 import { createClient } from '@/lib/supabase'
 import { horaAMin, slotConflictsWithBlock } from '@/lib/datetime'
 import { ChevronLeft, ChevronRight, Check, Clock, Shield, ChevronDown, Music2, Camera, Mic, PlayCircle, FileDown, Link as LinkIcon } from 'lucide-react'
@@ -144,6 +145,11 @@ async function crearSesionYBooking(
         toast('Ese horario se acaba de ocupar. Elegí otro, por favor.', 'error')
         try { window.dispatchEvent(new CustomEvent('luma-dia-completo', { detail: '' })) } catch {} // refresca los horarios
       }
+      else if (r.motivo === 'fuera_de_horario') {
+        toast('Ese horario ya no está disponible: la terapeuta cambió sus horarios. Elegí otro, por favor.', 'error')
+        // la página vuelve a leer los horarios (sin recargar ni perder lo escrito) y vuelve a la lista de horarios
+        try { window.dispatchEvent(new CustomEvent('luma-horario-cambio')); window.dispatchEvent(new CustomEvent('luma-dia-completo', { detail: '' })) } catch {}
+      }
       else if (r.motivo === 'cupon') toast(r.mensaje || 'Este cupón ya no está disponible.', 'error')
       else if (r.motivo === 'demasiadas') toast('Hiciste muchas reservas seguidas. Esperá un rato e intentá de nuevo.', 'error')
       else if (r.motivo === 'servicio_invalido') toast('Este servicio ya no está disponible. Actualizá la página, por favor.', 'error')
@@ -252,6 +258,19 @@ export default function PaginaPublica({ params }: { params: Promise<{ slug: stri
     window.addEventListener('luma-dia-completo', alLlenarse)
     return () => window.removeEventListener('luma-dia-completo', alLlenarse)
   }, [])
+  // si el servidor avisó que la terapeuta cambió sus horarios, se vuelven a leer
+  useEffect(() => {
+    const recargar = async () => {
+      const uid = (terapeuta as any)?.user_id
+      if (!uid) return
+      try {
+        const { data } = await createClient().from('availability').select('*').eq('user_id', uid)
+        if (data) setDisponibilidad(data)
+      } catch {}
+    }
+    window.addEventListener('luma-horario-cambio', recargar)
+    return () => window.removeEventListener('luma-horario-cambio', recargar)
+  }, [terapeuta])
   const [bloqueos, setBloqueos] = useState<{fecha_inicio:string;fecha_fin:string}[]>([])
   const [entregasLlenas, setEntregasLlenas] = useState(false)
   const [loading, setLoading] = useState(true)
@@ -501,10 +520,10 @@ export default function PaginaPublica({ params }: { params: Promise<{ slug: stri
     const ahoraMin = ahoraFecha.getHours() * 60 + ahoraFecha.getMinutes()
     const dur = servicioSel.duracion_estimada || 60
     const horarios: string[] = []
-    for (const franja of franjas) {
-    const inicio = horaAMin(franja.hora_inicio)
-    const fin = horaAMin(franja.hora_fin)
-    for (let min = inicio; min + dur <= fin; min += 30) {
+    // inicios posibles según el horario (lib/horarios: 00:00 al final = medianoche; franjas rotas o invertidas no dan turnos;
+    // si dos franjas se pisan, cada horario aparece una sola vez). Es la misma cuenta que revisa el servidor al reservar.
+    {
+    for (const min of iniciosDelDia(franjas, diaSemana, dur)) {
       if (fecha === hoyStr && min <= ahoraMin) continue // hoy: no se ofrecen horarios que ya pasaron
       const h = Math.floor(min / 60), m = min % 60
       const horaStr = `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}`
