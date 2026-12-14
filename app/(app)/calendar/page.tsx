@@ -420,7 +420,7 @@ export default function AgendaPage() {
         @media(hover:hover){.ag-ev:hover{box-shadow:0 4px 14px rgba(var(--shadow-rgb),.14)}}
         .ag-ev.dragging{opacity:.4}
         .ag-ev b{display:block;font-size:13px;font-weight:700;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-        .ag-ev span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:12px;line-height:1.3;opacity:.85;overflow-wrap:break-word;hyphens:auto}
+        .ag-ev span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:12px;line-height:1.3;opacity:.85;overflow-wrap:anywhere}
         .ag-ev i{display:block;font-style:normal;font-size:11.5px;opacity:.75;margin-top:1px}
         @media(prefers-reduced-motion:reduce){.celda,.ag-ev{transition:none}}
 
