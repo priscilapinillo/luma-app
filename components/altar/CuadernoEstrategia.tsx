@@ -32,9 +32,9 @@
 //  17.  Editar sin querer: bloqueo + confirmación + versión anterior recuperable.
 //  18.  Volver a la anterior: avisa que pilares e ideas viven en Contenido y no vuelven atrás (no se tocan).
 //  19.  Límite de piezas del plan al sumar ideas en el mapa: se explica y no se suma nada.
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
-import { ArrowLeft, Check, CloudOff, Loader2, AlertCircle, Lock, Pencil, RotateCcw, Plus, X, Quote, ArrowRight, Sparkles } from 'lucide-react'
+import { ArrowLeft, Check, CloudOff, Loader2, AlertCircle, Lock, Pencil, RotateCcw, Plus, X, Quote, ArrowRight, Sparkles, BookOpen, Download, Copy } from 'lucide-react'
 import { toast } from '@/components/ToastProvider'
 import HojaInferior from '@/components/HojaInferior'
 import { useGuardado, type EstadoGuardado } from '@/components/altar/useGuardado'
@@ -47,7 +47,7 @@ import {
 import {
   ESTACIONES_ESTRATEGIA, ULTIMA, DAFO, EJEMPLO_OBJETIVO, CAMPOS_PERSONA, PREGUNTAS_PILARES, TOPES_E,
   normalizarEstrategia, puedeEscribir, fraseObjetivo, completas, avisoRitmo, celdasMapa, huecos, sumarIdeaAlMapa, frasesAGanchos,
-  aplicarPreferidos, deEstaSemana, mensajeEstrategia, type DatosEstrategia,
+  aplicarPreferidos, deEstaSemana, mensajeEstrategia, textoEstrategia, type DatosEstrategia,
 } from '@/lib/estrategia'
 
 export type FilaEstrategia = { id: string; nombre: string; datos: unknown; anterior: unknown; anterior_en: string | null; version: number }
@@ -218,11 +218,48 @@ function Campo({ etiqueta, valor, ejemplo, tope, onCambiar, escribir, largo }: {
   )
 }
 
+// MINI GUÍA (estación 1). QUÉ HACE: 1) tarjeta "Antes de empezar" con dos botones: Ver (abre el PDF en otra pestaña) y
+// Descargar (lo baja); 2) se puede cerrar con la ✕ y queda como un link chiquito para volver a abrirla; 3) recuerda si la cerró.
+// CÓMO SE ROMPE Y CÓMO SE EVITA: es un archivo fijo de la app (public/guias), así que no depende de la base ni del plan ·
+// sin internet → el navegador muestra su aviso y la página no se rompe · celular → link común, sin visor incrustado (en iPhone
+// los visores fallan) · sin localStorage o en modo privado → la tarjeta se ve siempre, pero se puede cerrar igual · se abre en
+// pestaña nueva con noopener → no pierde lo que estaba escribiendo · teclado y lector → links con nombre y ✕ con aria-label ·
+// pantalla chica → los botones bajan de renglón · tocar mil veces → son links, no guardan nada.
+const GUIA = '/guias/mini-guia-estrategia.pdf'
+const CLAVE_GUIA = 'luma-mini-guia-cerrada'
+function MiniGuia() {
+  const [cerrada, setCerrada] = useState(false)
+  useEffect(() => { try { setCerrada(localStorage.getItem(CLAVE_GUIA) === '1') } catch {} }, [])
+  const cerrar = (v: boolean) => { setCerrada(v); try { v ? localStorage.setItem(CLAVE_GUIA, '1') : localStorage.removeItem(CLAVE_GUIA) } catch {} }
+  if (cerrada) return (
+    <button type="button" className="es-texto-link" style={{ alignSelf: 'flex-start', display: 'inline-flex', gap: 5, alignItems: 'center' }} onClick={() => cerrar(false)}>
+      <BookOpen size={13}/> Mini guía: para qué sirve cada paso
+    </button>
+  )
+  return (
+    <div className="es-tarjeta es-guia">
+      <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div className="es-eyebrow">Antes de empezar</div>
+          <div className="al-f" style={{ fontSize: 19, lineHeight: 1.2, marginTop: 2 }}>Mini guía: para qué sirve cada paso</div>
+          <p className="es-gris" style={{ margin: '4px 0 0', fontSize: 13.5 }}>En 4 páginas: para qué completás cada estación, cómo hacerlo y qué hacer cuando termines.</p>
+        </div>
+        <button type="button" className="es-x" aria-label="Cerrar la mini guía" onClick={() => cerrar(true)}><X size={16}/></button>
+      </div>
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        <a className="es-mini es-mini-lleno" href={GUIA} target="_blank" rel="noopener noreferrer"><BookOpen size={14}/> Ver la mini guía</a>
+        <a className="es-mini" href={GUIA} download="Mini guía - Estrategia de contenidos (Luma).pdf"><Download size={14}/> Descargar PDF</a>
+      </div>
+    </div>
+  )
+}
+
 // 1 · DAFO: una pregunta guiada por cuadrante
 function Dafo({ d, setE, escribir }: PE) {
   return (
     <>
       <Cabeza n={1} titulo="Tu punto de partida" texto="Cuatro preguntas para ver dónde estás hoy. No hace falta que sea perfecto: con dos o tres ideas por cuadro alcanza."/>
+      <MiniGuia/>
       <div className="es-dafo">
         {DAFO.map(q => (
           <label key={q.id} className="es-cuadro" style={{ background: q.color }}>
@@ -523,6 +560,7 @@ function MiEstrategia({ d, c, hoy, hechas, ir, darPorCreada }: { d: DatosEstrate
           </div>
         )}
       </div>
+      <EnPalabras parrafos={textoEstrategia(d, c)} titulo={d.persona.nombre ? `Mi estrategia · para ${d.persona.nombre.trim()}` : 'Mi estrategia de contenido'}/>
       <Bloque titulo="Objetivos" ir={() => ir(2)}>
         {objetivos.length ? objetivos.map(({ e, f }) => <p key={e.id} style={{ margin: 0 }}><b>{e.nombre}:</b> {f}</p>) : <span className="es-gris">Sin objetivos todavía.</span>}
       </Bloque>
@@ -539,6 +577,71 @@ function MiEstrategia({ d, c, hoy, hechas, ir, darPorCreada }: { d: DatosEstrate
         ) }) : <span className="es-gris">Nada agendado esta semana.</span>}
       </Bloque>
     </div>
+  )
+}
+// TU ESTRATEGIA EN PALABRAS. QUÉ HACE: 1) muestra el texto corrido armado con lo que completó (lib/estrategia: textoEstrategia);
+// 2) Copiar texto lo pone en el portapapeles; 3) Descargar mi estrategia abre una hoja con la estética de Luma (fondo puntillado,
+// Fraunces + Nunito) y el diálogo de imprimir, donde se elige "Guardar como PDF".
+// CÓMO SE ROMPE Y CÓMO SE EVITA: nada completado → aviso "Completá algunas estaciones" y sin botones · falta un dato → esa frase
+// no aparece · portapapeles bloqueado (navegador viejo, http, permiso) → se copia con el método viejo y, si tampoco, se avisa ·
+// doble toque o 100 toques → cada acción es instantánea y no guarda nada · ventanas emergentes bloqueadas → se imprime con un
+// marco oculto en la misma página · textos con < o & → se escapan antes de armar la hoja (no se rompe ni se inyecta nada) ·
+// las fuentes no cargan → Georgia y sans-serif de respaldo · tema oscuro → la hoja impresa siempre es clara · lector → región con título.
+const esc = (x: string) => x.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+function hojaImprimible(titulo: string, parrafos: string[]): string {
+  const hoy = new Date().toLocaleDateString('es-AR', { day: 'numeric', month: 'long', year: 'numeric' })
+  return `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>${esc(titulo)}</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght,SOFT@9..144,400..900,100&family=Nunito:wght@500;700;800;900&display=swap">
+<style>@page{size:A4;margin:0}*{box-sizing:border-box}html,body{margin:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+body{font-family:Nunito,system-ui,sans-serif;color:#27344A;background:#F4F1EC;background-image:radial-gradient(rgba(98,107,145,.22) 1px,transparent 1.2px);background-size:16px 16px;min-height:100vh;padding:18mm 16mm}
+.mini{font:900 8pt Nunito,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#6E7388}
+h1{font-family:Fraunces,Georgia,serif;font-variation-settings:'SOFT' 100;font-weight:850;letter-spacing:-.01em;font-size:28pt;line-height:1.05;margin:3mm 0 7mm}
+.t{background:#FFFCF7;border:1px solid #E6DCCE;border-radius:18px;padding:7mm 8mm}
+p{margin:0 0 4mm;font-size:12pt;line-height:1.6}p:last-child{margin:0}
+.pie{margin-top:6mm;font-size:8.5pt;color:#6E7388;display:flex;justify-content:space-between}</style></head><body>
+<div class="mini">Luma · Estrategia de contenido</div><h1>${esc(titulo)}</h1>
+<div class="t">${parrafos.map(x => `<p>${esc(x)}</p>`).join('')}</div>
+<div class="pie"><span>Creada con Luma</span><span>${esc(hoy)}</span></div>
+<script>window.onload=function(){(document.fonts&&document.fonts.ready||Promise.resolve()).then(function(){setTimeout(function(){window.print()},150)})}<\/script>
+</body></html>`
+}
+function EnPalabras({ parrafos, titulo }: { parrafos: string[]; titulo: string }) {
+  const texto = parrafos.join('\n\n')
+  async function copiar() {
+    try { await navigator.clipboard.writeText(texto); toast('Copiaste tu estrategia.', 'success'); return } catch {}
+    try {
+      const t = document.createElement('textarea'); t.value = texto; t.setAttribute('readonly', ''); t.style.position = 'fixed'; t.style.opacity = '0'
+      document.body.appendChild(t); t.select(); const ok = document.execCommand('copy'); t.remove()
+      if (ok) { toast('Copiaste tu estrategia.', 'success'); return }
+    } catch {}
+    toast('No se pudo copiar. Mantené apretado el texto para copiarlo a mano.', 'error')
+  }
+  function descargar() {
+    const html = hojaImprimible(titulo, parrafos)
+    const w = window.open('', '_blank')
+    if (w) { w.document.open(); w.document.write(html); w.document.close(); return }
+    // ventanas emergentes bloqueadas: se imprime desde un marco oculto en esta misma página
+    const f = document.createElement('iframe'); f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0'
+    document.body.appendChild(f)
+    const doc = f.contentDocument
+    if (!doc) { f.remove(); toast('No se pudo preparar el PDF. Probá de nuevo.', 'error'); return }
+    doc.open(); doc.write(html.replace(/<script>[\s\S]*?<\/script>/, '')); doc.close()
+    setTimeout(() => { try { f.contentWindow?.focus(); f.contentWindow?.print() } catch {} setTimeout(() => f.remove(), 60000) }, 600)
+  }
+  return (
+    <section className="es-tarjeta es-palabras" aria-labelledby="es-palabras-t">
+      <span id="es-palabras-t" className="es-etq">Tu estrategia en palabras</span>
+      {parrafos.length
+        ? <>
+            <div className="es-palabras-txt">{parrafos.map((x, i) => <p key={i}>{x}</p>)}</div>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <button type="button" className="es-mini" onClick={copiar}><Copy size={14}/> Copiar texto</button>
+              <button type="button" className="es-mini es-mini-lleno" onClick={descargar}><Download size={14}/> Descargar mi estrategia (PDF)</button>
+            </div>
+            <span className="es-gris" style={{ fontSize: 12 }}>Al descargar se abre para imprimir: elegí «Guardar como PDF».</span>
+          </>
+        : <span className="es-gris">Completá algunas estaciones y acá se arma tu estrategia en un texto.</span>}
+    </section>
   )
 }
 function Bloque({ titulo, ir, children }: { titulo: string; ir: () => void; children: React.ReactNode }) {
@@ -597,6 +700,10 @@ const CSS = `
 .es-frases li{display:flex;align-items:center;gap:8px;background:var(--al-bg);border-radius:14px;padding:6px 6px 6px 12px;font-weight:800;font-size:14px}
 .es-x{width:32px;height:32px;flex-shrink:0;border-radius:50%;border:none;background:transparent;color:var(--al-texto2);display:grid;place-items:center;cursor:pointer}
 .es-preguntas{display:flex;flex-wrap:wrap;gap:6px}
+.es-guia{background:var(--al-suave);border-color:transparent}
+.es-guia a.es-mini{text-decoration:none}
+.es-palabras-txt p{margin:0 0 8px;font-weight:700;font-size:15px;line-height:1.6;overflow-wrap:anywhere}
+.es-palabras-txt p:last-child{margin:0}
 .es-preguntas span{background:var(--al-suave);border-radius:999px;padding:6px 12px;font-size:12.5px;font-weight:800}
 .es-nombre-pilar{flex:1;min-width:0;font-size:19px;border:none;border-bottom:1.5px solid var(--al-borde);background:transparent;color:var(--al-texto);padding:4px 0;outline:none}
 .es-color{width:24px;height:24px;border-radius:50%;border:none;padding:0;cursor:pointer;outline-offset:2px}

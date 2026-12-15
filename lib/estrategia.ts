@@ -202,3 +202,66 @@ export function mensajeEstrategia(e: unknown): { texto: string; tipo: 'plan' | '
   if (typeof navigator !== 'undefined' && navigator.onLine === false) return { texto: 'Sin conexión: se guarda cuando vuelva.', tipo: 'red' }
   return { texto: 'No se pudo guardar. Probá de nuevo.', tipo: 'otro' }
 }
+
+// ── "Tu estrategia en palabras" (cierre). Arma un texto corrido con lo que completó.
+// QUÉ HACE: 1) una frase por tema (persona, punto de partida, pilares, metas, canales y ritmo); 2) si falta un dato, esa
+// parte no aparece (nunca quedan "…" ni frases a medias); 3) devuelve párrafos listos para mostrar, copiar o imprimir.
+// CÓMO SE ROMPE Y CÓMO SE EVITA: campos vacíos o con espacios → se saltean · textos con punto final o mayúscula → se
+// acomodan para que la frase se lea bien · textos larguísimos → ya vienen con tope desde normalizarEstrategia · un solo
+// pilar o un solo canal → singular ("1 tema", sin "y") · nada completado → lista vacía y la pantalla muestra un aviso.
+const limpio = (x: string) => x.trim().replace(/\s+/g, ' ').replace(/[.;,\s]+$/, '')
+// primera letra en minúscula para seguir la frase, salvo nombres propios de redes (Instagram, WhatsApp…) o siglas (IG, DM)
+const PROPIOS = new Set(CANALES.map(c => c.nombre.toLowerCase()).concat(['ig', 'dm', 'google', 'spotify', 'telegram', 'pinterest']))
+const minus = (x: string) => {
+  if (!x) return x
+  const w = x.split(/[\s,.;:]/)[0]
+  if (PROPIOS.has(w.toLowerCase()) || (w.length > 1 && w === w.toUpperCase())) return x
+  return x.charAt(0).toLowerCase() + x.slice(1)
+}
+export function enLista(xs: string[]): string {
+  const l = xs.map(limpio).filter(Boolean)
+  return l.length <= 1 ? (l[0] || '') : `${l.slice(0, -1).join(', ')} y ${l[l.length - 1]}`
+}
+export function textoEstrategia(d: DatosEstrategia, c: DatosContenido): string[] {
+  const p = d.persona, out: string[] = []
+  // 1) a quién le habla
+  const nombre = limpio(p.nombre), edad = limpio(p.edad), sit = limpio(p.situacion), desea = limpio(p.deseos)
+  if (nombre || sit || desea) {
+    let f = `Tu estrategia es hablarle a ${nombre || 'tu persona ideal'}`
+    if (edad) f += `, ${minus(edad)}`
+    if (sit) f += `, que ${minus(sit)}`
+    if (desea) f += `${sit ? ' y' : ', que'} quiere ${minus(desea)}`
+    out.push(f + '.')
+  }
+  const duele = limpio(p.dolores), frena = limpio(p.objeciones), busca = limpio(p.dondeBusca)
+  const extra: string[] = []
+  if (duele) extra.push(`Lo que le duele o le preocupa: ${minus(duele)}.`)
+  if (frena) extra.push(`Lo que la frena para reservar: ${minus(frena)}.`)
+  if (busca) extra.push(`Dónde busca respuestas: ${minus(busca)}.`)
+  if (extra.length) out.push(extra.join(' '))
+  // 2) punto de partida
+  const fo = limpio(d.dafo.fortalezas), de = limpio(d.dafo.debilidades), op = limpio(d.dafo.oportunidades), am = limpio(d.dafo.amenazas)
+  const dafo: string[] = []
+  if (fo) dafo.push(`Partís de lo que te hace única: ${minus(fo)}.`)
+  if (de) dafo.push(`Lo que hoy te frena: ${minus(de)}.`)
+  if (op) dafo.push(`Afuera te ayuda que ${minus(op)}.`)
+  if (am) dafo.push(`Tené en cuenta que ${minus(am)}.`)
+  if (dafo.length) out.push(dafo.join(' '))
+  // 3) pilares
+  const pil = pilaresActivos(c).map(x => limpio(x.nombre)).filter(Boolean)
+  if (pil.length) out.push(`Vas a hablar de ${pil.length === 1 ? '1 tema' : `${pil.length} temas`}: ${enLista(pil)}.`)
+  // 4) metas (la misma frase de la estación 2, sin el "Quiero")
+  const metas = EMBUDO.map(e => fraseObjetivo(d.objetivos[e.id])).filter(Boolean)
+    .map(f => minus(f.replace(/^Quiero\s+/, '').replace(/\s*Lo mido con:.*$/, '').replace(/\.$/, '')))
+  if (metas.length) out.push(`${metas.length === 1 ? 'Tu meta' : 'Tus metas'}: ${enLista(metas)}.`)
+  // 5) canales y ritmo
+  const can = d.canales.map(k => CANALES.find(x => x.id === k)?.nombre || '').filter(Boolean)
+  const r = d.ritmo, rep = EMBUDO.filter(e => r.reparto[e.id] > 0).map(e => `${r.reparto[e.id]} para ${e.nombre.toLowerCase()}`)
+  if (can.length || r.porSemana) {
+    let f = can.length ? `Publicás en ${enLista(can)}` : 'Publicás'
+    if (r.porSemana) f += `, ${r.porSemana === 1 ? '1 pieza' : `${r.porSemana} piezas`} por semana`
+    if (rep.length && r.porSemana) f += `: ${enLista(rep)}`
+    out.push(f + '.')
+  }
+  return out
+}
