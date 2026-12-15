@@ -12,7 +12,7 @@
 // · pago pendiente (efectivo) → no da acceso; la revisión de cada hora lo vuelve a mirar hasta 3 días
 // · Mercado Pago caído o token vencido → no cambia nada; se reintenta en la próxima vuelta
 // · la revisión de cada hora tiene tope de tiempo (Netlify corta a los 10 s) y de cantidad: lo que no entra va en la siguiente
-import { supabaseServicio, tokenMPDeTerapeuta } from '@/lib/mpReservas'
+import { supabaseServicio, tokenMPDeTerapeuta, pagoDeMP } from '@/lib/mpReservas'
 import { mandarMailAcceso } from '@/lib/mailAccesoCurso'
 
 export type ResultadoPagoCurso = { ok: boolean; motivo?: string; status: number }
@@ -21,9 +21,10 @@ export async function confirmarPagoCurso(enrollmentId: string, paymentId: string
   if (!enrollmentId || !paymentId) return { ok: false, motivo: 'faltan_datos', status: 400 }
   const supabase = supabaseServicio()
 
-  const { data: insc } = await supabase
+  const { data: insc, error: errLeer } = await supabase
     .from('enrollments').select('id, estado, course_id, terapeuta_id, fecha_vencimiento, precio_acordado')
     .eq('id', enrollmentId).maybeSingle()
+  if (errLeer) return { ok: false, motivo: 'error_base', status: 503 } // la base no respondió: se reintenta
   if (!insc) return { ok: false, motivo: 'inscripcion_no_existe', status: 404 }
   if (insc.estado === 'activa') return { ok: true, status: 200 }
   // acceso quitado por la terapeuta: un pago no la reactiva sola
@@ -54,12 +55,9 @@ export async function confirmarPagoCurso(enrollmentId: string, paymentId: string
     return { ok: false, motivo: 'mp_no_configurado', status: 400 }
   }
 
-  const res = await fetch(`https://api.mercadopago.com/v1/payments/${encodeURIComponent(String(paymentId))}`, {
-    headers: { Authorization: `Bearer ${token}` },
-    cache: 'no-store',
-  })
-  if (!res.ok) return { ok: false, motivo: 'pago_no_encontrado', status: 400 }
-  const pago = await res.json()
+  const mp = await pagoDeMP(token, paymentId)
+  if (!mp.ok) return mp
+  const pago = mp.pago
 
   const aprobado = pago.status === 'approved'
   const esDeEstaInscripcion = String(pago.external_reference) === String(insc.id)

@@ -67,6 +67,11 @@ export async function POST(req: NextRequest) {
       try { const { revisarCursosPendientes } = await import('@/lib/pagoCurso'); resultado.cursosHabilitados = await revisarCursosPendientes(inicio + 7200) }
       catch (e) { console.error('tareas-hora: cursos pendientes', e) }
     }
+    // turnos pagados con Mercado Pago cuyo aviso no llegó (mismo criterio que los cursos)
+    if (quedaTiempo(6900)) {
+      try { const { revisarReservasPendientes } = await import('@/lib/mpReservas'); resultado.turnosConfirmados = await revisarReservasPendientes(inicio + 7400) }
+      catch (e) { console.error('tareas-hora: turnos pendientes', e) }
+    }
   } catch (e) { console.error('tareas-hora: pagos únicos', e) }
 
   // ── 1c) promo: reintentar volver al precio normal, subir el precio de links viejos al vencer, avisar antes del 2.º cobro

@@ -18,9 +18,12 @@ export async function POST(req: NextRequest) {
     if (UUID.test(enrollmentId) && paymentId && /^\d+$/.test(String(paymentId)) && (!tipo || tipo === 'payment')) {
       const r = await confirmarPagoCurso(enrollmentId, String(paymentId))
       if (!r.ok) console.warn('webhook-curso: no se confirmó', { enrollmentId, paymentId, motivo: r.motivo })
+      // algo pasajero (la base o Mercado Pago no respondieron): 500 para que Mercado Pago reintente el aviso
+      if (r.status >= 500) return NextResponse.json({ reintentar: true }, { status: 500 })
     }
   } catch (err) {
     console.error('webhook-curso: error inesperado', err)
+    return NextResponse.json({ reintentar: true }, { status: 500 })
   }
   return NextResponse.json({ recibido: true })
 }

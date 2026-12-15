@@ -413,17 +413,23 @@ export default function PaginaPublica({ params }: { params: Promise<{ slug: stri
     if (status === 'approved') {
       if (!paymentId) { alert(avisoNoConfirmado); return }
       setMetodoPago('mp')
-      fetch('/api/mp/confirmar-pago-reserva', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ sessionId, paymentId }),
-      })
-        .then(r => r.json())
-        .then(r => {
-          if (r.ok) { borrarReservaMP(); setEnviado(true) }
-          else alert(avisoNoConfirmado)
+      // si la base o Mercado Pago no respondieron (503 o sin conexión) se reintenta 2 veces antes de avisar;
+      // si igual no se pudo, el aviso de Mercado Pago y la revisión de cada hora lo confirman solos
+      const confirmar = (intento: number): void => {
+        fetch('/api/mp/confirmar-pago-reserva', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ sessionId, paymentId }),
         })
-        .catch(() => alert(avisoNoConfirmado))
+          .then(async r => ({ status: r.status, j: await r.json().catch(() => ({})) }))
+          .then(({ status, j }) => {
+            if (j.ok) { borrarReservaMP(); setEnviado(true) }
+            else if (status >= 500 && intento < 2) setTimeout(() => confirmar(intento + 1), 2500)
+            else alert(avisoNoConfirmado)
+          })
+          .catch(() => { if (intento < 2) setTimeout(() => confirmar(intento + 1), 2500); else alert(avisoNoConfirmado) })
+      }
+      confirmar(0)
     } else {
       setPagoFallido({ sessionId, reserva: previa && previa.id === sessionId ? previa : null })
     }

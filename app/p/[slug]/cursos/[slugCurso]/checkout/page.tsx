@@ -208,15 +208,23 @@ export default function CheckoutCursoPage() {
       const enrollmentId = p.get('enrollment_id')
       const paymentId = p.get('payment_id') || p.get('collection_id')
       if (p.get('status') === 'approved' && enrollmentId && paymentId) {
-        const res = await fetch('/api/mp/confirmar-pago-curso', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ enrollmentId, paymentId }),
-        })
-        const r = await res.json().catch(() => ({ ok: false }))
+        // si la base o Mercado Pago no respondieron (503 o sin conexión) se reintenta 2 veces antes de avisar
+        let r: { ok?: boolean } = { ok: false }
+        for (let i = 0; i < 3; i++) {
+          try {
+            const res = await fetch('/api/mp/confirmar-pago-curso', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ enrollmentId, paymentId }),
+            })
+            r = await res.json().catch(() => ({ ok: false }))
+            if (r.ok || res.status < 500) break
+          } catch {}
+          await new Promise(ok => setTimeout(ok, 2500))
+        }
         window.history.replaceState(null, '', window.location.pathname)
         if (r.ok) setEnviado(true)
-        else setErrorMsg('No pudimos confirmar tu pago todavía. Si ya pagaste, escribile a la terapeuta con el comprobante y te habilita el acceso.')
+        else setErrorMsg('No pudimos confirmar tu pago todavía. Si ya pagaste, quedate tranquila: se habilita solo dentro de la próxima hora y te llega un mail. Si no, escribile a la terapeuta con el comprobante.')
       } else if (p.get('status') && p.get('status') !== 'approved') {
         window.history.replaceState(null, '', window.location.pathname)
         setAvisoPago(p.get('status') === 'pending' || p.get('status') === 'in_process'
