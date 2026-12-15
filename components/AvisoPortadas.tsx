@@ -15,7 +15,7 @@ import { CLAVE as CLAVE_PLANTILLAS, FECHA_RENOVACION } from '@/components/AvisoP
 
 const CLAVE = 'luma-aviso-portadas'
 // EL DÍA DEL DEPLOY: poner esa fecha. Las cuentas creadas después ya nacen con las portadas nuevas.
-const FECHA_PORTADAS = new Date('2026-12-31T23:59:59-03:00').getTime()
+const FECHA_PORTADAS = new Date('2026-12-14T23:59:59-03:00').getTime()
 const leer = (k: string) => { try { return !!localStorage.getItem(k) } catch { return false } }
 
 export default function AvisoPortadas() {
