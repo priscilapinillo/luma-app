@@ -4,7 +4,7 @@
 // 3) tocar el círculo abre la galería del celular; 4) con logo, tocarlo muestra Cambiar y Quitar; 5) se guarda solo.
 // CÓMO SE PUEDE ROMPER Y CÓMO SE EVITA: doble toque o subir dos a la vez → se bloquea mientras sube, con ruedita · cancela el
 // selector → no pasa nada · elige dos veces el mismo archivo → el campo se limpia · foto rara, pesada o sin internet →
-// mensaje claro y queda el logo anterior · link roto → vuelve el ícono de cámara · logo transparente → queda transparente, sin fondo ni sombra ·
+// mensaje claro y queda el logo anterior · link roto → vuelve el ícono de cámara · logo transparente → queda transparente, sin fondo ni sombra · logo no cuadrado → entra entero y centrado, con un aviso que recomienda uno cuadrado ·
 // cierra la pregunta → no vuelve en ese dispositivo · sin localStorage → se puede cerrar igual · sale de la pantalla
 // mientras sube → no se rompe · quitar sin querer → se puede volver a subir; el archivo se borra recién al guardar ·
 // teclado y lector → botones con nombre, Escape cierra el menú · celular chico → la pregunta va abajo, no tapa campos.
@@ -42,10 +42,13 @@ export default function LogoMini({ foto, logo, alCambiar, children }: { foto: Re
     if (!file || candado.current) return
     candado.current = true; setSubiendo(true); setMenu(false)
     try {
+      // ¿es cuadrado? (si no se puede medir, no se avisa nada)
+      let alargado = false
+      try { const b = await createImageBitmap(file); alargado = Math.max(b.width, b.height) / Math.min(b.width, b.height) > 1.25; b.close() } catch {}
       const url = await subirImagenPerfil(file, 'logo')
       if (!vivo.current) return
       alCambiar(url); cerrarPregunta()
-      toast('Tu logo ya está en la barra de tu página.', 'success')
+      toast(alargado ? 'Listo. Tu logo no es cuadrado: entra entero en el círculo, pero se ve más chico. Si tenés uno cuadrado, se va a ver mejor.' : 'Tu logo ya está en la barra de tu página.', 'success')
     } catch (err) { toast(err instanceof Error ? err.message : 'No se pudo subir el logo.', 'error') }
     finally { candado.current = false; if (vivo.current) setSubiendo(false) }
   }
@@ -61,7 +64,7 @@ export default function LogoMini({ foto, logo, alCambiar, children }: { foto: Re
         .lm-btn .lm-con{background:none;border-color:transparent;box-shadow:none}
         .lm-btn:active>span{transform:scale(.92)}
         .lm-btn:focus-visible{outline:none}.lm-btn:focus-visible>span{outline:2px solid var(--accent);outline-offset:1px}
-        .lm-btn img{width:100%;height:100%;object-fit:cover;display:block}
+        .lm-btn img{width:100%;height:100%;object-fit:cover;object-position:center;display:block}
         .lm-gira{width:15px;height:15px;border-radius:50%;border:2px solid #C9C0D9;border-top-color:#27344A;animation:lmGira .8s linear infinite}
         @keyframes lmGira{to{transform:rotate(360deg)}}
         .lm-datos{flex:1;min-width:160px}
@@ -93,7 +96,7 @@ export default function LogoMini({ foto, logo, alCambiar, children }: { foto: Re
       )}
       {!hay && pregunta && !subiendo && (
         <div className="lm-globo"><div>
-          <button type="button" style={{ padding: 0 }} onClick={() => campo.current?.click()}>¿Tenés un logo? Ponelo acá</button>
+          <button type="button" style={{ padding: 0 }} onClick={() => campo.current?.click()}>¿Tenés un logo? Ponelo acá (mejor cuadrado)</button>
           <button type="button" className="lm-x" aria-label="Cerrar la pregunta del logo" onClick={cerrarPregunta}><X size={15}/></button>
         </div></div>
       )}

@@ -1566,7 +1566,7 @@ export default function PaginaPublica({ params }: { params: Promise<{ slug: stri
 
         .nav{position:fixed;top:0;left:0;right:0;width:100%;z-index:100;padding:calc(16px + env(safe-area-inset-top)) 24px 16px;display:flex;justify-content:space-between;align-items:center;background:${pd ? pd.barra : t.navBg};${!t.dark?'border-bottom:0.5px solid var(--border);backdrop-filter:blur(12px);':''}}
         .nav-logo{font-family:var(--font-title);font-size:clamp(11px,2.5vw,20px);font-weight:600;color:var(--primary);letter-spacing:1px;overflow:hidden;max-width:55vw;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.2}
-        .nav-logo-img{width:32px;height:32px;border-radius:50%;object-fit:cover;flex-shrink:0;margin-right:10px}
+        .nav-logo-img{width:32px;height:32px;border-radius:50%;object-fit:cover;object-position:center;flex-shrink:0;margin-right:10px}
         .nav.con-logo .nav-logo{font-size:clamp(14px,2.5vw + 3px,23px);margin-right:auto;min-width:0;overflow-wrap:anywhere}
         .nav.con-logo .nav-logo.larga{font-size:clamp(11.5px,2.5vw + 2.5px,23px);letter-spacing:0}
         .nav.con-logo .nav-cta{flex-shrink:0;margin-left:12px}
