@@ -1,5 +1,6 @@
 'use client'
 
+import FondoQuietoConModal from '@/components/FondoQuietoConModal'
 import { useEffect, useState } from 'react'
 import { useRouter, usePathname } from 'next/navigation'
 import { createClient } from '@/lib/supabase'
@@ -88,6 +89,8 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         </div>
         {mostrarBloqueo && <BloqueoPlan tipo={tipoPlan} />}
         <LatidoActividad />
+        {/* con un modal abierto: sin barra de abajo y sin scroll del fondo */}
+        <FondoQuietoConModal />
         <AvisoBlueHour />
         <AvisoGoogle />
         <AvisoPlantillas />

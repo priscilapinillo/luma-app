@@ -353,6 +353,29 @@ html.dark body:has(.panel-luma) { background: #1A2232; }
 @media (min-width: 700px) {
   .panel-luma :is(.mo-box, .det-panel, .confirm-box, .modal-box, .al-mo-box, .hoja-vieja-caja) { padding-left: 24px !important; padding-right: 24px !important; }
 }
+/* MODAL ABIERTO (14/12): la clase la pone components/FondoQuietoConModal.tsx en <html>.
+   Sin barra de abajo ni botón flotante (tapaban Guardar) y el fondo quieto: el scroll queda solo dentro del modal. */
+html.panel-modal-abierto, html.panel-modal-abierto body { overflow: hidden !important; overscroll-behavior: none; }
+html.panel-modal-abierto .panel-luma main { overflow: hidden !important; }
+/* NADA MÁS ANCHO QUE LA HOJA (14/12): en iPhone el campo de fecha tiene un ancho mínimo propio y la fila "Celular | Fecha"
+   empujaba todo de costado. Ahora: sin scroll horizontal, cada campo y cada columna puede achicarse, y la fecha se dibuja
+   como un campo común (sin el estilo nativo que la agranda). Aire abajo para que Guardar nunca quede pegado al borde. */
+.panel-luma :is(.mo-box, .det-panel, .ficha-modal-box, .confirm-box, .modal-box, .al-mo-box, .hoja-vieja-caja) {
+  overflow-x: hidden !important; padding-bottom: calc(28px + env(safe-area-inset-bottom)) !important;
+}
+.panel-luma .ficha-modal-box { padding-bottom: calc(12px + env(safe-area-inset-bottom)) !important; }
+.panel-luma :is(.mo-box, .det-panel, .ficha-modal-box, .confirm-box, .modal-box, .al-mo-box, .hoja-vieja-caja) :is(input, select, textarea) {
+  max-width: 100%; min-width: 0; box-sizing: border-box;
+}
+.panel-luma :is(.mo-box, .det-panel, .ficha-modal-box, .confirm-box, .modal-box, .al-mo-box, .hoja-vieja-caja) :is(.field-row, [class*="-row"], [class*="grid"]) > * { min-width: 0; }
+.panel-luma :is(.mo-box, .det-panel, .ficha-modal-box, .confirm-box, .modal-box, .al-mo-box, .hoja-vieja-caja) :is(input[type="date"], input[type="time"], input[type="datetime-local"]) {
+  -webkit-appearance: none; appearance: none; display: block; width: 100%; min-width: 0; text-align: left;
+}
+.panel-luma :is(.mo-box, .det-panel, .ficha-modal-box, .confirm-box, .modal-box, .al-mo-box, .hoja-vieja-caja) input::-webkit-date-and-time-value { text-align: left; }
+html.panel-modal-abierto .panel-luma :is(.sb-mobile, .sb-float-btn, .sb-dropdown) { display: none !important; }
+/* el velo no pasa el deslizamiento a la página; la caja scrollea sola y no "rebota" hacia el fondo */
+.panel-luma :is(.mo-overlay, .det-overlay, .ficha-modal-overlay, .confirm-overlay, .modal-overlay, .al-mo, .hoja-vieja, .cg-overlay, .cel-velo) { overscroll-behavior: contain; }
+.panel-luma :is(.mo-box, .det-panel, .ficha-modal-box, .confirm-box, .modal-box, .al-mo-box, .hoja-vieja-caja) { -webkit-overflow-scrolling: touch; touch-action: pan-y; }
 @media (prefers-reduced-motion: reduce) {
   .panel-luma :is(.mo-overlay, .det-overlay, .ficha-modal-overlay, .confirm-overlay, .modal-overlay, .al-mo, .hoja-vieja),
   .panel-luma :is(.mo-box, .det-panel, .ficha-modal-box, .confirm-box, .modal-box, .al-mo-box, .hoja-vieja-caja) { animation: none; }
