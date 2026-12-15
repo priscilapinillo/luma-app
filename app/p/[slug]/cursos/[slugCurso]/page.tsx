@@ -127,6 +127,8 @@ export default function CursoPublicoPage() {
   const [previewVideo, setPreviewVideo] = useState<string | null>(null)
   const [archivos, setArchivos] = useState<ArchivoPublico[]>([])
   const [ventasAbiertas, setVentasAbiertas] = useState(true)
+  // curso "solo para la membresía": no se compra suelto; el botón lleva a la membresía que lo incluye (null = buscando)
+  const [membDelCurso, setMembDelCurso] = useState<{ nombre: string; slug: string }[] | null>(null)
   // ¿Mercado Pago listo? (prendido y con token). null = todavía no se sabe
   const [mpListo, setMpListo] = useState<boolean | null>(null)
   const programaRef = useRef<HTMLDivElement | null>(null)
@@ -162,6 +164,11 @@ export default function CursoPublicoPage() {
         setLoading(false); return
       }
       setCurso(cursoData)
+      if ((cursoData as any).visibilidad === 'membresia') {
+        fetch(`/api/cursos/membresias-del-curso?curso=${cursoData.id}`, { cache: 'no-store' })
+          .then(r => r.json()).then(j => setMembDelCurso(Array.isArray(j?.membresias) ? j.membresias : []))
+          .catch(() => setMembDelCurso([]))
+      }
 
       // ¿puede vender? (si bajó a Básico, sus cursos y descargables están en pausa). Ante la duda, sí: el servidor revisa igual.
       try {
@@ -228,7 +235,8 @@ export default function CursoPublicoPage() {
     ? (curso?.tipo === 'descargable' ? 'Mirá el video de presentación' : 'Mirá el video de presentación del curso')
     : 'Mirá nuestra primera clase gratis y resolvé todas tus dudas'
 
-  function irACheckout() { if (!ventasAbiertas) return; router.push(`/p/${slug}/cursos/${slugCurso}/checkout${cuponLink ? `?cupon=${encodeURIComponent(cuponLink)}` : ''}`) }
+  const soloMiembras = (curso as any)?.visibilidad === 'membresia'
+  function irACheckout() { if (!ventasAbiertas || soloMiembras) return; router.push(`/p/${slug}/cursos/${slugCurso}/checkout${cuponLink ? `?cupon=${encodeURIComponent(cuponLink)}` : ''}`) }
   const esDescargable = curso?.tipo === 'descargable'
   const principales = archivos.filter(a => !a.es_bonus)
   const sinExt = (n: string) => n.replace(/\.[a-z0-9]{1,5}$/i, '')
@@ -285,7 +293,12 @@ export default function CursoPublicoPage() {
   const waNumero = (terapeuta.whatsapp || '').replace(/\D/g, '').replace(/^0+/, '')
   const textoComprar = esGratis ? (esDescargable ? 'Descargar gratis' : 'Inscribirme gratis') : 'Comprar ahora'
 
-  const botonComprar = (clase: string) => !ventasAbiertas
+  // solo membresía: en vez de comprar, sumarse a la membresía (o un cartel si no hay ninguna publicada)
+  const botonComprar = (clase: string) => soloMiembras
+    ? membDelCurso && membDelCurso.length
+      ? <a className={clase} style={{ textDecoration: 'none', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8 }} href={`/p/${slug}/membresia/${encodeURIComponent(membDelCurso[0].slug)}`}><Sparkles size={16}/> Sumarme a {membDelCurso[0].nombre}</a>
+      : <div className={clase} style={{ opacity: 0.75, cursor: 'default' }}>{membDelCurso === null ? 'Cargando…' : 'Este curso es solo para miembras'}</div>
+    : !ventasAbiertas
     ? <div className={clase} style={{opacity:0.7,cursor:'default'}}>No disponible por ahora</div>
     : sinMetodoPago && !esGratis
       ? <a className="btn-wsp" href={`https://wa.me/${waNumero}?text=${encodeURIComponent(`Hola! Quiero inscribirme al curso ${curso.titulo}, ¿cómo pago?`)}`} target="_blank" rel="noopener noreferrer"><MessageCircle size={18}/> Quiero inscribirme</a>
@@ -475,7 +488,7 @@ export default function CursoPublicoPage() {
               {deporVida && <span className="chip"><InfinityIcon size={13}/> Acceso de por vida</span>}
             </>)}
           </div>
-          <div className="ga-precio">{ventasAbiertas && bloquePrecio}</div>
+          <div className="ga-precio">{soloMiembras ? <div className="precio-bloque" style={{ fontWeight: 700, opacity: .85 }}>Incluido en la membresía{membDelCurso && membDelCurso.length ? ` ${membDelCurso[0].nombre}` : ''}. No se vende suelto.</div> : ventasAbiertas && bloquePrecio}</div>
           <div className="ga-boton botones">
             {botonComprar('hero-btn')}
             {!esDescargable && modulos.length > 0 && (
@@ -698,7 +711,7 @@ export default function CursoPublicoPage() {
         <div className="cierre">
           {curso.imagen_url && <img src={curso.imagen_url} alt="" className="cierre-foto"/>}
           <h2 className="cierre-titulo">{esGratis ? 'Empezá hoy' : 'Accedé ahora'}</h2>
-          {ventasAbiertas && bloquePrecio}
+          {soloMiembras ? <div className="precio-bloque" style={{ fontWeight: 700, opacity: .85 }}>Incluido en la membresía{membDelCurso && membDelCurso.length ? ` ${membDelCurso[0].nombre}` : ''}. No se vende suelto.</div> : ventasAbiertas && bloquePrecio}
           <div className="cierre-modalidad">{textoModalidad}</div>
           <div className="botones">{botonComprar('btn-comprar')}</div>
           {ventasAbiertas && bonusLista.length > 0 && <div className="cierre-modalidad">Incluye {bonusLista.length} bonus de regalo</div>}

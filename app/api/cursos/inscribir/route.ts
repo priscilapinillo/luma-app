@@ -25,6 +25,15 @@ export async function POST(req: NextRequest) {
 
     const { data: previa } = await s.from('enrollments').select('*')
       .eq('course_id', courseId).eq('person_id', persona.id).maybeSingle()
+    // curso "solo para la membresía": no se vende suelto. Solo se frena a quien NO lo tenía: si ya lo había comprado
+    // (por ejemplo mensual) antes de que la terapeuta lo pasara a membresía, puede seguir renovando y no pierde nada.
+    // Se lee aparte: si la base todavía no tiene la columna, el curso se vende como siempre.
+    if (!previa) {
+      const { data: v, error: ev } = await s.from('courses').select('visibilidad').eq('id', courseId).maybeSingle()
+      if (!ev && (v as { visibilidad?: string } | null)?.visibilidad === 'membresia') {
+        return NextResponse.json({ ok: false, soloMembresia: true, mensaje: 'Este curso es solo para miembras: no se vende suelto. Sumate a la membresía para tenerlo.' }, { status: 403 })
+      }
+    }
     // la terapeuta le quitó el acceso: no puede volver a inscribirse sola (solo la terapeuta la reactiva)
     if (previa && previa.estado === 'baja') {
       return NextResponse.json({ ok: false, accesoQuitado: true, mensaje: 'Tu acceso a este curso terminó. Si querés volver, escribile a la terapeuta.' }, { status: 403 })

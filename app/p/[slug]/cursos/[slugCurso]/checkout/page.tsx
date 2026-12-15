@@ -86,6 +86,10 @@ export default function CheckoutCursoPage() {
   const [sesionAlumna, setSesionAlumna] = useState<{ userId: string; personaId: string; email: string; nombre: string } | null>(null)
   const [yaTieneAcceso, setYaTieneAcceso] = useState(false)
   const [accesoTerminado, setAccesoTerminado] = useState(false) // la terapeuta le quitó el acceso
+  // curso "solo para la membresía": no se vende suelto. Se muestra un cartel; quien ya lo tenía (renovar o completar el pago)
+  // puede seguir igual. El servidor (api/cursos/inscribir) frena de todas formas a quien no lo tenía.
+  const [soloMiembras, setSoloMiembras] = useState(false)
+  const [seguirIgual, setSeguirIgual] = useState(false)
   const [avisoPago, setAvisoPago] = useState('')
   // suscripción automática
   const [inscripcion, setInscripcion] = useState<{ id: string; suscripcion_estado: string | null } | null>(null)
@@ -130,6 +134,7 @@ export default function CheckoutCursoPage() {
         .maybeSingle()
       if (!cursoData) { setLoading(false); return }
       setCurso(cursoData)
+      try { const { data: v, error: ev } = await supabase.from('courses').select('visibilidad').eq('id', cursoData.id).maybeSingle(); if (!ev && (v as any)?.visibilidad === 'membresia') { setSoloMiembras(true); const q = new URLSearchParams(window.location.search); if (q.get('status') || q.get('enrollment_id') || q.get('collection_status')) setSeguirIgual(true) /* vuelve de pagar: se muestra la confirmación */ } } catch {}
       // precio en dólares aparte: si la base todavía no tiene la columna, la compra sigue igual que siempre
       try {
         const { data: usd, error: errUsd } = await supabase.from('courses').select('precio_usd').eq('id', cursoData.id).maybeSingle()
@@ -713,6 +718,17 @@ export default function CheckoutCursoPage() {
   if (!curso || !terapeuta) return (
     <div style={{display:'flex',alignItems:'center',justifyContent:'center',height:'100vh',fontSize:'14px',color:'#6B7280',fontFamily:'sans-serif'}}>
       {esMembresia ? 'Membresía no encontrada' : 'Curso no encontrado'}
+    </div>
+  )
+
+  if (soloMiembras && !seguirIgual && !esMembresia) return (
+    <div style={{display:'flex',alignItems:'center',justifyContent:'center',minHeight:'100dvh',padding:'24px',fontFamily:'sans-serif',background:'#F6F3EE'}}>
+      <div role="status" style={{maxWidth:420,width:'100%',background:'#fff',borderRadius:20,padding:'26px 22px',textAlign:'center',boxShadow:'0 10px 30px rgba(31,42,68,.08)'}}>
+        <div style={{fontSize:18,fontWeight:800,color:'#1F2A44',lineHeight:1.3,overflowWrap:'anywhere'}}>{curso.titulo}</div>
+        <p style={{fontSize:14,color:'#4B5563',lineHeight:1.5,margin:'10px 0 18px'}}>Este curso es solo para miembras: no se vende suelto. Sumate a la membresía para tenerlo.</p>
+        <a href={`/p/${slug}/cursos/${slugCurso}`} style={{display:'flex',alignItems:'center',justifyContent:'center',minHeight:46,borderRadius:999,background:'#1F2A44',color:'#fff',fontWeight:700,fontSize:14,textDecoration:'none'}}>Ver cómo sumarme</a>
+        <button type="button" onClick={() => setSeguirIgual(true)} style={{marginTop:12,minHeight:40,background:'none',border:'none',color:'#4B5563',fontSize:12.5,textDecoration:'underline',cursor:'pointer',fontFamily:'inherit'}}>Ya lo había comprado y quiero renovar o terminar el pago</button>
+      </div>
     </div>
   )
 

@@ -23,6 +23,8 @@ export async function POST(req: NextRequest) {
       const { data: c } = await s.from('courses').select('id, user_id, precio, estado, modalidad').eq('id', id).maybeSingle()
       if (!c || c.estado !== 'publicado') return NextResponse.json({ ok: false, mensaje: 'Este curso no está disponible.' }, { status: 404 })
       terapeutaId = c.user_id; precio = Number(c.precio) || 0; mensual = c.modalidad === 'suscripcion'
+      // curso solo para la membresía: no se vende suelto, así que un cupón no tiene sobre qué aplicarse
+      try { const { data: v, error: ev } = await s.from('courses').select('visibilidad').eq('id', id).maybeSingle(); if (!ev && (v as any)?.visibilidad === 'membresia') return NextResponse.json({ ok: false, mensaje: 'Este curso es solo para miembras: no se vende suelto.' }, { status: 403 }) } catch {}
       try { const { data: u } = await s.from('courses').select('precio_usd').eq('id', id).maybeSingle(); precioUsd = Number((u as any)?.precio_usd) || 0 } catch {}
     } else {
       const { data: sv } = await s.from('services').select('id, user_id, precio_base, activo, precio_usd').eq('id', id).maybeSingle()

@@ -23,6 +23,7 @@ import Link from 'next/link'
 import { ArrowLeft, BookOpen, ExternalLink, Eye, Link2, Mail, MessageCircle, MoreHorizontal, Trash2 } from 'lucide-react'
 import VistaPreviaMembresia, { type PerfilPrevia } from './VistaPreviaMembresia'
 import HojaInferior from '@/components/HojaInferior'
+import { avisoHuerfano } from '@/lib/cursoVisibilidad'
 import { toast } from '@/components/ToastProvider'
 import { createClient } from '@/lib/supabase'
 import PestanaMiembras from './PestanaMiembras'
@@ -31,7 +32,10 @@ import PestanaIngresos from './PestanaIngresos'
 import PestanaVenta, { formAVenta, ventaAForm, type VentaForm } from './PestanaVenta'
 import { faltaVenta, MAX_DESCRIPCION_MEMBRESIA, MAX_NOMBRE_MEMBRESIA, ahorroAnual, datosMembresia, faltaParaPublicarMembresia, formatoPrecio, leerPrecio, linkGrupoWhatsapp, mailValido, type Membresia } from '@/lib/membresia'
 
-export type CursoPropio = { id: string; titulo: string; estado: string; tipo?: string | null; imagen_url?: string | null }
+export type CursoPropio = { id: string; titulo: string; estado: string; tipo?: string | null; imagen_url?: string | null
+  visibilidad?: string // 'membresia' = no se vende suelto (lib/cursoVisibilidad)
+  enMembresias?: number // en cuántas membresías está (para avisar antes de sacarlo de la última)
+}
 type Form = { nombre: string; descripcion: string; precio_mensual: string; precio_anual: string; precio_usd_mensual: string; precio_usd_anual: string; incluye_escritos: boolean; whatsapp_grupo: string; mail_contacto: string; venta: VentaForm }
 type Pestana = 'incluye' | 'venta' | 'comunidad' | 'miembras' | 'novedades' | 'ingresos'
 type Falta = { texto: string; pestana: Pestana; campo?: string }
@@ -232,10 +236,12 @@ export default function EditorMembresia({ inicial, cursos, incluidosIniciales, m
       const { error } = await s.from('membresia_cursos').delete().eq('membresia_id', fila.id).eq('course_id', c.id)
       if (error) throw error
       setIncluidos(x => { const n = new Set(x); n.delete(c.id); return n })
+      c.enMembresias = Math.max(0, (c.enMembresias ?? 1) - 1) // así el aviso de "última membresía" sigue bien
     } else {
       const { error } = await s.from('membresia_cursos').insert({ membresia_id: fila.id, course_id: c.id })
       if (error && error.code !== '23505') throw error
       setIncluidos(x => new Set(x).add(c.id))
+      c.enMembresias = (c.enMembresias ?? 0) + 1
     }
     cerrar()
   })
@@ -300,7 +306,7 @@ export default function EditorMembresia({ inicial, cursos, incluidosIniciales, m
                 return (
                   <button type="button" key={c.id} className={`em-curso${on ? ' on' : ''}${apagado ? ' off' : ''}`} role="switch" aria-checked={on} disabled={soloLectura} onClick={() => tocarCurso(c)}>
                     {c.imagen_url ? <img src={c.imagen_url} alt=""/> : <i><BookOpen size={18}/></i>}
-                    <span><b>{c.titulo || 'Curso sin título'}</b><small>{apagado ? (c.estado === 'archivado' ? 'Archivado' : 'En borrador: publicalo para sumarlo') : on ? 'Incluido' : 'No incluido'}</small></span>
+                    <span><b>{c.titulo || 'Curso sin título'}</b><small>{apagado ? (c.estado === 'archivado' ? 'Archivado' : 'En borrador: publicalo para sumarlo') : (on ? 'Incluido' : 'No incluido') + (c.visibilidad === 'membresia' ? ' · solo para membresía' : '')}</small></span>
                     <em className="em-sw"/>
                   </button>
                 )
@@ -333,6 +339,7 @@ export default function EditorMembresia({ inicial, cursos, incluidosIniciales, m
         <p className="em-hp">{hoja === 'sumar'
           ? 'Todas las miembras, las de ahora y las que se unan, van a poder entrar a este curso completo mientras estén al día. Si después lo sacás, dejan de verlo.'
           : 'Las miembras dejan de ver este curso. Quien lo compró aparte lo conserva: solo se quita el acceso que venía de la membresía.'}</p>
+        {hoja === 'sacar' && avisoHuerfano(cursoHoja.visibilidad, cursoHoja.enMembresias ?? 1) && <p className="em-hp" role="note" style={{ background: '#F7ECD3', color: '#5A4416', borderRadius: 12, padding: '10px 12px' }}>{avisoHuerfano(cursoHoja.visibilidad, cursoHoja.enMembresias ?? 1)}</p>}
       </HojaInferior>}
       {pregunta && <HojaInferior titulo={`${pregunta.ahora > pregunta.antes ? 'Subiste' : 'Bajaste'} el precio ${pregunta.plan}: ${formatoPrecio(pregunta.antes, moneda)} → ${formatoPrecio(pregunta.ahora, moneda)}`} onCerrar={() => setPreguntas(p => p.slice(1))}>{cerrar => <>
         <p className="em-hp">Tenés {pregunta.miembras} miembra{pregunta.miembras !== 1 ? 's' : ''} con el plan {pregunta.plan}. ¿Qué precio pagan ellas? Las que se unan desde ahora pagan el precio nuevo igual.</p>

@@ -500,20 +500,29 @@ export default function PaginaPublica({ params }: { params: Promise<{ slug: stri
           .eq('user_id', perfil.user_id).eq('estado', 'publicado'),
       ])
       if (servs) setServicios(servs)
-      if (cursosData) setCursos(cursosData)
+      // cursos "solo para la membresía": no se venden sueltos, así que no aparecen en la página (se miran ANTES de mostrar,
+      // así no aparecen ni un instante). Si la base todavía no tiene la columna o falla la consulta, se muestran todos como siempre.
+      let visibles: any[] | null = cursosData
+      if (cursosData && cursosData.length) {
+        try {
+          const { data: vis, error: errVis } = await supabase.from('courses').select('id, visibilidad').in('id', cursosData.map((c: any) => c.id))
+          if (!errVis && vis) { const solo = new Set((vis as any[]).filter(v => v.visibilidad === 'membresia').map(v => v.id)); visibles = cursosData.filter((c: any) => !solo.has(c.id)) }
+        } catch {}
+      }
+      if (visibles) setCursos(visibles)
       // testimonios en audio (si la tabla todavía no existe o falla, la página sigue igual)
       try {
         const { data: aud, error: errAud } = await supabase.from('testimonios_audio').select('id, path, duracion, nombre, frase, servicio, orden').eq('terapeuta_id', perfil.user_id).order('orden', { ascending: true }).limit(15)
         if (!errAud && aud) setAudiosTesti(aud.map((a: any) => ({ id: a.id, url: supabase.storage.from('testimonios-audio').getPublicUrl(a.path).data.publicUrl, duracion: Number(a.duracion) || 0, nombre: a.nombre || '', frase: a.frase || '', servicio: a.servicio || '' })))
       } catch {}
       // precio en dólares de los cursos (aparte: si la base todavía no tiene la columna, los cursos se ven igual que siempre)
-      if (cursosData && cursosData.length) {
+      if (visibles && visibles.length) {
         try {
-          const { data: usd, error: errUsd } = await supabase.from('courses').select('id, precio_usd').in('id', cursosData.map((c: any) => c.id))
-          if (!errUsd && usd) setCursos(cursosData.map((c: any) => ({ ...c, precio_usd: (usd as any[]).find(u => u.id === c.id)?.precio_usd ?? null })))
+          const { data: usd, error: errUsd } = await supabase.from('courses').select('id, precio_usd').in('id', visibles.map((c: any) => c.id))
+          if (!errUsd && usd) setCursos(visibles.map((c: any) => ({ ...c, precio_usd: (usd as any[]).find(u => u.id === c.id)?.precio_usd ?? null })))
         } catch {}
         try {
-          const { data: tipos, error: errTipo } = await supabase.from('courses').select('id, tipo').in('id', cursosData.map((c: any) => c.id))
+          const { data: tipos, error: errTipo } = await supabase.from('courses').select('id, tipo').in('id', visibles.map((c: any) => c.id))
           if (!errTipo && tipos) setCursos(prev => prev.map((c: any) => ({ ...c, tipo: (tipos as any[]).find(x => x.id === c.id)?.tipo || 'curso' })))
         } catch {}
       }

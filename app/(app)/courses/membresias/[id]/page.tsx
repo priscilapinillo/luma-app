@@ -36,7 +36,20 @@ export default function PaginaMembresia() {
       if (!vivo) return
       if (m.error || c.error || i.error) { setProblema('red'); return }
       if (!m.data) { setProblema('no-esta'); return }
-      setTodo({ m: datosMembresia(m.data), cursos: (c.data || []) as CursoPropio[], incluidos: (i.data || []).map(x => x.course_id as string), moneda: p.data?.moneda || 'ARS', perfil: { slug: '', nombre_profesional: null, especialidad: null, avatar_url: null, template: null, template_modo: null, fondo_estilo: null, ...(p.data || {}) } as PerfilPrevia })
+      // "solo para la membresía" y en cuántas membresías está cada curso (aparte: si la base no tiene la columna, todo sigue igual)
+      const cursos = (c.data || []) as CursoPropio[]
+      try {
+        const [v, todas] = await Promise.all([
+          s.from('courses').select('id, visibilidad').eq('user_id', user.id),
+          s.from('membresia_cursos').select('course_id'),
+        ])
+        const vis = new Map(((v.error ? [] : v.data) || []).map(x => [x.id as string, (x as { visibilidad?: string }).visibilidad]))
+        const cuenta: Record<string, number> = {}
+        if (!todas.error) for (const x of todas.data || []) cuenta[x.course_id as string] = (cuenta[x.course_id as string] || 0) + 1
+        for (const cu of cursos) { cu.visibilidad = vis.get(cu.id) || 'publico'; cu.enMembresias = cuenta[cu.id] || 0 }
+      } catch {}
+      if (!vivo) return
+      setTodo({ m: datosMembresia(m.data), cursos, incluidos: (i.data || []).map(x => x.course_id as string), moneda: p.data?.moneda || 'ARS', perfil: { slug: '', nombre_profesional: null, especialidad: null, avatar_url: null, template: null, template_modo: null, fondo_estilo: null, ...(p.data || {}) } as PerfilPrevia })
     })().catch(() => { if (vivo) setProblema('red') })
     return () => { vivo = false }
   }, [id, intento])

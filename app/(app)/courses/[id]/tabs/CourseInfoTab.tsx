@@ -9,6 +9,7 @@ import { toast } from '@/components/ToastProvider'
 import { AYUDA_CURSO } from '@/lib/ayudaCursos'
 import ArchivosDescargable, { type Archivo } from '@/components/ArchivosDescargable'
 import BonusEditor, { limpiarBonus, type Bonus } from '@/components/BonusEditor'
+import VentaCurso, { type EstadoVenta } from '@/components/cursos/VentaCurso'
 
 type Curso = {
   id: string; titulo: string; slug: string
@@ -25,6 +26,7 @@ type Curso = {
   user_id: string
   tipo?: string
   bonus?: Bonus[]
+  visibilidad?: string // 'publico' | 'membresia' (solo si la base ya tiene la columna)
 }
 
 type Testimonio = {
@@ -58,6 +60,16 @@ type Testimonio = {
   const [resolviendo, setResolviendo] = useState(false)
   const [revisandoMP, setRevisandoMP] = useState(false)
   const [msg, setMsg] = useState('')
+  // dónde se ofrece (suelto, solo membresía o las dos): la hoja se abre al Publicar si tiene membresías, o con Cambiar
+  const [hojaVenta, setHojaVenta] = useState<null | 'publicar' | 'cambiar'>(null)
+  const ventaRef = useRef<EstadoVenta>({ cargando: true, membresias: [] })
+  const alEstadoVenta = useRef((e: EstadoVenta) => { ventaRef.current = e }).current
+  function tocarPublicar() {
+    if (esDescargable) return guardar('publicado')
+    if (ventaRef.current.cargando) { toast('Un segundo: estamos revisando tus membresías.', 'info'); return }
+    if (ventaRef.current.membresias.length > 0) setHojaVenta('publicar')
+    else guardar('publicado')
+  }
 
   const [testimonios, setTestimonios] = useState<Testimonio[]>([])
   const [subiendoTesti, setSubiendoTesti] = useState<string | null>(null)
@@ -129,9 +141,9 @@ type Testimonio = {
   }
 
   // botón "Guardar cambios", "Publicar" y "Archivar"
-  async function guardar(estado?: string) {
+  async function guardar(estado?: string): Promise<boolean> {
     if (autoTimerRef.current) clearTimeout(autoTimerRef.current)
-    await guardarCurso({ estado, silencioso: false })
+    return !!(await guardarCurso({ estado, silencioso: false }))
   }
 
   function programarAutoguardado(ms: number) {
@@ -245,6 +257,7 @@ type Testimonio = {
         setTimeout(() => setMsg(prev => prev === '✓ Guardado' ? '' : prev), 2000)
       }
     }
+    return ok
   }
 
   // cambios que no son escribir (modalidad, nivel, imagen, agregar o borrar ítems) se guardan solos
@@ -642,13 +655,16 @@ type Testimonio = {
         </div>
       )}
 
+      <VentaCurso curso={curso} modo={hojaVenta} onAbrir={() => setHojaVenta('cambiar')} onCerrar={() => setHojaVenta(null)}
+        publicar={() => guardar('publicado')} onCambio={v => onUpdate({ ...cursoRef.current, visibilidad: v })} onEstado={alEstadoVenta}/>
+
       <div className="bottom-bar">
         {msg && <span style={{fontSize:'12px',color: msg.startsWith('✓') ? '#10B981' : msg === 'Guardando…' ? 'var(--text-muted)' : '#B45309',fontWeight:600,background:'var(--bg-card)',padding:'4px 10px',borderRadius:'20px'}}>{msg}</span>}
         {pausado && curso.estado !== 'publicado' && (
           <span style={{fontSize:'12px',color:'#92400E',background:'#FFFBEB',border:'0.5px solid #FDE68A',padding:'6px 10px',borderRadius:'10px'}}>En pausa: publicar es parte de Premium</span>
         )}
         {!pausado && curso.estado !== 'publicado' && (
-          <button onClick={() => guardar('publicado')} disabled={guardando}
+          <button onClick={tocarPublicar} disabled={guardando}
             style={{padding:'10px 18px',background:'#DCFCE7',color:'#166534',border:'0.5px solid #86EFAC',borderRadius:'10px',fontSize:'13px',fontWeight:600,cursor:'pointer',fontFamily:'inherit'}}>
             Publicar
           </button>
