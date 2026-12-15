@@ -382,7 +382,7 @@ html.panel-modal-abierto .panel-luma main { overflow: hidden !important; }
 html.panel-modal-abierto .panel-luma :is(.sb-mobile, .sb-float-btn, .sb-dropdown) { display: none !important; }
 /* teclado abierto (15/12): la barra de abajo no tapa lo que se escribe */
 html.panel-teclado .panel-luma :is(.sb-mobile, .sb-float-btn) { display: none !important; }
-.panel-luma :is(textarea, input) { scroll-margin: 24px 0 96px; }
+.panel-luma :is(textarea, input) { scroll-margin: 24px 0 110px; } /* 110 abajo = lugar para el botón Guardar bajo el campo */
 /* el velo no pasa el deslizamiento a la página; la caja scrollea sola y no "rebota" hacia el fondo */
 .panel-luma :is(.mo-overlay, .det-overlay, .ficha-modal-overlay, .confirm-overlay, .modal-overlay, .al-mo, .hoja-vieja, .cg-overlay, .cel-velo) { overscroll-behavior: contain; }
 .panel-luma :is(.mo-box, .det-panel, .ficha-modal-box, .confirm-box, .modal-box, .al-mo-box, .hoja-vieja-caja) { -webkit-overflow-scrolling: touch; touch-action: pan-y; }

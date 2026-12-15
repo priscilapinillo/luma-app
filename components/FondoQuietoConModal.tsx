@@ -94,7 +94,22 @@ export default function FondoQuietoConModal() {
         // en un modal siempre se centra; en la página, solo si el teclado lo tapa o quedó arriba fuera de la vista
         const r = el.getBoundingClientRect(), visible = vv ? vv.height + vv.offsetTop : window.innerHeight, techo = vv ? vv.offsetTop : 0
         const tapado = r.top + Math.min(r.height, 60) > visible - 16 || r.top < techo + 8
-        if (enModal || tapado) el.scrollIntoView({ block: 'center', behavior: 'smooth' })
+        // en la página no se centra (subía de más, 15/12): queda abajo, apoyado sobre el teclado con lugar para el botón de guardar
+        const altoVisible = visible - techo
+        if (enModal) el.scrollIntoView({ block: 'center', behavior: 'smooth' })
+        else if (tapado) {
+          // cuánto mover: el fondo del campo queda 110 px arriba del teclado (lugar para Guardar); si no entra, se ve su principio
+          const delta = r.height > altoVisible - 140 ? r.top - (techo + 24) : r.bottom - (visible - 110)
+          // se mueve lo que scrollea: el contenedor con scroll más cercano o, si no hay, la página
+          let cont: HTMLElement | null = el.parentElement
+          while (cont && cont !== document.body) {
+            const o = getComputedStyle(cont).overflowY
+            if ((o === 'auto' || o === 'scroll') && cont.scrollHeight > cont.clientHeight + 1) break
+            cont = cont.parentElement
+          }
+          if (cont && cont !== document.body) cont.scrollBy({ top: delta, behavior: 'smooth' })
+          else window.scrollBy({ top: delta, behavior: 'smooth' })
+        }
       }, 350)
     }
     document.addEventListener('focusin', alEnfocar)
