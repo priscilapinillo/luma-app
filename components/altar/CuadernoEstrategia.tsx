@@ -375,7 +375,7 @@ function Pilares({ c, setC, escribir }: PC) {
             <div key={p.id} className="es-tarjeta" style={{ borderLeft: `6px solid ${col.solid}` }}>
               <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
                 <input className="al-f es-nombre-pilar" value={p.nombre} disabled={!escribir} maxLength={TOPES.nombrePilar} aria-label="Nombre del pilar"
-                  onChange={e => editarP(p.id, { nombre: e.target.value }, 'pn:' + p.id)} onBlur={e => { if (!e.target.value.trim()) editarP(p.id, { nombre: 'Sin nombre' }) }}/>
+                  onChange={e => editarP(p.id, { nombre: e.target.value }, 'pn:' + p.id)} onBlur={e => { const v = e.target.value.trim() || 'Sin nombre'; if (v !== e.target.value) editarP(p.id, { nombre: v }) }}/>
                 <div role="radiogroup" aria-label={`Color de ${p.nombre}`} style={{ display: 'flex', gap: 3 }}>
                   {COLORES_PILAR.map(k => <button key={k.id} role="radio" aria-checked={p.color === k.id} aria-label={k.id} disabled={!escribir} onClick={() => editarP(p.id, { color: k.id })}
                     className="es-color" style={{ background: k.solid, outline: p.color === k.id ? '2.5px solid var(--al-texto)' : 'none' }}/>)}

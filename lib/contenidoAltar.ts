@@ -90,7 +90,9 @@ export function normalizarContenido(d: unknown): DatosContenido {
   for (const p of Array.isArray(o.pilares) ? o.pilares : []) {
     if (!p || typeof p !== 'object') continue
     const id = unico(p.id); if (!id) continue
-    const nombre = texto(p.nombre, TOPES.nombrePilar).trim(); if (!nombre) continue
+    // Sin trim: se normaliza en cada tecla y el trim se comía el espacio que la usuaria acababa de escribir.
+    // Un nombre vacío tampoco se descarta (la tarjeta desaparecía al borrar para reescribir); el onBlur lo vuelve "Sin nombre".
+    const nombre = texto(p.nombre, TOPES.nombrePilar)
     const meta = Number(p.meta)
     pilares.push({ id, nombre, color: COLORES_PILAR.some(c => c.id === p.color) ? p.color : COLORES_PILAR[pilares.length % COLORES_PILAR.length].id,
       ...(Number.isFinite(meta) && meta > 0 ? { meta: Math.min(TOPES.meta, Math.round(meta)) } : {}), ...(p.archivado ? { archivado: true } : {}),
@@ -122,7 +124,8 @@ export function normalizarContenido(d: unknown): DatosContenido {
   for (const g of Array.isArray(o.ganchos) ? o.ganchos : []) {
     if (!g || typeof g !== 'object') continue
     const id = unico(g.id); if (!id) continue
-    const t = texto(g.texto, TOPES.textoGancho).trim(); if (!t) continue
+    // Igual que el nombre del pilar: sin trim y sin descartar el vacío mientras se escribe (el onBlur borra el gancho vacío).
+    const t = texto(g.texto, TOPES.textoGancho)
     const usos = Number(g.usos)
     ganchos.push({ id, texto: t, creado: typeof g.creado === 'string' ? g.creado : new Date(0).toISOString(),
       usos: Number.isFinite(usos) && usos > 0 ? Math.floor(usos) : 0,
@@ -154,7 +157,7 @@ export const puedeBorrarPilar = (d: DatosContenido, id: string) => piezasDePilar
 export function agregarPilar(d: DatosContenido, nombre: string): DatosContenido | null {
   const n = nombre.trim().slice(0, TOPES.nombrePilar)
   if (!n || pilaresActivos(d).length >= TOPES.pilares) return null
-  if (d.pilares.some(p => !p.archivado && p.nombre.toLowerCase() === n.toLowerCase())) return null
+  if (d.pilares.some(p => !p.archivado && p.nombre.trim().toLowerCase() === n.toLowerCase())) return null
   const usados = new Set(pilaresActivos(d).map(p => p.color))
   const color = (COLORES_PILAR.find(c => !usados.has(c.id)) || COLORES_PILAR[d.pilares.length % COLORES_PILAR.length]).id
   return { ...d, pilares: [...d.pilares, { id: nuevoId(), nombre: n, color }] }
@@ -238,7 +241,7 @@ export function avisoPilares(filas: FilaPilarMes[]): string {
 export function agregarGancho(d: DatosContenido, t: string, extra: Partial<Pick<Gancho, 'pilar' | 'formato'>> = {}): DatosContenido | null {
   const limpio = t.trim().slice(0, TOPES.textoGancho)
   if (!limpio || d.ganchos.length >= TOPES.ganchos) return null
-  if (d.ganchos.some(g => g.texto.toLowerCase() === limpio.toLowerCase())) return null // ya está: no se duplica
+  if (d.ganchos.some(g => g.texto.trim().toLowerCase() === limpio.toLowerCase())) return null // ya está: no se duplica
   return { ...d, ganchos: [{ id: nuevoId(), texto: limpio, usos: 0, creado: new Date().toISOString(), ...extra }, ...d.ganchos] }
 }
 // "Usar en una pieza": se pega al principio del guion corto y suma un uso. Si ese gancho ya se usó en esa pieza, no hace nada.

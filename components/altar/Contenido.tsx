@@ -779,7 +779,7 @@ function EditorPilares({ d, set, cerrar }: { d: DatosContenido; set: (nd: DatosC
           const n = piezasDePilar(d, p.id)
           return (
             <div key={p.id} className="co-pilar-edit">
-              <input value={p.nombre} maxLength={TOPES.nombrePilar} onChange={e => editarP(p.id, { nombre: e.target.value }, 'pn:' + p.id)} onBlur={e => { if (!e.target.value.trim()) editarP(p.id, { nombre: 'Sin nombre' }) }} aria-label="Nombre del pilar" className="al-campo" style={{ flex: '1 1 180px' }}/>
+              <input value={p.nombre} maxLength={TOPES.nombrePilar} onChange={e => editarP(p.id, { nombre: e.target.value }, 'pn:' + p.id)} onBlur={e => { const v = e.target.value.trim() || 'Sin nombre'; if (v !== e.target.value) editarP(p.id, { nombre: v }) }} aria-label="Nombre del pilar" className="al-campo" style={{ flex: '1 1 180px' }}/>
               <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 800, fontSize: 13 }}>Meta
                 <input type="number" min={0} max={TOPES.meta} inputMode="numeric" value={p.meta ?? ''} onChange={e => { const v = Math.max(0, Math.min(TOPES.meta, Math.round(Number(e.target.value) || 0))); editarP(p.id, { meta: v || undefined }, 'pm:' + p.id) }} className="al-campo" style={{ width: 76 }} aria-label={`Meta mensual de ${p.nombre}`}/>
               </label>
