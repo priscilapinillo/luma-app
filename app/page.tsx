@@ -12,13 +12,12 @@ import MetaPixel from '@/components/MetaPixel'
 import ContarVisita from '@/components/landing/ContarVisita'
 import { F_CURSOS, F_EBOOKS, F_DOCUMENTOS, F_PLANNER, F_PIZARRA, F_AUDIOS, F_ZOOM, F_CUPONES, F_CUADERNO_CURSO, esNueva } from '@/lib/funcionesPremium'
 import { BloqueDiagnostico, LinkDiagnosticoPlanes, PopupDiagnostico } from '@/components/landing/AvisosDiagnostico'
+import TestimoniosLanding from '@/components/landing/TestimoniosLanding'
 import TelefonoLuma, { ESTILOS_TELEFONO } from '@/components/landing/TelefonoLuma'
 import { PLANTILLAS, temaPublico, type IdPlantilla } from '@/lib/plantillas'
 import { usePromo } from '@/components/promo/usePromo'
 import BannerPromo, { PrecioConPromo } from '@/components/promo/BannerPromo'
 
-// Testimonios reales: cuando tengas, agregalos acá ({ texto, nombre, rol }). Mientras esté vacío, la sección no aparece.
-const TESTIMONIOS: { texto: string; nombre: string; rol: string }[] = []
 
 const CHAU = ['Excel', 'WhatsApp', 'Drive', 'Cuadernos', 'Classroom', 'Notas del celu', 'Systeme.io', 'Linktree']
 
@@ -372,10 +371,6 @@ export default function LandingPage() {
         .ln-lunes p b{color:var(--tinta)}.ln-lunes p .rosa{color:var(--vino);font-weight:700}
         .ln-lunes .cierre{font-family:'Avigea','Cormorant Garamond',serif;font-size:34px;line-height:.95;color:var(--lav)}
 
-        /* testimonios */
-        .ln-test{display:flex;gap:18px;flex-wrap:wrap}
-        .ln-test figure{flex:1 1 320px;margin:0;min-height:260px;border-radius:30px;padding:28px;display:flex;flex-direction:column;gap:14px;box-shadow:0 14px 34px rgba(39,52,74,.1)}
-        .ln-test blockquote{margin:0;font-family:'Avigea','Cormorant Garamond',serif;font-size:28px;line-height:.98}
 
         /* planes */
         .ln-planes{padding-top:80px;padding-bottom:40px;display:flex;flex-direction:column;gap:36px}
@@ -670,19 +665,8 @@ export default function LandingPage() {
       <VideoPresentacion />
       <BloqueDiagnostico />
 
-      {TESTIMONIOS.length > 0 && (
-        <section className="ln-wrap" style={{ paddingTop: 100, display: 'flex', flexDirection: 'column', gap: 34 }} aria-label="Testimonios">
-          <h2 className="ln-h2">Lo que dicen <em style={{ color: '#A65A6E' }}>las que ya la usan</em></h2>
-          <div className="ln-test">
-            {TESTIMONIOS.map((x, i) => (
-              <figure key={i} style={i % 3 === 1 ? { background: '#27344A', color: '#F0E6D8' } : i % 3 === 2 ? { background: '#DCD3E6' } : { background: '#FFFCF7', border: '1px solid #E6DCCE' }}>
-                <blockquote>«{x.texto}»</blockquote>
-                <figcaption style={{ marginTop: 'auto', fontSize: 13.5 }}><b>{x.nombre}</b> · {x.rol}</figcaption>
-              </figure>
-            ))}
-          </div>
-        </section>
-      )}
+      {/* testimonios reales: se cargan de la base y se publican desde Admin › Novedades › Testimonios */}
+      <TestimoniosLanding />
 
       <section id="precio" className="ln-wrap ln-planes" style={{ scrollMarginTop: 20 }} aria-label="Planes">
         <div className="ln-planes-cab">

@@ -5,6 +5,7 @@ import type React from 'react'
 import { createClient } from '@/lib/supabase'
 import { comprimirImagen } from '@/lib/comprimirImagen'
 import { toast } from '@/components/ToastProvider'
+import PanelTestimonios from '@/components/admin/PanelTestimonios'
 
 // solo para mostrar o no la página: el permiso real lo verifica el servidor
 const ADMIN_EMAIL = 'priscilapinillo78@gmail.com'
@@ -24,7 +25,7 @@ const btnChico: React.CSSProperties = {fontSize:'12px',fontWeight:600,border:'no
 export default function AdminNovedadesPage() {
   const [estado, setEstado] = useState<'cargando' | 'no' | 'si'>('cargando')
   const [userId, setUserId] = useState('')
-  const [pestana, setPestana] = useState<'novedades' | 'proximas' | 'ideas'>('novedades')
+  const [pestana, setPestana] = useState<'novedades' | 'proximas' | 'ideas' | 'testimonios'>('novedades')
 
   // novedades
   const [form, setForm] = useState(VACIO)
@@ -227,6 +228,7 @@ export default function AdminNovedadesPage() {
         <div style={{display:'flex',gap:'8px',flexWrap:'wrap',marginBottom:'18px'}}>
           {pestanaBtn('novedades', '✦ Novedades')}
           {pestanaBtn('proximas', `🗓️ Próximas (${proximas.filter(p => p.visible).length})`)}
+          {pestanaBtn('testimonios', 'Testimonios')}
           {pestanaBtn('ideas', `💡 Ideas recibidas (${ideas.length})`)}
           <a href="/roadmap" style={{marginLeft:'auto',alignSelf:'center',fontSize:'13px',color:'#27344A'}}>Ver la página →</a>
         </div>
@@ -365,6 +367,9 @@ export default function AdminNovedadesPage() {
             </button>
           </div>
         </>)}
+
+        {/* ── TESTIMONIOS (los que mandan las terapeutas y las capturas de chats) */}
+        {pestana === 'testimonios' && <PanelTestimonios token={token} />}
 
         {/* ── IDEAS */}
         {pestana === 'ideas' && (
