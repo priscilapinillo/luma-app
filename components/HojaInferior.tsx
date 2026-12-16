@@ -23,7 +23,10 @@
 // 9. Título larguísimo sin espacios → `overflow-wrap:anywhere`.
 // 10. Tema oscuro / otra plantilla → colores por variables (--al-tarjeta, --al-texto) con respaldo.
 // 11. Pantalla chica o barra del navegador que cambia el alto → se usa `dvh` y el área segura de abajo.
-//     Teclado del celular abierto → max-height se mide con visualViewport, el campo enfocado queda a la vista.
+//     Teclado del celular abierto (16/12) → la capa sigue a la parte VISIBLE de la pantalla (visualViewport: alto y
+//     desplazamiento), así la hoja se apoya arriba del teclado y no detrás. En el iPhone el teclado no achica la
+//     pantalla fija: por eso antes la hoja quedaba pegada abajo, tapada. Con teclado la hoja puede usar casi todo
+//     el alto visible, y el campo enfocado se acomoda adentro de la hoja (ver 20 a 26).
 // 12. Sesión vencida → no aplica a la hoja; el contenido decide.
 // 13. Botón "atrás" del celular → se ignora a propósito (no se toca el historial: evita duplicar entradas).
 // 14. Dos hojas abiertas → cada una tiene su z-index en orden de apertura; Esc cierra solo la de arriba.
@@ -32,6 +35,14 @@
 // 17. Arrastre que pelea con el scroll interno → solo se arrastra desde la agarradera/cabecera, no desde el contenido.
 // 18. Scroll de la página de atrás mientras está abierta → se bloquea el scroll del body y se restaura al cerrar.
 // 19. Se desmonta a mitad de la animación de salida → el temporizador se limpia.
+// 20. iPhone corre la página al enfocar un campo (offsetTop > 0) → la capa usa top = offsetTop, también al scrollear.
+// 21. Girar el celu con el teclado abierto → resize del visualViewport vuelve a medir.
+// 22. Pasar de un campo a otro → cada focusin vuelve a acomodar; el temporizador anterior se cancela.
+// 23. Campo más alto que lo visible (guion largo) → se muestra su principio, no el medio.
+// 24. Campo que ya se ve → no se mueve nada (sin saltos).
+// 25. Cerrar la hoja con el teclado abierto → el foco vuelve atrás y los listeners se sacan.
+// 26. Navegador sin visualViewport → se usa innerHeight y top 0 (como antes).
+// 27. Guardar/Cancelar (pie) → la hoja termina arriba del teclado, el pie se alcanza sin cerrarlo.
 
 import { createPortal } from 'react-dom'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
@@ -53,6 +64,8 @@ export default function HojaInferior({ titulo, onCerrar, children, pie, alto = '
   const [saliendo, setSaliendo] = useState(false)
   const [arrastre, setArrastre] = useState(0)
   const [vh, setVh] = useState<number | null>(null)
+  const [arriba, setArriba] = useState(0)         // desplazamiento de la parte visible (iPhone corre la página al abrir el teclado)
+  const [teclado, setTeclado] = useState(false)   // teclado abierto: la parte visible es bastante más chica que la ventana
   // la hoja se dibuja en <body> (para quedar arriba de todo), así que hereda el tema de la pantalla que la abrió:
   // busca el contenedor con las variables (.altar) y repite su clase en un envoltorio transparente.
   const [tema, setTema] = useState('')
@@ -82,8 +95,29 @@ export default function HojaInferior({ titulo, onCerrar, children, pie, alto = '
     const overflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
     const vv = window.visualViewport
-    const medir = () => setVh(vv ? vv.height : window.innerHeight)
-    medir(); vv?.addEventListener('resize', medir)
+    const medir = () => {
+      const alto = vv ? vv.height : window.innerHeight
+      setVh(alto); setArriba(vv ? Math.max(0, vv.offsetTop) : 0)
+      setTeclado(!!vv && window.innerHeight - alto > 120)
+    }
+    medir(); vv?.addEventListener('resize', medir); vv?.addEventListener('scroll', medir)
+    // al enfocar un campo de la hoja, cuando el teclado ya subió, se acomoda ADENTRO de la hoja (su cuerpo scrollea)
+    let acomodo: ReturnType<typeof setTimeout> | undefined
+    const alEnfocar = (e: FocusEvent) => {
+      const el = e.target as HTMLElement | null, h = hoja.current
+      if (!el || !h || !h.contains(el) || !el.matches('input, textarea, select, [contenteditable="true"]')) return
+      clearTimeout(acomodo)
+      acomodo = setTimeout(() => {
+        const cuerpo = h.querySelector<HTMLElement>('.hi-cuerpo')
+        if (!el.isConnected || !cuerpo || !cuerpo.contains(el)) return
+        const r = el.getBoundingClientRect(), c = cuerpo.getBoundingClientRect()
+        if (r.top >= c.top + 8 && r.bottom <= c.bottom - 8) return // ya se ve entero: no se mueve
+        // si no entra, se ve su principio; si entra, queda con un poco de aire abajo
+        const delta = r.height > c.height - 24 ? r.top - (c.top + 12) : r.bottom < c.top ? r.top - (c.top + 12) : r.bottom - (c.bottom - 16)
+        cuerpo.scrollBy({ top: delta, behavior: 'smooth' })
+      }, 320)
+    }
+    document.addEventListener('focusin', alEnfocar)
     const leerTema = () => setTema(ancla.current?.closest('.altar') ? 'altar' : '')
     leerTema()
     const foco = setTimeout(() => {
@@ -96,7 +130,8 @@ export default function HojaInferior({ titulo, onCerrar, children, pie, alto = '
       const i = pila.lastIndexOf(nivel); if (i >= 0) pila.splice(i, 1)
       cancelAnimationFrame(t); clearTimeout(foco)
       if (salida.current) clearTimeout(salida.current)
-      vv?.removeEventListener('resize', medir)
+      vv?.removeEventListener('resize', medir); vv?.removeEventListener('scroll', medir)
+      document.removeEventListener('focusin', alEnfocar); clearTimeout(acomodo)
       document.body.style.overflow = overflow
       previo?.focus?.({ preventScroll: true })
     }
@@ -135,13 +170,14 @@ export default function HojaInferior({ titulo, onCerrar, children, pie, alto = '
   }
 
   if (typeof document === 'undefined') return <span ref={ancla} hidden/>
-  const tope = Math.round((vh ?? 800) * (alto === 'alta' ? 0.88 : 0.7))
+  // con teclado la hoja puede usar casi todo lo visible (si no, quedaría una franja finita arriba del teclado)
+  const tope = Math.round(teclado ? (vh ?? 800) - 12 : (vh ?? 800) * (alto === 'alta' ? 0.88 : 0.7))
   const abierta = montada && !saliendo
   const etiqueta = typeof titulo === 'string' && titulo ? titulo : 'Ventana'
 
   return <><span ref={ancla} hidden/>{createPortal(
     <div className={tema} style={{ background: 'transparent', minHeight: 0 }}>
-    <div className={'hi-capa' + (abierta ? ' hi-abierta' : '')} style={{ zIndex: 400 + (nivel % 1000) }}
+    <div className={'hi-capa' + (abierta ? ' hi-abierta' : '') + (teclado ? ' hi-teclado' : '')} style={{ zIndex: 400 + (nivel % 1000), top: arriba, height: vh ?? undefined }}
       onPointerDown={e => { if (e.target === e.currentTarget) cerrar() }}>
       <style>{CSS}</style>
       <div ref={hoja} role="dialog" aria-modal="true" aria-label={etiqueta} tabIndex={-1} className="hi-hoja"
@@ -164,7 +200,7 @@ export default function HojaInferior({ titulo, onCerrar, children, pie, alto = '
 }
 
 const CSS = `
-.hi-capa{position:fixed;inset:0;display:flex;align-items:flex-end;justify-content:center;background:rgba(26,34,50,0);transition:background .26s ease}
+.hi-capa{position:fixed;left:0;right:0;top:0;height:100%;display:flex;align-items:flex-end;justify-content:center;background:rgba(26,34,50,0);transition:background .26s ease}
 .hi-capa.hi-abierta{background:rgba(26,34,50,.10)}
 .hi-hoja{width:100%;max-width:680px;box-sizing:border-box;display:flex;flex-direction:column;background:var(--al-tarjeta,#FFFCF7);color:var(--al-texto,#27344A);
   border-radius:28px 28px 0 0;box-shadow:0 -10px 40px rgba(26,34,50,.18),0 -1px 0 rgba(26,34,50,.05);outline:none;
@@ -177,6 +213,7 @@ const CSS = `
 .hi-x:focus-visible{outline:2.5px solid var(--al-acento,#626B91);outline-offset:2px}
 .hi-cuerpo{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:4px 16px 14px;display:flex;flex-direction:column;gap:10px}
 .hi-pie{flex-shrink:0;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 16px 12px;border-top:1px solid var(--al-borde,#E4DCCF)}
+.hi-teclado .hi-hoja{padding-bottom:0}
 @media(min-width:700px){.hi-hoja{margin:0 16px;border-radius:28px 28px 0 0}.hi-cabeza,.hi-cuerpo,.hi-pie{padding-left:22px;padding-right:22px}}
 @media(prefers-reduced-motion:reduce){.hi-hoja{transition:opacity .12s ease !important;transform:none !important;opacity:0}.hi-abierta .hi-hoja{opacity:1}}
 `
