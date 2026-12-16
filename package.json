@@ -21,7 +21,8 @@
     "test:visitas": "node --test lib/visitas.test.mjs",
     "test:horarios": "node --test lib/horarios.test.mjs",
     "test:telefono": "node --test lib/telefono.test.mjs",
-    "test:curso-visibilidad": "node --test lib/cursoVisibilidad.test.mjs"
+    "test:curso-visibilidad": "node --test lib/cursoVisibilidad.test.mjs",
+    "test:servicios": "node --test lib/servicioTarjeta.test.mjs"
   },
   "dependencies": {
     "@breezystack/lamejs": "1.2.7",

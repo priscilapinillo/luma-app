@@ -4,7 +4,7 @@ import { useEffect, useState, useRef, useMemo } from 'react'
 import { iniciosDelDia } from '@/lib/horarios'
 import { createClient } from '@/lib/supabase'
 import { horaAMin, slotConflictsWithBlock } from '@/lib/datetime'
-import { ChevronLeft, ChevronRight, Check, Clock, Shield, ChevronDown, Music2, Camera, Mic, PlayCircle, FileDown, Link as LinkIcon } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Check, Clock, Shield, ChevronDown, Music2, Camera, Mic, PlayCircle, FileDown, Link as LinkIcon, ArrowRight } from 'lucide-react'
 import { toast } from '@/components/ToastProvider'
 import { revisarCelular } from '@/lib/telefono'
 import FondoPortada from '@/components/publica/FondoPortada'
@@ -18,6 +18,8 @@ import AudioTestimonio, { type TestimonioAudio } from '@/components/AudioTestimo
 import TarjetasBlog from '@/components/publica/TarjetasBlog'
 import type { TarjetaArticulo } from '@/lib/articulosServidor'
 import CarruselDeslizable from '@/components/CarruselDeslizable'
+import ModalServicio from '@/components/publica/ModalServicio'
+import { colorServicio, colorLegible, lineaTipo, precioAR, cuantosVer, hexValido, PASO_SERVICIOS } from '@/lib/servicioTarjeta'
 
 
 type Terapeuta = {
@@ -332,6 +334,12 @@ export default function PaginaPublica({ params }: { params: Promise<{ slug: stri
   const [faqAbierto, setFaqAbierto] = useState<number | null>(null)
   const [testiIdx, setTestiIdx] = useState(0)
   const [servicioModal, setServicioModal] = useState<Servicio | null>(null)
+  // Tarjetas de servicios (16/12): de a 10 con "Ver más servicios"; anillo desde el dedo antes de abrir (como "Sobre mí").
+  // Doble toque o toque durante la espera → esperaServ bloquea · tarjeta que se va de la lista → el modal se cierra con fundido.
+  const [mostrados, setMostrados] = useState(PASO_SERVICIOS)
+  const [anilloServ, setAnilloServ] = useState<{ id: string; x: number; y: number } | null>(null)
+  const tarjetasServ = useRef<Record<string, HTMLDivElement | null>>({})
+  const esperaServ = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [monedaSel, setMonedaSel] = useState<'ars'|'usd'>('ars')
   // reserva elegida en dólares (con las formas de pago en dólares que configuró la terapeuta)
   const [enUSD, setEnUSD] = useState(false)
@@ -388,8 +396,22 @@ export default function PaginaPublica({ params }: { params: Promise<{ slug: stri
 
   // ── efectos ──────────────────────────────────────────────────────────────
 
-  function abrirModal(s: Servicio) { setServicioModal(s); setMonedaSel('ars'); document.body.style.overflow = 'hidden' }
-  function cerrarModal() { setServicioModal(null); document.body.style.overflow = '' }
+  function abrirModal(s: Servicio) { setServicioModal(s); setMonedaSel('ars') }
+  function cerrarModal() { setServicioModal(null); setAnilloServ(null) }
+  // toque en la tarjeta: anillo desde el dedo (con teclado, desde el centro) y a los 130 ms abre
+  function tocarServicio(e: React.MouseEvent | React.KeyboardEvent, sv: Servicio) {
+    if (esperaServ.current || servicioModal) return
+    const el = tarjetasServ.current[sv.id]
+    if (!el) return
+    const r = el.getBoundingClientRect()
+    const raton = 'clientX' in e && (e as React.MouseEvent).detail > 0
+    setAnilloServ({ id: sv.id, x: raton ? (e as React.MouseEvent).clientX - r.left : r.width / 2, y: raton ? (e as React.MouseEvent).clientY - r.top : r.height / 2 })
+    const reducido = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    esperaServ.current = setTimeout(() => { esperaServ.current = null; abrirModal(sv) }, reducido ? 0 : 130)
+  }
+  useEffect(() => () => { if (esperaServ.current) clearTimeout(esperaServ.current) }, [])
+  // al buscar o cambiar lo que se busca, se vuelve a los primeros 10
+  useEffect(() => { setMostrados(PASO_SERVICIOS) }, [busqueda])
 
   useEffect(() => { cargarDatos() }, [])
 
@@ -1093,33 +1115,47 @@ export default function PaginaPublica({ params }: { params: Promise<{ slug: stri
             No se encontraron resultados {t.deco}
           </div>
         ) : (
+          (() => {
+            const { ver, quedan } = cuantosVer(serviciosFiltrados.length, mostrados, !!qBusqueda)
+            const simbolo = SIMBOLOS_MONEDA[terapeuta.moneda || 'ARS'] || '$'
+            return (<>
           <div className="serv-list">
-            {serviciosFiltrados.map(s => (
-              <div key={s.id} className={`serv-card${servicioSel?.id===s.id?' sel':''}`} 
-              onClick={() => entregasLlenas && s.tipo_servicio === 'entrega' ? null : abrirModal(s)}
-              style={{cursor: entregasLlenas && s.tipo_servicio === 'entrega' ? 'default' : 'pointer'}}>
-                <div className="serv-tipo">{s.tipo_servicio === 'entrega' ? `⏳ Entrega en ${s.plazo_horas}hs` : '🔴 Sesión en vivo'}</div>
-                <div className="serv-nombre">{s.nombre}</div>
-                <div className="serv-desc">{s.descripcion?.slice(0,120)}{(s.descripcion?.length ?? 0) > 120 ? '...' : ''}</div>
+            {serviciosFiltrados.slice(0, ver).map(s => {
+              const lleno = entregasLlenas && s.tipo_servicio === 'entrega'
+              const col = colorServicio(s.color, t.accent)
+              const lt = lineaTipo(s)
+              return (
+              <div key={s.id} ref={el => { tarjetasServ.current[s.id] = el }}
+                className={`serv-card${servicioSel?.id===s.id?' sel':''}${lleno?' lleno':''}`}
+                role={lleno ? undefined : 'button'} tabIndex={lleno ? -1 : 0} aria-disabled={lleno || undefined}
+                aria-label={lleno ? undefined : `${s.nombre}. ${lt.tipo}${lt.tiempo ? ', ' + lt.tiempo : ''}. Ver detalles y reservar`}
+                style={{ '--sc': col, '--sc-txt': colorLegible(col, t.cardBg, t.cream), '--sc-brillo': alfa(col, 0.22), '--sc-brillo-2': alfa(col, 0.34) } as React.CSSProperties}
+                onClick={e => { if (!lleno) tocarServicio(e, s) }}
+                onKeyDown={e => { if (!lleno && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); tocarServicio(e, s) } }}>
+                {anilloServ?.id === s.id && <span className="serv-anillo" style={{ left: anilloServ.x, top: anilloServ.y }} aria-hidden="true"/>}
+                <span className="serv-deco" aria-hidden="true">{t.deco}</span>
+                <div className="serv-tipo"><i className="serv-punto" aria-hidden="true"/><span>{lt.tipo}{lt.tiempo && <> · <span className="serv-tiempo">{lt.tiempo}</span></>}</span></div>
+                <h3 className="serv-nombre">{s.nombre}</h3>
+                {s.descripcion && <p className="serv-desc">{s.descripcion}</p>}
                 <div className="serv-footer">
-                  <div>
-                  <div className="serv-precio">{SIMBOLOS_MONEDA[terapeuta.moneda || 'ARS'] || '$'} {s.precio_base.toLocaleString()}</div>
-                    {s.precio_usd && (
-                      <div style={{fontSize:'12px',color:'var(--text-dim)',fontFamily:'var(--font-subtitle)',marginTop:'2px'}}>
-                        USD {s.precio_usd}
-                      </div>
-                    )}
-                    {s.tipo_servicio === 'entrega'
-                      ? <div className="serv-meta">📦 Recibís en {s.plazo_horas}hs</div>
-                      : <div className="serv-meta"><Clock size={10}/>{s.duracion_estimada} min</div>}
+                  <div style={{ minWidth: 0 }}>
+                    <div className="serv-precio">{simbolo} {precioAR(s.precio_base)}</div>
+                    {Number(s.precio_usd) > 0 && <div className="serv-usd">USD {precioAR(s.precio_usd)}</div>}
                   </div>
-                  {entregasLlenas && s.tipo_servicio === 'entrega'
-  ? <span style={{fontSize:'11px',color:'var(--text-dim)',fontFamily:'var(--font-subtitle)',fontWeight:600,letterSpacing:'1px'}}>Sin disponibilidad</span>
-  : <button className="serv-btn">Ver detalles</button>}
+                  {lleno
+                    ? <span className="serv-sin">Sin disponibilidad</span>
+                    : <span className="serv-btn" aria-hidden="true">Reservar <ArrowRight size={16} strokeWidth={1.8}/></span>}
                 </div>
               </div>
-            ))}
+            )})}
           </div>
+          {quedan > 0 && (
+            <button type="button" className="serv-mas" onClick={() => setMostrados(m => m + PASO_SERVICIOS)}>
+              Ver más servicios <span>({quedan})</span>
+            </button>
+          )}
+          </>)
+          })()
         ))}
 
         {/* HORARIOS — solo para sesiones en vivo */}
@@ -1707,16 +1743,48 @@ export default function PaginaPublica({ params }: { params: Promise<{ slug: stri
         .sobre-val-desc{font-size:12px;color:var(--text-dim);line-height:1.4;font-family:var(--font-subtitle)}
 
         .serv-list{display:flex;flex-direction:column;gap:12px;width:100%}
-        .serv-card{background:var(--card-bg);border:0.5px solid var(--border);border-radius:16px;padding:20px;cursor:pointer;transition:all 0.18s;position:relative;overflow:hidden;${!t.dark?'box-shadow:0 2px 12px rgba(0,0,0,0.06);':''}}
-        .serv-card::before{content:'';position:absolute;left:0;top:0;bottom:0;width:3px;border-radius:0 2px 2px 0;background:linear-gradient(to bottom,var(--primary),var(--accent))}
-        .serv-card:hover{border-color:var(--primary-dim);box-shadow:0 0 20px var(--primary-dim);transform:translateY(-2px)}
-        .serv-tipo{font-size:9px;letter-spacing:3px;text-transform:uppercase;color:var(--primary);margin-bottom:6px;font-family:var(--font-subtitle);font-weight:700}
-        .serv-nombre{font-family:var(--font-title);font-size:20px;font-weight:500;color:var(--cream);margin-bottom:4px}
-        .serv-desc{font-size:13px;color:var(--text-dim);line-height:1.6;margin-bottom:12px;font-family:var(--font-subtitle)}
-        .serv-footer{display:flex;justify-content:space-between;align-items:center}
-        .serv-precio{font-family:var(--font-title);font-size:22px;color:var(--primary-light);font-weight:500}
-        .serv-meta{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--text-dim);font-family:var(--font-subtitle)}
-        .serv-btn{padding:8px 20px;background:transparent;border:0.5px solid var(--primary-dim);color:var(--primary);border-radius:50px;font-size:11px;letter-spacing:2px;text-transform:uppercase;cursor:pointer;font-family:var(--font-subtitle);font-weight:600;transition:all 0.2s;min-height:36px}
+        /* Tarjetas de servicios (diseño Aura, 16/12). --sc: color del servicio · --sc-txt: el mismo, legible sobre la tarjeta */
+        .serv-card{position:relative;overflow:hidden;overflow:clip;isolation:isolate;display:flex;flex-direction:column;background:var(--card-bg);border:0.5px solid var(--border);border-radius:26px;padding:22px 20px 18px;cursor:pointer;transition:transform .2s ease,box-shadow .2s ease,border-color .2s ease;${!t.dark?'box-shadow:0 2px 14px rgba(0,0,0,0.05);':''}-webkit-tap-highlight-color:transparent;min-width:0}
+        .serv-card::before{content:'';position:absolute;z-index:-1;top:0;right:0;width:75%;height:85%;background:radial-gradient(circle at 100% 0%,var(--sc-brillo),transparent 70%);transition:opacity .25s ease;pointer-events:none}
+        .serv-card::after{content:'';position:absolute;inset:0;z-index:-1;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23g)' opacity='.5'/%3E%3C/svg%3E");opacity:${t.dark?'.05':'.035'};mix-blend-mode:${t.dark?'screen':'multiply'};pointer-events:none}
+        .serv-card:focus-visible{outline:2px solid var(--sc-txt);outline-offset:3px}
+        .serv-card.sel{border-color:var(--sc);border-width:1.5px}
+        .serv-card.lleno{cursor:default;opacity:.55}
+        @media(hover:hover){.serv-card:not(.lleno):hover{transform:translateY(-2px);box-shadow:0 10px 28px var(--sc-brillo)}.serv-card:not(.lleno):hover::before{background:radial-gradient(circle at 100% 0%,var(--sc-brillo-2),transparent 70%)}}
+        .serv-anillo{position:absolute;width:120px;height:120px;margin:-60px 0 0 -60px;border-radius:50%;border:3px solid var(--sc);pointer-events:none;animation:gfAnillo .5s ease-out both;z-index:1}
+        @keyframes gfAnillo{from{transform:scale(.1);opacity:.9}to{transform:scale(1.9);opacity:0}}
+        .serv-deco{position:absolute;top:18px;right:20px;font-size:18px;line-height:1;color:var(--sc-txt);opacity:.45;pointer-events:none}
+        .serv-tipo{display:flex;align-items:center;gap:8px;font-size:13.5px;color:var(--text-dim);font-family:var(--font-subtitle);margin-bottom:10px;padding-right:28px;min-width:0}
+        .serv-tipo>span{min-width:0;overflow-wrap:anywhere}
+        .serv-punto{display:inline-block;flex-shrink:0;width:7px;height:7px;border-radius:50%;background:var(--sc);box-shadow:0 0 0 4px var(--sc-brillo)}
+        .serv-tiempo{color:var(--sc-txt);font-weight:600}
+        .serv-nombre{font-family:var(--font-title);font-size:22px;font-weight:500;line-height:1.15;color:var(--cream);margin:0 0 8px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+        .serv-desc{font-size:14.5px;color:var(--text-dim);line-height:1.55;margin:0 0 16px;font-family:var(--font-subtitle);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+        .serv-footer{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:auto}
+        .serv-precio{font-family:var(--font-title);font-size:24px;line-height:1.1;color:var(--cream);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+        .serv-usd{font-size:12.5px;color:var(--text-dim);font-family:var(--font-subtitle);margin-top:3px}
+        .serv-btn{display:inline-flex;align-items:center;gap:8px;flex-shrink:0;padding:0 20px;min-height:46px;border-radius:50px;background:var(--btn-bg);color:var(--btn-color);font-size:15px;font-weight:600;font-family:var(--font-subtitle);box-shadow:0 8px 20px var(--accent-dim);white-space:nowrap}
+        .serv-sin{font-size:12px;color:var(--text-dim);font-family:var(--font-subtitle);font-weight:600;letter-spacing:.5px;text-align:right}
+        .serv-mas{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;margin-top:16px;min-height:56px;border-radius:50px;border:1px solid var(--border);background:var(--card-bg);color:var(--cream);font-family:var(--font-subtitle);font-size:16px;font-weight:600;cursor:pointer}
+        .serv-mas span{color:var(--text-dim);font-weight:500}
+        .serv-mas:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+        @media(min-width:768px){.serv-nombre{font-size:26px}}
+        @media(prefers-reduced-motion:reduce){.serv-card{transition:none}.serv-anillo{display:none}}
+        /* contenido del modal (se dibuja en <body>: usa las variables de :root) */
+        .sm{position:relative}
+        .sm-brillo{position:absolute;top:0;right:0;width:200px;height:200px;background:radial-gradient(circle at 100% 0%,var(--sc-brillo),transparent 70%);pointer-events:none}
+        .sm{overflow:hidden;overflow:clip;margin:-26px -22px 0;padding:26px 22px 0}
+        .sm .serv-tipo{position:relative;padding-right:44px}
+        .sm-nombre{position:relative;font-family:var(--font-title);font-size:28px;font-weight:500;line-height:1.15;color:var(--cream);margin:0 0 12px;overflow-wrap:anywhere}
+        .sm-desc{position:relative;font-size:15.5px;color:var(--text);line-height:1.7;font-family:var(--font-subtitle);margin:0 0 18px;white-space:pre-line;overflow-wrap:anywhere}
+        .sm-pill{position:relative;display:inline-flex;align-items:center;gap:8px;padding:8px 14px;border-radius:50px;border:0.5px solid var(--border);font-size:13px;color:var(--text-dim);font-family:var(--font-subtitle)}
+        .sm-monedas{display:flex;gap:8px;margin-bottom:10px}
+        .sm-monedas button{flex:1;min-height:40px;border-radius:12px;border:1px solid var(--border);background:transparent;color:var(--cream);font-family:var(--font-subtitle);font-size:13px;font-weight:600;cursor:pointer}
+        .sm-monedas button[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-dim)}
+        .sm-fila{display:flex;align-items:center;gap:12px}
+        .sm-precio{font-family:var(--font-title);font-size:26px;font-weight:600;color:var(--cream);white-space:nowrap;flex-shrink:0}
+        .sm-btn{flex:1;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:50px;padding:0 18px;border:none;border-radius:50px;background:var(--btn-bg);color:var(--btn-color);font-family:var(--font-subtitle);font-size:15.5px;font-weight:600;cursor:pointer;text-decoration:none;box-shadow:0 8px 20px var(--accent-dim)}
+        .sm-btn:focus-visible,.sm-monedas button:focus-visible{outline:2px solid var(--cream);outline-offset:2px}
 
         .tabs-toggle{display:flex;position:relative;background:var(--card-bg);border:0.5px solid var(--border);border-radius:14px;backdrop-filter:blur(10px);overflow:hidden;width:fit-content;margin:0 auto 28px;box-shadow:0 8px 24px rgba(0,0,0,0.15)}
         .tabs-toggle input{display:none}
@@ -1761,18 +1829,8 @@ export default function PaginaPublica({ params }: { params: Promise<{ slug: stri
         .link-desc{font-size:13px;color:color-mix(in srgb, var(--accent) 60%, black);line-height:1.5;margin-bottom:12px;font-family:var(--font-subtitle);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
         .link-btn{display:inline-flex;align-items:center;gap:6px;padding:8px 16px;background:color-mix(in srgb, var(--accent) 85%, black);color:white;border-radius:50px;font-size:12px;font-weight:700;width:fit-content;font-family:var(--font-subtitle)}
 
-        .serv-modal-overlay{position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.88);z-index:99999;display:flex;align-items:center;justify-content:center;padding:16px;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);animation:fadeIn 0.2s ease}
         @keyframes fadeIn{from{opacity:0}to{opacity:1}}
-        .serv-modal{background:var(--bg2);border-radius:20px;padding:28px 24px 32px;width:100%;max-width:480px;max-height:80vh;overflow-y:auto;animation:slideUp 0.2s ease;border:0.5px solid var(--border);position:relative;box-shadow:0 40px 80px rgba(0,0,0,0.8)}
         @keyframes slideUp{from{transform:translateY(20px);opacity:0}to{transform:translateY(0);opacity:1}}
-        .serv-modal-tipo{font-size:9px;letter-spacing:3px;text-transform:uppercase;color:var(--primary);margin-bottom:8px;font-family:var(--font-subtitle);font-weight:700}
-        .serv-modal-nombre{font-family:var(--font-title);font-size:28px;font-weight:300;color:var(--cream);margin-bottom:12px;letter-spacing:-0.5px}
-        .serv-modal-desc{font-size:15px;color:var(--text);line-height:1.8;font-family:var(--font-subtitle);margin-bottom:20px}
-        .serv-modal-meta{display:flex;gap:16px;margin-bottom:16px}
-        .serv-modal-pill{padding:8px 16px;border-radius:50px;border:0.5px solid var(--border);background:var(--card-bg);font-size:12px;color:var(--text-dim);font-family:var(--font-subtitle)}
-        .serv-modal-precio{font-family:var(--font-title);font-size:32px;color:var(--primary-light);font-weight:400;margin-bottom:20px}
-        .serv-modal-btn{width:100%;padding:16px;background:var(--btn-bg);color:var(--btn-color);border:none;border-radius:50px;font-size:14px;font-weight:600;cursor:pointer;font-family:var(--font-subtitle);letter-spacing:2px;text-transform:uppercase;box-shadow:0 8px 32px var(--accent-dim);min-height:52px}
-        .serv-modal-close{position:absolute;top:16px;right:16px;width:32px;height:32px;border-radius:50%;border:0.5px solid var(--border);background:var(--card-bg);color:var(--text-dim);cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:18px;line-height:1;font-weight:300}
 
         .metodo-pago-wrap{display:flex;flex-direction:column;gap:10px;margin-bottom:20px}
         .metodo-pago-opt{display:flex;align-items:center;gap:14px;padding:14px 16px;border-radius:14px;border:1px solid var(--border);background:var(--card-bg);cursor:pointer;transition:all 0.18s;font-family:var(--font-subtitle)}
@@ -2088,78 +2146,82 @@ export default function PaginaPublica({ params }: { params: Promise<{ slug: stri
         </a>
       )}
 
-      {/* MODAL — fuera de cualquier section */}
-      {servicioModal && (
-        <div className="serv-modal-overlay" onClick={cerrarModal}>
-          <div className="serv-modal" onClick={e => e.stopPropagation()}>
-            <button className="serv-modal-close" onClick={cerrarModal}>×</button>
-            <div className="serv-modal-tipo">{servicioModal.tipo_servicio === 'entrega' ? `⏳ Entrega en ${servicioModal.plazo_horas}hs` : '🔴 Sesión en vivo'}</div>
-            <div className="serv-modal-nombre">{servicioModal.nombre}</div>
-            <div className="serv-modal-desc">{servicioModal.descripcion}</div>
-            <div className="serv-modal-meta">
-              <div className="serv-modal-pill">
-                {servicioModal.tipo_servicio === 'entrega' ? `📦 Entrega en ${servicioModal.plazo_horas}hs` : `⏱ ${servicioModal.duracion_estimada} min`}
+      {/* MODAL del servicio: crece desde la tarjeta (components/publica/ModalServicio.tsx). El flujo de reserva queda igual. */}
+      {servicioModal && (() => {
+        const sm = servicioModal
+        const col = colorServicio(sm.color, t.accent), lt = lineaTipo(sm)
+        const fondoHex = hexValido(t.bg)
+        return (
+        <ModalServicio key={sm.id} origen={() => tarjetasServ.current[sm.id] ?? null} tituloId="serv-modal-titulo"
+          velo={fondoHex ? alfa(fondoHex, 0.96) : 'rgba(0,0,0,.85)'} veloBlur={fondoHex ? alfa(fondoHex, 0.88) : 'rgba(0,0,0,.7)'}
+          fondo={t.cardBg} borde={t.border} texto={t.cream} onCerrado={cerrarModal}
+          pie={({ cerrarYa }) => (<>
+            {Number(sm.precio_usd) > 0 && (
+              <div className="sm-monedas" role="group" aria-label="Moneda">
+                <button type="button" aria-pressed={monedaSel==='ars'} onClick={() => setMonedaSel('ars')}>{terapeuta?.moneda || 'ARS'}</button>
+                <button type="button" aria-pressed={monedaSel==='usd'} onClick={() => setMonedaSel('usd')}>USD</button>
               </div>
+            )}
+            <div className="sm-fila">
+              <div className="sm-precio">
+                {monedaSel === 'usd' && Number(sm.precio_usd) > 0
+                  ? `USD ${precioAR(sm.precio_usd)}`
+                  : `${SIMBOLOS_MONEDA[terapeuta.moneda || 'ARS'] || '$'} ${precioAR(sm.precio_base)}`}
+              </div>
+              {monedaSel === 'usd' && Number(sm.precio_usd) > 0 && !hayUSD ? (
+                <a className="sm-btn"
+                  href={`https://wa.me/${terapeuta.whatsapp?.replace(/\D/g,'').replace(/^0+/,'')}?text=${encodeURIComponent(`Hola! Quiero abonar ${sm.nombre} en dólares (USD ${sm.precio_usd}).`)}`}
+                  target="_blank" rel="noopener noreferrer">
+                  Seguir por WhatsApp <ArrowRight size={16} strokeWidth={1.8}/>
+                </a>
+              ) : (
+                <button type="button" className="sm-btn" onClick={() => {
+                  setEnUSD(monedaSel === 'usd' && Number(sm.precio_usd) > 0 && hayUSD)
+                  setServicioSel(sm)
+                  setFechaSel('')
+                  setHoraSel('')
+                  setMetodoPago(null)
+                  setMpInitPoint(null)
+                  setMpError('')
+                  setErrorMsg('')
+                  setEnviado(false)
+                  setEnviando(false)
+                  setEnviandoTransferencia(false)
+                  setForm({ nombre: '', whatsapp: '', mensaje: '' })
+                  setPaso(0)
+                  // cierre inmediato: el scroll de la página ya está destrabado cuando se baja al calendario o al formulario
+                  cerrarYa(() => {
+                    if (sm.tipo_servicio === 'entrega') {
+                      // entrega: no necesita fecha/hora del calendario
+                      setFechaSel(new Date().toISOString().split('T')[0])
+                      setHoraSel('12:00')
+                      setPaso(3)
+                      setTimeout(() => formularioRef.current?.scrollIntoView({behavior:'smooth',block:'nearest'}), 60)
+                    } else {
+                      // sesión en vivo: ir al calendario (con la agenda recién pedida al servidor)
+                      refrescarAgenda()
+                      setPaso(2)
+                      setTimeout(() => horariosRef.current?.scrollIntoView({behavior:'smooth',block:'nearest'}), 60)
+                    }
+                  })
+                }}>
+                  Reservar <ArrowRight size={16} strokeWidth={1.8}/>
+                </button>
+              )}
             </div>
-            {servicioModal.precio_usd && (
-  <div style={{display:'flex',gap:'8px',marginBottom:'12px'}}>
-    <button onClick={() => setMonedaSel('ars')}
-      style={{flex:1,padding:'10px',borderRadius:'10px',border:`1.5px solid ${monedaSel==='ars'?'var(--primary)':'var(--border)'}`,background:monedaSel==='ars'?'var(--primary-dim)':'transparent',color:'var(--cream)',fontSize:'13px',fontWeight:600,cursor:'pointer',fontFamily:'var(--font-subtitle)',transition:'all 0.15s'}}>
-            {terapeuta?.moneda || 'ARS'}
-            </button>
-    <button onClick={() => setMonedaSel('usd')}
-      style={{flex:1,padding:'10px',borderRadius:'10px',border:`1.5px solid ${monedaSel==='usd'?'var(--primary)':'var(--border)'}`,background:monedaSel==='usd'?'var(--primary-dim)':'transparent',color:'var(--cream)',fontSize:'13px',fontWeight:600,cursor:'pointer',fontFamily:'var(--font-subtitle)',transition:'all 0.15s'}}>
-      USD
-    </button>
-  </div>
-)}
-<div className="serv-modal-precio">
-  {monedaSel === 'usd' && servicioModal.precio_usd
-    ? `USD ${servicioModal.precio_usd}`
-    : `${SIMBOLOS_MONEDA[terapeuta.moneda || 'ARS'] || '$'} ${servicioModal.precio_base.toLocaleString()}`}
-</div>
-{monedaSel === 'usd' && servicioModal.precio_usd && !hayUSD ? (
-  <a className="serv-modal-btn"
-    href={`https://wa.me/${terapeuta.whatsapp?.replace(/\D/g,'').replace(/^0+/,'')}?text=${encodeURIComponent(`Hola! Quiero abonar ${servicioModal.nombre} en dólares (USD ${servicioModal.precio_usd}).`)}`}
-    target="_blank" rel="noopener noreferrer"
-    style={{display:'flex',alignItems:'center',justifyContent:'center',textDecoration:'none'}}>
-    {t.deco} Continuar por WhatsApp
-  </a>
-) : (
-  <button className="serv-modal-btn" onClick={() => {
-              setEnUSD(monedaSel === 'usd' && !!servicioModal.precio_usd && hayUSD)
-              setServicioSel(servicioModal)
-              setFechaSel('')
-              setHoraSel('')
-              setMetodoPago(null)
-              setMpInitPoint(null)
-              setMpError('')
-              setErrorMsg('')
-              setEnviado(false)
-              setEnviando(false)
-              setEnviandoTransferencia(false)
-              setForm({ nombre: '', whatsapp: '', mensaje: '' })
-              setPaso(0)
-              cerrarModal()
-              if (servicioModal.tipo_servicio === 'entrega') {
-                // entrega: no necesita fecha/hora del calendario
-                setFechaSel(new Date().toISOString().split('T')[0])
-setHoraSel('12:00')
-                setPaso(3)
-                setTimeout(() => formularioRef.current?.scrollIntoView({behavior:'smooth',block:'nearest'}), 150)
-              } else {
-                // sesión en vivo: ir al calendario (con la agenda recién pedida al servidor)
-                refrescarAgenda()
-                setPaso(2)
-                setTimeout(() => horariosRef.current?.scrollIntoView({behavior:'smooth',block:'nearest'}), 150)
-              }
-            }}>
-              {t.deco} {servicioModal.tipo_servicio === 'entrega' ? 'Solicitar ahora' : 'Reservar sesión'}
-            </button>
-)}
-          </div>
-        </div>
-      )}
+          </>)}>
+          {() => (
+            <div className="sm" style={{ '--sc': col, '--sc-txt': colorLegible(col, t.cardBg, t.cream), '--sc-brillo': alfa(col, 0.2) } as React.CSSProperties}>
+              <span className="sm-brillo" aria-hidden="true"/>
+              <div className="serv-tipo"><i className="serv-punto" aria-hidden="true"/><span>{lt.tipo}{lt.tiempo && <> · <span className="serv-tiempo">{lt.tiempo}</span></>}</span></div>
+              <h2 id="serv-modal-titulo" className="sm-nombre">{sm.nombre}</h2>
+              {sm.descripcion && <p className="sm-desc">{sm.descripcion}</p>}
+              {lt.tiempo && <div className="sm-pill"><i className="serv-punto" aria-hidden="true"/>{lt.tipo} · {lt.tiempo}</div>}
+            </div>
+          )}
+        </ModalServicio>
+        )
+      })()}
 
 <footer className="footer">
         © {new Date().getFullYear()} {terapeuta.nombre_profesional}
