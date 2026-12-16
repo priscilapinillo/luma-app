@@ -10,7 +10,7 @@ import { FileText, Music, Image as ImagenIcono, FileArchive, File, Upload, Trash
 export type Archivo = { id: string; nombre: string; tamano: number; mime: string | null; es_bonus: boolean; bonus_valor: number | null; orden: number }
 
 const MB = 1024 * 1024
-const MAX_ARCHIVO = 30 * MB
+const MAX_ARCHIVO = 50 * MB // techo de Supabase gratis por archivo; el límite de Luma es 100 MB por descargable (lib/descargables.ts)
 const MAX_ARCHIVOS = 5
 const EXT_OK = ['pdf', 'epub', 'mp3', 'm4a', 'wav', 'jpg', 'jpeg', 'png', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'zip']
 const ext = (n: string) => (n.toLowerCase().match(/\.([a-z0-9]{1,5})$/)?.[1]) || ''
@@ -81,7 +81,7 @@ export default function ArchivosDescargable({ cursoId, pausado, onCambio }: { cu
       const s = createClient()
       const [{ data }, esp, { count }] = await Promise.all([
         s.from('descargable_archivos').select('id, nombre, tamano, mime, es_bonus, bonus_valor, orden').eq('course_id', cursoId).order('orden'),
-        api('/api/descargables/espacio', {}),
+        api('/api/descargables/espacio', { courseId: cursoId }),
         s.from('enrollments').select('id', { count: 'exact', head: true }).eq('course_id', cursoId).eq('estado', 'activa'),
       ])
       setLista((data || []).map((a: any) => ({ ...a, tamano: Number(a.tamano) || 0 })))
@@ -106,11 +106,11 @@ export default function ArchivosDescargable({ cursoId, pausado, onCambio }: { cu
     const e = ext(archivo.name)
     if (e === 'mp4' || e === 'mov') { toast('Los videos no se suben como archivo: pegá el link de YouTube en «Video de presentación».', 'error'); return }
     if (!EXT_OK.includes(e)) { toast('Este tipo de archivo no se puede vender por seguridad. Probá con PDF, EPUB, audio, imagen, Word, Excel, PowerPoint o ZIP.', 'error'); return }
-    if (archivo.size > MAX_ARCHIVO) { toast(`Este archivo pesa ${pesoLegible(archivo.size)}. El máximo es 30 MB.`, 'error'); return }
+    if (archivo.size > MAX_ARCHIVO) { toast(`Este archivo pesa ${pesoLegible(archivo.size)} y cada archivo puede pesar hasta 50 MB. Probá comprimirlo o dividirlo en dos.`, 'error'); return }
     if (archivo.size === 0) { toast('Este archivo está vacío.', 'error'); return }
     const viejo = reemplaza ? lista.find(a => a.id === reemplaza)?.tamano || 0 : 0
     if (espacio && archivo.size > espacio.total - espacio.usado + viejo) {
-      toast(`Te quedan ${pesoLegible(Math.max(0, espacio.total - espacio.usado + viejo))} de ${pesoLegible(espacio.total)}. Borrá algún archivo o subí uno más liviano.`, 'error'); return
+      toast(`Este archivo pesa ${pesoLegible(archivo.size)} y a este descargable le quedan ${pesoLegible(Math.max(0, espacio.total - espacio.usado + viejo))} libres de ${pesoLegible(espacio.total)}. Borrá algún archivo o subí uno más liviano.`, 'error'); return
     }
     setSubiendo({ nombre: archivo.name, pct: 0 })
     try {
@@ -231,7 +231,7 @@ export default function ArchivosDescargable({ cursoId, pausado, onCambio }: { cu
       {espacio && (
         <div style={{ marginTop: '10px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11.5px', color: 'var(--text-muted)' }}>
-            <span>Tu espacio para descargables</span>
+            <span>Espacio de este descargable</span>
             <span><b style={{ color: 'var(--text-primary)' }}>{pesoLegible(espacio.usado)}</b> de {pesoLegible(espacio.total)}</span>
           </div>
           <div className="arch-barra" style={{ marginTop: '6px' }}>
@@ -240,7 +240,7 @@ export default function ArchivosDescargable({ cursoId, pausado, onCambio }: { cu
         </div>
       )}
       <div className="field-hint" style={{ marginTop: '6px' }}>
-        Hasta {MAX_ARCHIVOS} archivos de 30 MB cada uno: PDF, EPUB, audio (MP3, M4A, WAV), imágenes, Word, Excel, PowerPoint o ZIP. Son privados: solo los baja quien compró.
+        Hasta {MAX_ARCHIVOS} archivos y 100 MB en total (cada archivo, hasta 50 MB): PDF, EPUB, audio (MP3, M4A, WAV), imágenes, Word, Excel, PowerPoint o ZIP. Son privados: solo los baja quien compró.
       </div>
     </div>
   )

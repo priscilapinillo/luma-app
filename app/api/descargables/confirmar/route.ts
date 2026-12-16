@@ -25,7 +25,7 @@ export async function POST(req: NextRequest) {
     const info: any = await s.storage.from(BALDE).info(fila.path).then(r => r.data).catch(() => null)
     const real = Number(info?.size ?? info?.metadata?.size ?? 0)
     if (!(real > 0)) return rechazar(s, fila, 'La subida no terminó. Probá de nuevo.')
-    if (real > MAX_ARCHIVO) return rechazar(s, fila, `Este archivo pesa ${Math.round(real / MB)} MB. El máximo es ${MAX_ARCHIVO / MB} MB.`)
+    if (real > MAX_ARCHIVO) return rechazar(s, fila, `Este archivo pesa ${Math.round(real / MB)} MB y cada archivo puede pesar hasta ${MAX_ARCHIVO / MB} MB.`)
 
     // primeros bytes: que sea lo que dice ser (un programa con la extensión cambiada no pasa)
     const { data: link } = await s.storage.from(BALDE).createSignedUrl(fila.path, 60)
@@ -38,14 +38,14 @@ export async function POST(req: NextRequest) {
 
     // espacio real (por si dos subidas a la vez se pasaron, o el navegador dijo otro tamaño)
     await s.from('descargable_archivos').update({ tamano: real }).eq('id', fila.id)
-    const esp = await espacioDe(user.id)
+    const esp = await espacioDe(user.id, fila.course_id)
     let viejo: any = null
     if (reemplaza) {
       const { data: v } = await s.from('descargable_archivos').select('*').eq('id', reemplaza).eq('course_id', fila.course_id).maybeSingle()
       viejo = v
     }
     if (esp.usado - (viejo ? Number(viejo.tamano) || 0 : 0) > esp.total) {
-      return rechazar(s, fila, `No te alcanza el espacio: tenés ${Math.round(esp.total / MB)} MB en total. Borrá algún archivo o subí uno más liviano.`)
+      return rechazar(s, fila, `No te alcanza el espacio: este descargable tiene ${Math.round(esp.total / MB)} MB en total. Borrá algún archivo o subí uno más liviano.`)
     }
 
     const cambios: any = { estado: 'listo', tamano: real }

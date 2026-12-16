@@ -183,7 +183,7 @@ export default function AdminPanel() {
 
             {d.espacio && (<>
               <div className="ad-sec">Espacio de archivos</div>
-              <div className="ad-ayuda">El plan gratis de Supabase trae 1 GB para todo (fotos, notas de pacientes, portadas y descargables). A los {d.espacio.topeMb} MB se pausan las subidas nuevas de descargables. Cada terapeuta tiene 100 MB para descargables; podés darle más a una puntual.</div>
+              <div className="ad-ayuda">El plan gratis de Supabase trae 1 GB para todo (fotos, notas de pacientes, portadas y descargables). A los {d.espacio.topeMb} MB se pausan las subidas nuevas de descargables. Cada descargable tiene 100 MB (archivos de hasta 50 MB). El extra que le des a una terapeuta se suma a cada descargable suyo.</div>
               <div style={tarjeta}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13 }}><b>Todo Luma</b><span><b>{d.espacio.totalMb} MB</b> de {d.espacio.giga} MB</span></div>
                 <div style={{ height: 8, borderRadius: 6, background: '#EFE7DB', marginTop: 8, overflow: 'hidden' }}>
@@ -195,14 +195,14 @@ export default function AdminPanel() {
                   <div key={t.id} className="ad-fila">
                     <div style={{ minWidth: 0 }}>
                       <div style={{ fontWeight: 700 }}>{t.nombre || t.email}</div>
-                      <div style={{ fontSize: 12, color: '#6E7388' }}>{t.usadoMb} MB de {t.totalMb} MB · {t.archivos} archivo{t.archivos !== 1 ? 's' : ''}{t.extraMb ? ` · +${t.extraMb} MB extra` : ''}</div>
+                      <div style={{ fontSize: 12, color: '#6E7388' }}>{t.usadoMb} MB usados en total (hasta {t.totalMb} MB por descargable) · {t.archivos} archivo{t.archivos !== 1 ? 's' : ''}{t.extraMb ? ` · +${t.extraMb} MB extra` : ''}</div>
                     </div>
                     <button style={btn('white', '#4C5580', '1px solid #E6DCCE')} onClick={async () => {
                       const v = prompt(`¿Cuántos MB EXTRA le das a ${t.nombre || t.email}? (0 a 2000; hoy: ${t.extraMb || 0})`, String(t.extraMb || 0))
                       if (v === null) return
                       const mb = Number(v.replace(/[^\d]/g, ''))
                       if (!Number.isFinite(mb) || mb < 0 || mb > 2000) { toast('Elegí entre 0 y 2000 MB.', 'error'); return }
-                      await accion({ accion: 'espacio_extra', id: t.id, mb }, `Listo: ${t.nombre || t.email} tiene ${100 + mb} MB para descargables.`)
+                      await accion({ accion: 'espacio_extra', id: t.id, mb }, `Listo: ${t.nombre || t.email} tiene ${100 + mb} MB por descargable.`)
                     }}>Espacio extra</button>
                   </div>
                 ))}

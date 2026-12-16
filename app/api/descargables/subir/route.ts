@@ -35,7 +35,7 @@ export async function POST(req: NextRequest) {
         ? 'Los videos no se suben como archivo: pegá el link de YouTube en «Video de presentación».'
         : 'Este tipo de archivo no se puede vender por seguridad. Probá con PDF, EPUB, audio, imagen, Word, Excel, PowerPoint o ZIP.' }, { status: 400 })
     }
-    if (tamano > MAX_ARCHIVO) return NextResponse.json({ ok: false, mensaje: `Este archivo pesa ${mb(tamano)} MB. El máximo es ${mb(MAX_ARCHIVO)} MB.` }, { status: 400 })
+    if (tamano > MAX_ARCHIVO) return NextResponse.json({ ok: false, mensaje: `Este archivo pesa ${mb(tamano)} MB y cada archivo puede pesar hasta ${mb(MAX_ARCHIVO)} MB. Probá comprimirlo o dividirlo en dos.` }, { status: 400 })
 
     // cantidad (el que se reemplaza no cuenta)
     const { data: actuales } = await s.from('descargable_archivos').select('id, tamano, estado, created_at').eq('course_id', courseId)
@@ -46,11 +46,11 @@ export async function POST(req: NextRequest) {
     }
     if (vivos.length >= MAX_ARCHIVOS) return NextResponse.json({ ok: false, mensaje: `Cada descargable puede tener hasta ${MAX_ARCHIVOS} archivos.` }, { status: 400 })
 
-    // espacio de la terapeuta (si reemplaza, el viejo se libera al confirmar: se descuenta ya)
-    const esp = await espacioDe(user.id)
+    // espacio de ESTE descargable (si reemplaza, el viejo se libera al confirmar: se descuenta ya)
+    const esp = await espacioDe(user.id, courseId)
     const viejo = reemplaza ? Number((actuales || []).find((a: any) => a.id === reemplaza)?.tamano) || 0 : 0
     if (tamano > esp.libre + viejo) {
-      return NextResponse.json({ ok: false, mensaje: `Te quedan ${mb(esp.libre + viejo)} MB de ${mb(esp.total)} MB. Borrá algún archivo o subí uno más liviano.` }, { status: 400 })
+      return NextResponse.json({ ok: false, mensaje: `Este archivo pesa ${mb(tamano)} MB y a este descargable le quedan ${mb(esp.libre + viejo)} MB libres de ${mb(esp.total)} MB. Borrá algún archivo o subí uno más liviano.` }, { status: 400 })
     }
     // espacio de todo Luma (giga gratis de Supabase)
     const totalLuma = await espacioLuma()

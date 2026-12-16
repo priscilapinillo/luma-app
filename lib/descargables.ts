@@ -1,16 +1,20 @@
 // Descargables (solo servidor): archivos privados que se venden como un "curso" de tipo descargable.
 // · Los archivos viven en el balde PRIVADO 'descargables' (nadie lo lee ni lista desde el navegador).
 // · Solo el servidor da links: para subir (a Premium, revisando el espacio) y para descargar (a quien compró, por 5 minutos).
-// · Espacio: hasta 30 MB por archivo, hasta 5 archivos por descargable y 100 MB en total por terapeuta
-//   (más el espacio extra que Priscila le dé desde Admin). Si el giga gratis de Luma se llena, se frenan las subidas.
+// · Espacio (16/12): 100 MB en total POR DESCARGABLE (la suma de sus archivos), más el extra que Priscila le dé a una
+//   terapeuta desde Admin (se suma a cada descargable suyo). Hasta 5 archivos por descargable.
+//   Por archivo no hay límite propio: el único techo es el de Supabase gratis, que no acepta archivos de más de 50 MB.
+//   Si se pasa a Supabase pago, subir MAX_ARCHIVO acá, en components/ArchivosDescargable.tsx y en el balde (SQL-descargables-50mb.sql).
+//   Si el giga gratis de Luma se llena, se frenan las subidas.
+// · MB = 1024 × 1024 en todos lados (pantalla, servidor y balde), así nunca dan números distintos.
 import { db } from '@/lib/planLuma'
 import { tieneAccesoCurso } from '@/lib/acceso'
 
 export const BALDE = 'descargables'
 export const MB = 1024 * 1024
-export const MAX_ARCHIVO = 30 * MB
+export const MAX_ARCHIVO = 50 * MB         // techo de Supabase gratis por archivo (no es una regla de Luma)
 export const MAX_ARCHIVOS = 5
-export const ESPACIO_BASE = 100 * MB
+export const ESPACIO_BASE = 100 * MB        // por descargable
 export const LUMA_TOPE = 850 * MB          // a partir de acá se frenan las subidas nuevas y salta la alerta en Admin
 export const LINK_DESCARGA_SEG = 300       // 5 minutos
 
@@ -59,11 +63,13 @@ export function nombreLimpio(nombre: string): string {
   return base.replace(/[\u0000-\u001f<>:"|?*]/g, '').trim().slice(0, 120) || 'archivo'
 }
 
-export async function espacioDe(terapeutaId: string) {
+// Espacio de UN descargable: lo que suman sus archivos contra 100 MB (+ el extra de la terapeuta).
+// Borrar un archivo libera su espacio en el momento (la fila se borra).
+export async function espacioDe(terapeutaId: string, courseId: string) {
   const s = db()
   const hace2h = new Date(Date.now() - 2 * 3600000).toISOString()
   const [{ data: filas }, { data: extra }] = await Promise.all([
-    s.from('descargable_archivos').select('tamano, estado, created_at').eq('terapeuta_id', terapeutaId),
+    s.from('descargable_archivos').select('tamano, estado, created_at').eq('terapeuta_id', terapeutaId).eq('course_id', courseId),
     s.from('luma_espacio_extra').select('mb').eq('user_id', terapeutaId).maybeSingle(),
   ])
   // cuenta lo subido y lo que se está subiendo ahora (las subidas abandonadas de hace más de 2 horas no cuentan)
