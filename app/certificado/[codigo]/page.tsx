@@ -5,15 +5,10 @@ import { useParams } from 'next/navigation'
 import { createClient } from '@/lib/supabase'
 import { dibujarCertificadoLuma } from '@/lib/dibujos'
 import { pdfDeCanvas, descargarBlob } from '@/lib/pdfImagenes'
+import { estiloCertificado } from '@/lib/certificado'
 
-const TEMPLATES: Record<string, any> = {
-  luna: { bg: '#141B28', bg2: '#1A1628', primary: '#C9A84C', primaryLight: '#E8D5A3', primaryDim: 'rgba(201,168,76,0.3)', accent: '#4C5580', accentLight: '#9B6DD0', accentDim: 'rgba(76,85,128,0.25)', cream: '#F0E8D5', textDim: '#6E7388', border: 'rgba(201,168,76,0.3)' },
-  aura: { bg: '#1F1730', bg2: '#2A2040', primary: '#A99BB8', primaryLight: '#E9E3EF', primaryDim: 'rgba(169,155,184,0.3)', accent: '#EC4899', accentLight: '#F9A8D4', accentDim: 'rgba(236,72,153,0.25)', cream: '#F8F4FF', textDim: '#8790C2', border: 'rgba(169,155,184,0.3)' },
-  tierra: { bg: '#241A0F', bg2: '#332417', primary: '#D97706', primaryLight: '#FCD34D', primaryDim: 'rgba(217,119,6,0.3)', accent: '#065F46', accentLight: '#34D399', accentDim: 'rgba(6,95,70,0.25)', cream: '#FAF7F0', textDim: '#A8927A', border: 'rgba(217,119,6,0.3)' },
-  rosa: { bg: '#2D0A25', bg2: '#3D1233', primary: '#F472B6', primaryLight: '#FBCFE8', primaryDim: 'rgba(244,114,182,0.3)', accent: '#9D174D', accentLight: '#EC4899', accentDim: 'rgba(157,23,77,0.25)', cream: '#FFF0F6', textDim: '#B98CA8', border: 'rgba(244,114,182,0.3)' },
-  violeta: { bg: '#1E0A3C', bg2: '#2D1058', primary: '#A99BB8', primaryLight: '#E9E3EF', primaryDim: 'rgba(192,132,252,0.3)', accent: '#626B91', accentLight: '#A99BB8', accentDim: 'rgba(168,85,247,0.25)', cream: '#FBF7F1', textDim: '#626B91', border: 'rgba(192,132,252,0.3)' },
-  verde: { bg: '#022C22', bg2: '#0A3D2E', primary: '#34D399', primaryLight: '#A7F3D0', primaryDim: 'rgba(52,211,153,0.3)', accent: '#065F46', accentLight: '#10B981', accentDim: 'rgba(6,95,70,0.25)', cream: '#F0FDF4', textDim: '#6EE7B7', border: 'rgba(52,211,153,0.3)' },
-}
+// Colores: los de la plantilla de la página de reservas de la terapeuta (claro u oscuro, y la estampa aura si la usa).
+// lib/certificado.ts cuida que todos los textos contrasten; el PDF se dibuja con los mismos valores.
 
 type Cert = {
   codigo_unico: string; fecha_emision: string
@@ -21,6 +16,8 @@ type Cert = {
   alumna_nombre: string
   terapeuta_nombre: string
   template: string
+  template_modo: string | null // null si la base todavía no tiene la SQL nueva
+  fondo_estilo: string | null
 }
 
 export default function CertificadoPage() {
@@ -50,6 +47,8 @@ export default function CertificadoPage() {
         alumna_nombre: c.alumna_nombre || 'Alumna',
         terapeuta_nombre: c.terapeuta_nombre || 'Instructora',
         template: c.template || 'luna',
+        template_modo: c.template_modo ?? null,
+        fondo_estilo: c.fondo_estilo ?? null,
       })
     } catch (e) { console.error(e); setNoEncontrado(true) }
     finally { setLoading(false) }
@@ -69,7 +68,7 @@ export default function CertificadoPage() {
     </div>
   )
 
-  const t = TEMPLATES[cert.template] || TEMPLATES.luna
+  const t = estiloCertificado(cert.template, cert.template_modo, cert.fondo_estilo)
   const fecha = new Date(cert.fecha_emision).toLocaleDateString('es-AR', { day: 'numeric', month: 'long', year: 'numeric' })
 
   // El PDF se dibuja igual que en pantalla (con el fondo y los colores), sin depender
@@ -91,7 +90,7 @@ export default function CertificadoPage() {
   }
 
   return (
-    <div className="cert-pagina" style={{minHeight:'100vh',background:'#0a0812',display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center',padding:'40px 20px',fontFamily:"'Jost',sans-serif"}}>
+    <div className="cert-pagina" style={{minHeight:'100vh',background:t.hoja,display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center',padding:'40px 20px',fontFamily:"'Jost',sans-serif"}}>
       <style>{`
         
         :root{
@@ -100,7 +99,9 @@ export default function CertificadoPage() {
           --cream:${t.cream};--text-dim:${t.textDim};--border:${t.border};
         }
         .cert{position:relative;width:100%;max-width:720px;aspect-ratio:1.55/1;border-radius:20px;overflow:hidden;
-          background:var(--bg);box-shadow:0 40px 100px rgba(0,0,0,0.6);padding:6px}
+          background:var(--bg);box-shadow:0 40px 100px rgba(0,0,0,${t.claro ? 0.18 : 0.6});padding:6px}
+        .cert-aura{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:0}
+        .cert-velo{position:absolute;inset:0;z-index:0;background:var(--bg);opacity:.42}
         .cert-fondo{position:absolute;inset:0;width:100%;height:100%;z-index:0;display:block}
         .cert-inner{z-index:1}
         .cert-inner{position:relative;height:100%;border-radius:15px;border:1.5px solid var(--primary-dim);
@@ -119,7 +120,7 @@ export default function CertificadoPage() {
         .cert-footer-label{font-size:9px;letter-spacing:1.5px;text-transform:uppercase;color:var(--text-dim);margin-bottom:3px}
         .cert-footer-val{font-size:12px;color:var(--cream);font-weight:600}
         .cert-firma{font-family:'Cormorant Garamond',serif;font-style:italic;font-size:18px;color:var(--primary-light);border-bottom:1px solid var(--primary-dim);padding-bottom:4px;margin-bottom:4px}
-        .verificado{margin-top:24px;display:flex;align-items:center;gap:8px;font-size:12px;color:#6EE7B7}
+        .verificado{margin-top:24px;display:flex;align-items:center;gap:8px;font-size:12px;color:${t.verificado}}
         .btn-descargar{margin-top:16px;padding:12px 24px;border-radius:50px;border:1px solid var(--primary);background:transparent;color:var(--primary-light);font-family:'Jost',sans-serif;font-size:13px;font-weight:600;letter-spacing:1px;cursor:pointer}
         @media print{
           @page{size:A4 landscape;margin:0}
@@ -166,6 +167,8 @@ export default function CertificadoPage() {
           <rect width="100" height="100" fill="url(#certLuz1)"/>
           <rect width="100" height="100" fill="url(#certLuz2)"/>
         </svg>
+        {/* estampa aura: la imagen de su plantilla con un velo del color de fondo (así los textos se leen). Si no carga, queda el degradé */}
+        {t.aura && <><img className="cert-aura" src={t.aura} alt="" onError={e => { e.currentTarget.style.display = 'none' }}/><div className="cert-velo" aria-hidden="true"/></>}
         <div className="cert-inner">
           <svg className="mandala" viewBox="0 0 200 200" fill="none">
             <circle cx="100" cy="100" r="98" stroke={t.primary} strokeWidth="0.5"/>

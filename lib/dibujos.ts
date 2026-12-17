@@ -225,7 +225,14 @@ export async function dibujarHistoria(d: DatosLogro): Promise<HTMLCanvasElement>
 }
 
 // ── Certificado original de Luma (mismo diseño que la página) para el PDF ───────
-export type ColoresCert = { bg: string; bg2: string; primary: string; primaryLight: string; primaryDim: string; accent: string; accentLight: string; accentDim: string; cream: string; textDim: string }
+export type ColoresCert = { bg: string; bg2: string; primary: string; primaryLight: string; primaryDim: string; accent: string; accentLight: string; accentDim: string; cream: string; textDim: string
+  // opcionales (16/12): color de la hoja alrededor, imagen aura de la plantilla y velo encima (ver lib/certificado.ts)
+  hoja?: string; aura?: string | null; velo?: string }
+
+// carga una imagen para el canvas; si falla devuelve null y el certificado sigue sin ella
+function imagenOpcional(src: string): Promise<HTMLImageElement | null> {
+  return new Promise(ok => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => ok(null); im.src = src })
+}
 export type DatosCert = { codigo: string; fecha: string; curso: string; alumna: string; terapeuta: string }
 
 export async function dibujarCertificadoLuma(t: ColoresCert, d: DatosCert): Promise<HTMLCanvasElement> {
@@ -238,7 +245,8 @@ export async function dibujarCertificadoLuma(t: ColoresCert, d: DatosCert): Prom
   c.width = HW; c.height = HH
   const ctx = c.getContext('2d')
   if (!ctx) throw new Error('Tu navegador no puede armar el PDF.')
-  ctx.fillStyle = '#0a0812'; ctx.fillRect(0, 0, HW, HH)
+  ctx.fillStyle = t.hoja || '#0a0812'; ctx.fillRect(0, 0, HW, HH)
+  const fondoAura = t.aura ? await imagenOpcional(t.aura) : null
   const ox = (HW - W) / 2, oy = (HH - H) / 2 - 18 * s
 
   ctx.save()
@@ -253,6 +261,12 @@ export async function dibujarCertificadoLuma(t: ColoresCert, d: DatosCert): Prom
     ctx.fillStyle = g; ctx.fillRect(0, 0, W, H)
   }
   luz(0.12, 0.15, t.accentDim); luz(0.9, 0.85, t.primaryDim)
+  // estampa aura: imagen recortada para cubrir (como object-fit: cover) y velo del color de fondo al 42 %, igual que la página
+  if (fondoAura) {
+    const k = Math.max(W / fondoAura.width, H / fondoAura.height), iw = fondoAura.width * k, ih = fondoAura.height * k
+    ctx.drawImage(fondoAura, (W - iw) / 2, (H - ih) / 2, iw, ih)
+    ctx.save(); ctx.globalAlpha = 0.42; ctx.fillStyle = t.velo || t.bg; ctx.fillRect(0, 0, W, H); ctx.restore()
+  }
 
   // marcos
   ctx.strokeStyle = t.primaryDim; ctx.lineWidth = 1.5 * s

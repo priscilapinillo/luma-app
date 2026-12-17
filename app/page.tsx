@@ -1,10 +1,11 @@
 'use client'
 
+// Landing nueva (tanda 4, aprobada el 16/12/2026): bloques «¿Qué podés hacer en Luma?» con capturas reales, «No soy bruja» en cards,
+// frase Blue Hour, plantillas reales en vivo, seguridad en mini bloques, testimonios flotantes y video nuevo.
 // Landing de Luma · rediseño Blue Hour + Avigea (29/10).
 // Mantiene: menú de entrar/registrarse, cartas apiladas con scroll, video de presentación, Instagram flotante y Meta Pixel.
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
-import Script from 'next/script'
 import MenuEntradas from '@/components/MenuEntradas'
 import InstagramFlotante from '@/components/InstagramFlotante'
 import VideoPresentacion from '@/components/VideoPresentacion'
@@ -12,7 +13,7 @@ import MetaPixel from '@/components/MetaPixel'
 import ContarVisita from '@/components/landing/ContarVisita'
 import { F_CURSOS, F_EBOOKS, F_DOCUMENTOS, F_PLANNER, F_PIZARRA, F_AUDIOS, F_ZOOM, F_CUPONES, F_CUADERNO_CURSO, esNueva } from '@/lib/funcionesPremium'
 import { BloqueDiagnostico, LinkDiagnosticoPlanes, PopupDiagnostico } from '@/components/landing/AvisosDiagnostico'
-import TestimoniosLanding from '@/components/landing/TestimoniosLanding'
+import TestimoniosFlotantes from '@/components/landing/TestimoniosFlotantes'
 import TelefonoLuma, { ESTILOS_TELEFONO } from '@/components/landing/TelefonoLuma'
 import { PLANTILLAS, temaPublico, type IdPlantilla } from '@/lib/plantillas'
 import { usePromo } from '@/components/promo/usePromo'
@@ -21,12 +22,15 @@ import BannerPromo, { PrecioConPromo } from '@/components/promo/BannerPromo'
 
 const CHAU = ['Excel', 'WhatsApp', 'Drive', 'Cuadernos', 'Classroom', 'Notas del celu', 'Systeme.io', 'Linktree']
 
-const CARTAS = [
-  { src: '/landing/carta-1.webp', rot: -4 },
-  { src: '/landing/carta-2.webp', rot: 3 },
-  { src: '/landing/carta-3.webp', rot: -3 },
-  { src: '/landing/carta-4.webp', rot: 5 },
-  { src: '/landing/carta-5.webp', rot: -5 },
+// «No soy bruja»: problemas que la terapeuta tiene sin saberlo (pedido 16/12: cards simples con tilde, en vez de cartas tarot)
+const PROBLEMAS = [
+  'Usás WhatsApp para agendar los turnos.',
+  'Tardás 2 horas en confirmar un turno.',
+  'No sabés cuánto ganás por mes.',
+  'Tenés 7 links diferentes en tu bio.',
+  'Si perdés el celu, perdés todo.',
+  'No tenés estrategia de contenido.',
+  '¿Querés vender o ya vendés cursos?',
 ]
 
 const SEMANA = [
@@ -44,19 +48,36 @@ const HISTORIAL = [
 const BARRAS = [38, 52, 44, 68, 60, 92]
 const ONDAS = [8, 14, 22, 30, 18, 26, 34, 20, 12, 24, 32, 16, 28, 22, 10, 26, 18, 30, 14, 22, 12, 8]
 
-const PRIVACIDAD = [
-  { t: 'Tu cuenta es solo tuya.', d: 'Ninguna otra terapeuta puede ver tus consultantes, tus notas ni tus cobros.' },
-  { t: 'Mercado Pago cobra por vos.', d: 'Luma nunca ve los datos de la tarjeta de tus consultantes.' },
-  { t: 'Todo viaja protegido.', d: 'La conexión es segura de punta a punta, desde el celu o la compu.' },
+// seguridad, en chiquito (pedido 16/12): 4 mini bloques con ícono; en el celu van de 2 en 2
+const PRIVACIDAD: { ic: 'candado' | 'mp' | 'escudo' | 'celus'; t: string; d: string }[] = [
+  { ic: 'candado', t: 'Tu cuenta es solo tuya', d: 'Nadie más ve tus consultantes, tus notas ni tus cobros.' },
+  { ic: 'mp', t: 'Mercado Pago cobra por vos', d: 'Luma nunca ve los datos de la tarjeta.' },
+  { ic: 'escudo', t: 'Todo viaja protegido', d: 'Conexión segura, desde el celu o la compu.' },
+  { ic: 'celus', t: 'Si perdés el celu, no perdés nada', d: 'Entrás desde otro y está todo igual.' },
 ]
+function IconoPriv({ ic }: { ic: (typeof PRIVACIDAD)[number]['ic'] }) {
+  const p = { width: 22, height: 22, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.9, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, 'aria-hidden': true }
+  if (ic === 'candado') return <svg {...p}><rect x="4.5" y="10.5" width="15" height="10" rx="3" /><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3" /><circle cx="12" cy="15.5" r="1.3" /></svg>
+  if (ic === 'mp') return <svg {...p}><path d="M2.5 11.5l4-3.5 3.5 1.5 3-2 4.5 1.5 4 3" /><path d="M6.5 8l5.5 6c.7.8 1.9.8 2.6 0" /><path d="M9.5 13.5l2 2" /><path d="M2.5 11.5l3 4M21.5 11.5l-3 4" /></svg>
+  if (ic === 'escudo') return <svg {...p}><path d="M12 21.5s7.5-3.6 7.5-9.5V5.5L12 3 4.5 5.5V12c0 5.9 7.5 9.5 7.5 9.5z" /><path d="M8.8 12.2l2.2 2.2 4.2-4.4" /></svg>
+  return <svg {...p}><rect x="2.5" y="5" width="8" height="14" rx="2" /><rect x="13.5" y="5" width="8" height="14" rx="2" /><path d="M10.5 10.5h3M12.3 9l1.2 1.5-1.2 1.5M13.5 14.5h-3M11.7 13l-1.2 1.5 1.2 1.5" /></svg>
+}
+
+// funciones nuevas de diciembre (cuando se apruebe, van a lib/funcionesPremium.ts con el resto)
+const F_LOGO_FOTOS = 'Tu logo junto a tu nombre y fotos en «Sobre mí»'
+const F_MEMBRESIAS = 'Membresías con cobro por mes o por año'
+const F_BLOG = 'Blog con artículos que compartís en historias'
+const F_ESTRATEGIA = 'Cuaderno de estrategia de contenido, con mini guía en PDF'
+const NUEVAS_DIC = new Set([F_LOGO_FOTOS, F_MEMBRESIAS, F_BLOG, F_ESTRATEGIA])
+const nueva = (f: string) => esNueva(f) || NUEVAS_DIC.has(f)
 
 const PLANES = [
   { id: 'links', n: 'Luma Links', d: 'Para la que recién arranca y quiere que la conozcan.', precio: 'Gratis', per: '', cta: 'Crear gratis', href: '/links/registro',
     f: ['Las 6 plantillas, en claro y oscuro', 'Tu foto en el arco con estrellas', 'Links sin límite y descargable gratis', 'Promo «Elegí una carta»', 'Números de visitas y clics'] },
   { id: 'basico', n: 'Básico', d: 'Para la terapeuta que quiere organizarse de una vez.', precio: '$9.900', per: '/mes', cta: 'Empezar gratis', href: '/auth/register',
-    f: ['Agenda y página donde reservan tus sesiones, con las 6 plantillas', 'Historial de cada consultante', 'Cobros con Mercado Pago y finanzas', 'Video de presentación y «Cómo funciona»', '3 testimonios en audio y 1 cupón', 'Una pizarra libre para tus ideas, con 6 stickers', 'Todo lo de Luma Links'] },
+    f: ['Agenda y página donde reservan tus sesiones, con las 6 plantillas y 3 estampas', 'Historial de cada consultante', 'Cobros con Mercado Pago y finanzas', F_LOGO_FOTOS, 'Video de presentación y «Cómo funciona»', '3 testimonios en audio y 1 cupón', 'Una pizarra libre para tus ideas, con 6 stickers', 'Todo lo de Luma Links'] },
   { id: 'premium', n: 'Premium', d: 'Para la terapeuta que además quiere vender lo que sabe.', precio: '$28.000', per: '/mes', cta: 'Empezar gratis', href: '/auth/register',
-    f: ['Todo lo del Básico', F_CURSOS, F_CUADERNO_CURSO, F_EBOOKS, F_DOCUMENTOS, F_PLANNER, F_PIZARRA, F_AUDIOS, F_ZOOM, F_CUPONES] },
+    f: ['Todo lo del Básico', F_CURSOS, F_MEMBRESIAS, F_CUADERNO_CURSO, F_EBOOKS, F_BLOG, F_ESTRATEGIA, F_DOCUMENTOS, F_PLANNER, F_PIZARRA, F_AUDIOS, F_ZOOM, F_CUPONES] },
 ]
 
 const TABLA: [string, string, string, string][] = [
@@ -65,7 +86,8 @@ const TABLA: [string, string, string, string][] = [
   ['Pizarra libre para brainstorming', '—', '1 pizarra', 'Sin límite'], ['Cuaderno para crear tu curso', '—', '—', '✓'], ['Stickers', '—', '6', 'Todos'],
   ['Planificador de contenido para redes: ideas y publicaciones', '—', 'Hasta 40', 'Hasta 1.500'],
   ['Documentos y guiones en A4, con descarga en PDF', '—', '—', '✓'], ['Venta de ebooks y archivos descargables', '—', '—', '✓'],
-  ['Cursos a la venta en tu página, aula y certificados', '—', '—', '✓'], ['Exámenes con corrección automática', '—', '—', '✓'], ['Encuentros por Zoom', '—', '—', '✓'],
+  ['Cursos a la venta en tu página, aula y certificados', '—', '—', '✓'], ['Membresías', '—', '—', '✓'], ['Blog con artículos', '—', '—', '✓'],
+  ['Cuaderno de estrategia de contenido', '—', '—', '✓'], ['Tu logo y fotos en «Sobre mí»', '—', '✓', '✓'], ['Exámenes con corrección automática', '—', '—', '✓'], ['Encuentros por Zoom', '—', '—', '✓'],
 ]
 
 const PREGUNTAS = [
@@ -77,6 +99,96 @@ const PREGUNTAS = [
   ['¿Puedo cancelar cuando quiera?', 'Sí, desde Mi cuenta, sin hablar con nadie. Y nunca se cobra dos veces el mismo mes.'],
   ['¿Puedo vender mis cursos?', 'Sí, con Premium: aula para tus alumnas, exámenes, certificados automáticos y encuentros por Zoom. También podés vender ebooks y archivos descargables (PDF, EPUB, audios).'],
 ]
+
+// ¿Qué podés hacer en Luma? · 4 bloques con tarjetas que se deslizan para el costado.
+// Cada tarjeta: imagen real (izquierda cómo se carga, derecha cómo queda, sobre fondo Aura), un título y una línea funcional.
+// img: nombre del archivo en /public/landing/funciones (webp 1200x1000). null = la captura todavía no está (solo en este diseño).
+type Tarjeta = { img: string | null; t: string; d: string }
+type Bloque = { id: string; titulo: string; sub: string; fondo: string; tarjetas: Tarjeta[]; cta?: { txt: string; href: string } }
+const BLOQUES: Bloque[] = [
+  { id: 'terapeuta', titulo: 'Tu trabajo como terapeuta', sub: 'Tu página, tus turnos, tus consultantes y lo que cobrás.', fondo: 'rgba(220,211,230,.55)', tarjetas: [
+    { img: 'pagina', t: 'Tu página de reservas', d: 'Elegís plantilla y colores. En un solo link ven tus servicios, reservan y pagan.' },
+    { img: 'turnos', t: 'Turnos sin WhatsApp', d: 'Eligen día y hora en tu página y el turno aparece solo en tu agenda.' },
+    { img: 'historial', t: 'Historial de cada consultante', d: 'Anotás qué trabajaron en cada sesión y lo tenés a mano antes de la próxima.' },
+    { img: 'finanzas', t: 'Finanzas', d: 'Ves cuánto cobraste por mes, de sesiones, cursos y membresías.' },
+  ] },
+  { id: 'conocimiento', titulo: 'Si vendés tu conocimiento', sub: 'Cursos, membresías y archivos que se cobran y se entregan solos.', fondo: 'rgba(214,166,165,.28)', tarjetas: [
+    { img: 'cursos', t: 'Cursos con aula', d: 'Armás el curso con el cuaderno guiado y lo vendés en tu página. Tus alumnas entran a su aula.' },
+    { img: 'membresias', t: 'Membresías', d: 'Cobrás por mes o por año y tus miembras entran a los cursos que incluyas.' },
+    { img: 'ebooks', t: 'Ebooks y descargables', d: 'Subís tu PDF, EPUB o audio y se descarga apenas pagan.' },
+    { img: 'cupones', t: 'Cupones', d: 'Creás códigos de descuento para sesiones o cursos, con fecha de vencimiento.' },
+    { img: 'certificados', t: 'Certificados', d: 'Cuando terminan el curso, cada alumna recibe su certificado con tu nombre.' },
+  ] },
+  { id: 'redes', titulo: 'Si estás en redes', sub: 'Qué publicar, dónde escribirlo y cómo mostrar lo que dicen de vos.', fondo: 'rgba(230,233,242,.9)', tarjetas: [
+    { img: 'articulos', t: 'Artículos en tu blog', d: 'Escribís desde el celu y queda publicado en tu página con su propio link, así quienes lo leen lo pueden compartir en sus historias.' },
+    { img: 'estrategia', t: 'Estrategia de contenido y curso guiado', d: 'Te guía paso a paso para saber qué publicar y para armar tu curso.' },
+    { img: 'audios', t: 'Testimonios en audio', d: 'Subís los audios que te mandan por WhatsApp, los recortás y quedan en tu página.' },
+    { img: 'herramientas', t: 'Calendario, documentos y pizarras', d: 'Planificás tus publicaciones en un calendario, escribís tus guiones y ordenás ideas en una pizarra.' },
+  ] },
+  { id: 'links', titulo: 'Si usás Linktree y recién empezás', sub: 'Luma Links: tu página de links gratis para siempre, sin anuncios y pensada para terapeutas holísticas.', fondo: 'rgba(247,236,211,.8)', cta: { txt: 'Crear mi página gratis', href: '/links/registro' }, tarjetas: [
+    { img: 'links', t: 'Todos tus links en una página', d: 'Con tu foto, tus colores y tus redes. Lo ponés en la bio de Instagram o TikTok.' },
+    { img: 'visitas', t: 'Visitas y clics', d: 'Ves cuántas personas entran y qué link tocan más.' },
+  ] },
+]
+
+// Carrusel de un bloque.
+// QUÉ HACE: muestra las tarjetas en una fila que se desliza con el dedo (snap a cada tarjeta); en compu suma flechas
+// que avanzan de a una tarjeta y se apagan en las puntas.
+// Se puede romper si: se toca la flecha muchas veces (scrollBy es idempotente: avanza hasta el final y se apaga) · no hay
+// tarjetas (no se dibuja el bloque) · la imagen no carga (queda el fondo de la tarjeta, sin ícono roto: onError la oculta)
+// · títulos largos (hacen salto de línea, sin cortar) · pantalla chica (tarjeta = 84vw, nunca más ancha que la pantalla)
+// · pantalla enorme (tarjeta tope 420px y la fila arranca alineada al contenido) · teclado (la fila tiene foco y se mueve con
+// las flechas del teclado; los botones tienen nombre) · lector de pantalla (lista con nombre del bloque) · reduced motion
+// (scroll sin animación) · rotar el celu (las flechas se recalculan con el evento resize).
+function BloqueFunciones({ bloque, n }: { bloque: Bloque; n: number }) {
+  const filaRef = useRef<HTMLUListElement>(null)
+  const [puntas, setPuntas] = useState({ ini: true, fin: false })
+  useEffect(() => {
+    const fila = filaRef.current
+    if (!fila) return
+    const medir = () => setPuntas({ ini: fila.scrollLeft < 8, fin: fila.scrollLeft + fila.clientWidth >= fila.scrollWidth - 8 })
+    medir()
+    fila.addEventListener('scroll', medir, { passive: true })
+    window.addEventListener('resize', medir)
+    return () => { fila.removeEventListener('scroll', medir); window.removeEventListener('resize', medir) }
+  }, [])
+  const mover = (dir: 1 | -1) => {
+    const fila = filaRef.current
+    if (!fila) return
+    const paso = (fila.querySelector('li')?.getBoundingClientRect().width ?? 320) + 18
+    const quieto = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    fila.scrollBy({ left: dir * paso, behavior: quieto ? 'auto' : 'smooth' })
+  }
+  if (bloque.tarjetas.length === 0) return null
+  return (
+    <div className="ln-bloque" style={{ ['--bq' as any]: bloque.fondo }}>
+      <div className="ln-wrap ln-bloque-cab">
+        <div className="ln-bloque-txt">
+          <h3>{bloque.titulo}</h3>
+          <p>{bloque.sub}</p>
+        </div>
+        <div className="ln-bloque-flechas">
+          <button type="button" aria-label={`Ver la tarjeta anterior de ${bloque.titulo.toLowerCase()}`} disabled={puntas.ini} onClick={() => mover(-1)}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg></button>
+          <button type="button" aria-label={`Ver la tarjeta siguiente de ${bloque.titulo.toLowerCase()}`} disabled={puntas.fin} onClick={() => mover(1)}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg></button>
+        </div>
+      </div>
+      <ul ref={filaRef} className="ln-fila" tabIndex={0} aria-label={bloque.titulo.toLowerCase()}>
+        {bloque.tarjetas.map(t => (
+          <li key={t.t} className="ln-fcard">
+            <div className={'ln-fcard-img' + (t.img ? '' : ' falta')}>
+              {t.img
+                ? <img src={`/landing/funciones/${t.img}.webp`} alt="" width={1200} height={1000} loading="lazy" decoding="async" onError={e => { e.currentTarget.style.display = 'none' }} />
+                : <span>Captura en preparación</span>}
+            </div>
+            <div className="ln-fcard-txt"><h4>{t.t}</h4><p>{t.d}</p></div>
+          </li>
+        ))}
+      </ul>
+      <span className="ln-desliza" aria-hidden="true">Deslizá para ver más →</span>
+      {bloque.cta && <div className="ln-wrap"><Link href={bloque.cta.href} className="ln-bloque-cta">{bloque.cta.txt}</Link></div>}
+    </div>
+  )
+}
 
 function Check() {
   return <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
@@ -109,7 +221,7 @@ function Probador() {
         <div className="ln-prob-txt">
           <span className="ln-kicker claro">TU PÁGINA DE RESERVAS</span>
           <h2 className="ln-h2 claro">Elegí cómo se ve. <em>Tocá y mirá.</em></h2>
-          <p className="ln-p claro">En un solo link, tus consultantes reservan sesiones y tus alumnas compran tus cursos. Elegí entre 6 plantillas, cada una en claro y oscuro: tu foto va adentro del arco con estrellas, con el color de tu página.</p>
+          <p className="ln-p claro">En un solo link, tus consultantes reservan sesiones y tus alumnas compran tus cursos. Elegí entre 6 plantillas, cada una en claro y oscuro, y sumale la estampa aura: tu foto va adentro del arco con estrellas.</p>
           <span className="ln-nota claro" style={{ marginTop: -8 }}>Las sesiones van desde el plan Básico. Los cursos, con Premium.</span>
           <div className="ln-prob-chips" role="radiogroup" aria-label="Plantilla">
             {PLANTILLAS.map(x => {
@@ -132,7 +244,18 @@ function Probador() {
         </div>
         <div className="ln-prob-tel">
           {/* la escala va en un contenedor quieto: el celular y el flotar tienen animación y la pisarían (así se superponía en el celu) */}
-          <div className="ln-prob-esc"><div className="ln-flotar"><TelefonoLuma pantalla="reserva" tema={t} escala={1} recorrido /></div></div>
+          {/* pantalla real: captura de la página de reservas de cada plantilla con estampa aura (public/landing/plantillas/<id>-<modo>.webp).
+              La imagen baja sola (portada → cómo funciona → servicios) y al cambiar de plantilla arranca de nuevo (key).
+              Si no carga, queda el color de fondo de la plantilla, sin ícono roto. Con movimiento reducido queda quieta arriba. */}
+          <div className="ln-prob-esc"><div className="ln-flotar">
+            <div className="ln-telreal" style={{ background: t.fondo }}>
+              <span className="ln-telreal-isla" aria-hidden="true" />
+              <img key={`${p}-${modo}`} src={`/landing/plantillas/${p}-${modo}.webp`} alt={`Página de reservas con la plantilla ${t.nombre} en modo ${modo}`}
+                width={520} height={3376} decoding="async" onError={e => { e.currentTarget.style.visibility = 'hidden' }} />
+            </div>
+          </div></div>
+          {/* precarga suave de las otras plantillas del mismo modo, para que el cambio sea instantáneo */}
+          <div hidden>{PLANTILLAS.map(x => <link key={x.id} rel="prefetch" as="image" href={`/landing/plantillas/${x.id}-${modo}.webp`} />)}</div>
         </div>
       </div>
     </section>
@@ -140,41 +263,16 @@ function Probador() {
 }
 
 export default function LandingPage() {
-  const [gsapListo, setGsapListo] = useState(false)
-  const [scrollTriggerListo, setScrollTriggerListo] = useState(false)
-  const cardRefs = useRef<(HTMLDivElement | null)[]>([])
+  if (process.env.NODE_ENV !== 'development') return null
+  return <Landing />
+}
+
+function Landing() {
   const [faq, setFaq] = useState(0)
   const [tabla, setTabla] = useState(false)
   // promo de planes (p. ej. diciembre): en la landing se muestra siempre que esté vigente (no sabemos quién mira);
   // el precio real lo decide el servidor cuando la persona arma el pago.
   const { promo, desfase, terminar } = usePromo(false)
-
-  // cartas apiladas (igual que antes): cada carta se fija y se achica mientras pasa la siguiente
-  useEffect(() => {
-    if (!gsapListo || !scrollTriggerListo) return
-    // en celular las cartas se deslizan para el costado (sin fijar nada): el efecto de fijar y achicar hacía saltar la página al cambiar la barra del navegador
-    if (window.matchMedia('(max-width: 820px)').matches) return
-    const gsap = (window as any).gsap
-    const ScrollTrigger = (window as any).ScrollTrigger
-    if (!gsap || !ScrollTrigger) return
-    const cards = cardRefs.current.filter(Boolean) as HTMLDivElement[]
-    if (cards.length === 0) return
-    const lastCardIndex = cards.length - 1
-    const lastCardST = ScrollTrigger.create({ trigger: cards[lastCardIndex], start: 'center center' })
-    const triggers = cards.map((card, index) => {
-      const scale = index === lastCardIndex ? 1 : 0.5
-      const scaleDown = gsap.to(card, { scale })
-      return ScrollTrigger.create({
-        trigger: card, start: 'top top', end: () => lastCardST.start,
-        pin: true, pinSpacing: false, scrub: 0.5, animation: scaleDown, toggleActions: 'restart none none reverse',
-      })
-    })
-    const refrescar = () => ScrollTrigger.refresh()
-    window.addEventListener('load', refrescar)
-    const t = setTimeout(refrescar, 1500)
-    ScrollTrigger.refresh()
-    return () => { triggers.forEach((x: any) => x.kill()); lastCardST.kill(); window.removeEventListener('load', refrescar); clearTimeout(t) }
-  }, [gsapListo, scrollTriggerListo])
 
   // aparecer al bajar (sin librerías)
   useEffect(() => {
@@ -187,13 +285,6 @@ export default function LandingPage() {
 
   return (
     <div className="ln">
-      <Script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js" strategy="afterInteractive" onLoad={() => setGsapListo(true)} />
-      <Script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/ScrollTrigger.min.js" strategy="afterInteractive" onLoad={() => {
-        const gsap = (window as any).gsap
-        const ScrollTrigger = (window as any).ScrollTrigger
-        if (gsap && ScrollTrigger) gsap.registerPlugin(ScrollTrigger)
-        setScrollTriggerListo(true)
-      }} />
       <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,700;9..144,800&display=swap" />
       <style>{ESTILOS_TELEFONO + `
         @font-face{font-family:'Avigea';src:url('/fonts/Avigea.ttf') format('truetype');font-display:swap}
@@ -214,6 +305,12 @@ export default function LandingPage() {
         .ln-p{margin:0;font-size:16.5px;line-height:1.38;color:var(--tinta2)}
         .ln-p.claro{color:#D9D1E4}
         .ln-nota{font-size:13px;color:var(--tinta2)}.ln-nota.claro{color:#A99BB8}
+        /* celular con la captura real del probador */
+        .ln-telreal{position:relative;padding-top:30px;width:290px;aspect-ratio:390/844;border-radius:48px;overflow:hidden;border:11px solid #14161C;
+          box-shadow:0 0 0 1.5px #3A3D46,0 40px 80px rgba(0,0,0,.45),0 12px 24px rgba(0,0,0,.25);transition:background .4s}
+        .ln-telreal img{display:block;width:100%;height:auto;animation:lnRecorrer 14s cubic-bezier(.45,0,.25,1) infinite}
+        .ln-telreal-isla{position:absolute;z-index:2;top:9px;left:50%;transform:translateX(-50%);width:86px;height:24px;border-radius:99px;background:#000}
+        @keyframes lnRecorrer{0%,14%{transform:translateY(0)}34%,52%{transform:translateY(-31%)}70%,86%{transform:translateY(-47%)}100%{transform:translateY(0)}}
         @keyframes lnFlotar{0%,100%{transform:translateY(0)}50%{transform:translateY(-14px)}}
         @keyframes lnFlotarGiro{0%,100%{transform:translateY(0) rotate(-3deg)}50%{transform:translateY(-10px) rotate(2deg)}}
         @keyframes lnCaer{0%,8%{opacity:0;transform:translateY(-34px) scale(.94)}16%,78%{opacity:1;transform:none}88%,100%{opacity:0;transform:translateY(-12px)}}
@@ -286,31 +383,32 @@ export default function LandingPage() {
         .ln-marq{display:flex;gap:14px;width:max-content;animation:lnMarq 26s linear infinite}
         .ln-marq span{padding:12px 20px;border-radius:99px;background:var(--card);border:1px solid var(--borde);box-shadow:0 6px 16px rgba(39,52,74,.06);font-size:15px;font-weight:700;color:var(--tinta2);white-space:nowrap;text-decoration:line-through;text-decoration-color:var(--rosa);text-decoration-thickness:2px}
 
-        /* cartas apiladas */
-        /* fondo de las cartas (29/10): degradé suave Blue Hour, sin imagen ni capas fijas. Arranca y termina en el color de la página, así no se pisa con las secciones de al lado */
-        .ln-cartas{position:relative;overflow-x:clip;background:
-          radial-gradient(760px 540px at 10% 9%,rgba(214,166,165,.34),transparent 70%),
-          radial-gradient(820px 600px at 94% 34%,rgba(220,211,230,.9),transparent 70%),
-          radial-gradient(760px 540px at 6% 66%,rgba(220,211,230,.75),transparent 70%),
-          radial-gradient(720px 520px at 92% 92%,rgba(214,166,165,.3),transparent 70%),
-          #F5EEE4}
-        .ln-cartas-intro{position:relative;z-index:1;min-height:38vh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:60px 6% 40px;gap:12px}
-        .ln-cartas-intro .ln-h2{max-width:820px}.ln-cartas-intro .ln-h2 em{color:var(--vino)}
-        .c-card{position:relative;height:100vh;display:flex;align-items:center;justify-content:center;z-index:1}
-        .c-card-img{max-width:min(420px,80vw);width:100%;height:auto;filter:drop-shadow(0 30px 60px rgba(39,52,74,.25))}
-        .c-hint-cel{display:none}
-        @media (max-width:820px){
-          .c-hint-pc{display:none}.c-hint-cel{display:inline}
-          .c-pista{display:flex;gap:18px;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;padding:8px 11vw 56px;scrollbar-width:none}
-          .c-pista::-webkit-scrollbar{display:none}
-          .c-card{height:auto;flex:0 0 78vw;min-width:0;scroll-snap-align:center;padding:14px 0}
-          .c-card-img{max-width:100%}
-        }
+        /* «No soy bruja»: cards con tilde sobre fondo aura suave */
+        .ln-adivino{position:relative;padding:90px 20px 80px;background:
+          linear-gradient(#F5EEE4 0,rgba(245,238,228,0) 22%,rgba(245,238,228,0) 78%,#F5EEE4 100%),
+          url('/fondos/aura-rosa-claro.webp') center/cover,#F5EEE4}
+        .ln-adivino-in{max-width:560px;margin:0 auto;display:flex;flex-direction:column;align-items:center;gap:26px}
+        .ln-adivino .ln-h2{text-align:center;font-size:clamp(38px,4.6vw,56px)}.ln-adivino .ln-h2 em{color:var(--vino)}
+        .ln-adivino-l{list-style:none;margin:0;padding:0;width:100%;display:flex;flex-direction:column;gap:10px}
+        .ln-adivino-l li{display:flex;align-items:center;gap:14px;padding:15px 18px;border-radius:20px;
+          background:rgba(255,252,247,.78);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.9);
+          box-shadow:0 1px 0 rgba(255,255,255,.8) inset,0 10px 26px rgba(166,90,110,.12),0 2px 6px rgba(39,52,74,.05);
+          font-size:16px;font-weight:600;line-height:1.3;color:var(--tinta);overflow-wrap:anywhere}
+        .ln-adivino-l i{flex-shrink:0;width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;
+          background:linear-gradient(135deg,#D6A6A5,#A65A6E);box-shadow:0 4px 10px rgba(166,90,110,.35)}
+        .ln-adivino-l i svg{width:13px;height:13px}
+        .ln-adivino-pie{margin:4px 0 0;font-size:14px;font-weight:700;color:var(--tinta2)}
 
-        /* promesa */
-        .ln-promesa{padding:90px 24px;background:var(--card);border-top:1px solid var(--borde);border-bottom:1px solid var(--borde);text-align:center}
-        .ln-promesa p{margin:0 auto;max-width:960px;font-family:'Avigea','Cormorant Garamond',serif;font-size:clamp(40px,5vw,60px);line-height:.92;letter-spacing:-0.02em}
-        .ln-promesa span{display:block}.ln-promesa .l2{color:var(--lav)}.ln-promesa em{font-style:normal;color:var(--vino)}
+        /* frase: Blue Hour, fondo crema, texto apenas inclinado y subrayado a mano en rosa */
+        .ln-manif{padding:84px 22px;background:var(--card);border-top:1px solid var(--borde);border-bottom:1px solid var(--borde);text-align:center;overflow:hidden}
+        .ln-manif-in{max-width:760px;margin:0 auto;transform:rotate(-2deg)}
+        .ln-manif-txt{margin:0;font-family:'Avigea','Cormorant Garamond',serif;font-size:clamp(30px,3.6vw,44px);line-height:1.2;letter-spacing:-.02em;color:var(--tinta)}
+        .ln-manif-txt em{font-style:normal;color:var(--lav)}
+        .ln-manif-sub{position:relative;white-space:nowrap}
+        .ln-manif-sub svg{position:absolute;left:-2%;bottom:-.02em;width:104%;height:.22em;overflow:visible}
+        .ln-manif-sub path{fill:none;stroke:var(--rosa);stroke-width:5;stroke-linecap:round}
+        .ln-manif-firma{margin:22px 0 0;font-size:15px;font-weight:800;letter-spacing:1.4px;text-transform:uppercase;color:var(--tinta2)}
+        @media(max-width:600px){.ln-manif{padding:64px 20px}.ln-manif-sub{white-space:normal}}
 
         /* funciones */
         .ln-fun{padding-top:100px;padding-bottom:60px;display:flex;flex-direction:column;gap:36px}
@@ -355,13 +453,20 @@ export default function LandingPage() {
         .ln-prob-tel .tl{filter:drop-shadow(0 40px 50px rgba(0,0,0,.5))}
 
         /* privacidad */
-        .ln-priv{border-radius:36px;background:var(--card);border:1px solid var(--borde);box-shadow:0 18px 40px rgba(39,52,74,.08);padding:46px;display:flex;flex-wrap:wrap;gap:40px;align-items:center}
-        .ln-priv-t{flex:1 1 380px;display:flex;gap:20px;align-items:center}
-        .ln-priv-ic{width:88px;height:88px;border-radius:28px;background:#DCD3E6;display:flex;align-items:center;justify-content:center;flex-shrink:0;box-shadow:0 14px 30px rgba(98,107,145,.3)}
-        .ln-priv-t .ln-h2{font-size:clamp(36px,4vw,50px)}
-        .ln-priv-l{flex:1 1 380px;display:flex;flex-direction:column;gap:12px}
-        .ln-priv-l div{display:flex;gap:12px;align-items:flex-start;padding:14px 16px;border-radius:18px;background:#FBF7F1;border:1px solid #EFE7DB;font-size:15px;line-height:1.35}
-        .ln-priv-l i{width:26px;height:26px;border-radius:50%;background:#D8EBDD;color:#2F6646;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+        /* seguridad en chiquito */
+        .ln-seg-wrap{padding-top:70px;padding-bottom:80px;text-align:center}
+        .ln-seg-t{margin:0 auto 22px;max-width:620px;font-family:'Fraunces','Cormorant Garamond',serif;font-weight:700;font-size:clamp(21px,2.2vw,26px);line-height:1.2;color:var(--tinta)}
+        .ln-seg-t em{font-style:normal;color:var(--vino)}
+        .ln-seg-l{list-style:none;margin:0 auto;padding:0;max-width:980px;display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+        .ln-seg-l li{display:flex;flex-direction:column;align-items:center;gap:6px;padding:18px 14px;border-radius:20px;background:var(--card);border:1px solid var(--borde);box-shadow:0 8px 20px rgba(39,52,74,.05)}
+        .ln-seg-l i{width:42px;height:42px;border-radius:14px;display:flex;align-items:center;justify-content:center;margin-bottom:4px}
+        .ln-seg-l .ic-candado i{background:#DCD3E6;color:#4C5580}
+        .ln-seg-l .ic-mp i{background:#D9ECFA;color:#1F6FB2}
+        .ln-seg-l .ic-escudo i{background:#D8EBDD;color:#2F6646}
+        .ln-seg-l .ic-celus i{background:#F6E4E2;color:#A65A6E}
+        .ln-seg-l b{font-size:14px;line-height:1.25;color:var(--tinta)}
+        .ln-seg-l span{font-size:12.5px;line-height:1.35;color:var(--tinta2)}
+        @media(max-width:760px){.ln-seg-l{grid-template-columns:1fr 1fr;gap:10px}.ln-seg-l li{padding:14px 10px}}
 
         /* lunes */
         .ln-lunes{padding:100px 24px;text-align:center;background:radial-gradient(700px 400px at 20% 30%,rgba(214,166,165,.35),transparent 70%),radial-gradient(700px 400px at 85% 80%,rgba(220,211,230,.8),transparent 70%),#F5EEE4}
@@ -449,8 +554,6 @@ export default function LandingPage() {
           .ln-prob{padding:28px 18px;border-radius:30px;gap:28px}
           .ln-prob-tel{order:-1;flex-basis:100%}
           .ln-prob-esc{transform:scale(.8);transform-origin:top center;margin-bottom:-129px}
-          .ln-priv{padding:26px 20px;border-radius:28px}
-          .ln-priv-ic{width:60px;height:60px;border-radius:20px}
           .ln-tile{padding:22px}
           .ln-semana{grid-template-columns:repeat(3,minmax(0,1fr))}
           .ln-semana .ln-dia:nth-child(n+4){display:none}
@@ -465,6 +568,55 @@ export default function LandingPage() {
           .ln-pie{padding-bottom:calc(96px + env(safe-area-inset-bottom))}
         }
         @media(max-width:420px){.ln-prob-chips{grid-template-columns:repeat(2,minmax(0,1fr))}}
+        /* ¿Qué podés hacer en Luma? */
+        .ln-que{padding:100px 0 40px;display:flex;flex-direction:column;gap:26px}
+        .ln-que-cab{text-align:center;display:flex;flex-direction:column;align-items:center;gap:14px;margin-bottom:10px}
+        .ln-que-cab .ln-p{max-width:560px}
+        .ln-bloque{position:relative;padding:44px 0 40px;background:linear-gradient(180deg,transparent,var(--bq) 18%,var(--bq) 82%,transparent)}
+        .ln-bloque-cab{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;margin-bottom:22px}
+        .ln-bloque-txt{display:flex;flex-direction:column;gap:8px;min-width:0}
+        .ln-bloque-txt .ln-kicker b{color:var(--vino)}
+        .ln-bloque-txt h3{margin:0;font-family:'Avigea','Cormorant Garamond',serif;font-weight:400;font-size:clamp(38px,4.4vw,56px);line-height:.9;letter-spacing:-.02em}
+        .ln-bloque-txt p{margin:0;font-size:16px;line-height:1.35;color:var(--tinta2);max-width:520px}
+        .ln-bloque-flechas{display:flex;gap:8px;flex-shrink:0}
+        .ln-bloque-flechas button{width:48px;height:48px;border-radius:50%;border:1px solid var(--borde);background:var(--card);color:var(--tinta);display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 8px 18px rgba(39,52,74,.08);transition:opacity .2s,transform .2s}
+        .ln-bloque-flechas button:hover:not(:disabled){transform:translateY(-2px)}
+        .ln-bloque-flechas button:disabled{opacity:.35;cursor:default}
+        .ln-fila{list-style:none;margin:0;display:flex;gap:18px;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;scrollbar-width:none;
+          padding:6px max(24px,calc((100vw - 1240px) / 2 + 24px)) 18px;scroll-padding-inline:max(24px,calc((100vw - 1240px) / 2 + 24px))}
+        .ln-fila::-webkit-scrollbar{display:none}
+        .ln-fila:focus-visible{outline:2px solid var(--rosa);outline-offset:-2px;border-radius:12px}
+        .ln-fcard{flex:0 0 min(84vw,420px);min-width:0;scroll-snap-align:start;border-radius:28px;background:var(--card);border:1px solid var(--borde);box-shadow:0 14px 34px rgba(39,52,74,.08);overflow:hidden;display:flex;flex-direction:column}
+        .ln-fcard-img{aspect-ratio:6/5;background:linear-gradient(135deg,#DCD3E6,#F6E4E2)}
+        .ln-fcard-img img{width:100%;height:100%;object-fit:cover;display:block}
+        .ln-fcard-img.falta{display:flex;align-items:center;justify-content:center;background:url(/fondos/aura-violeta-claro.webp) center/cover,#DCD3E6}
+        .ln-fcard-img.falta span{padding:8px 14px;border-radius:99px;background:rgba(255,252,247,.9);font-size:12.5px;font-weight:800;color:var(--azul)}
+        .ln-fcard-txt{padding:18px 20px 22px;display:flex;flex-direction:column;gap:6px}
+        .ln-fcard-txt h4{margin:0;font-size:18px;font-weight:800;letter-spacing:-.02em;line-height:1.2}
+        .ln-fcard-txt p{margin:0;font-size:14.5px;line-height:1.38;color:var(--tinta2)}
+        .ln-desliza{display:none}
+        .ln-bloque-cta{display:inline-flex;align-items:center;justify-content:center;min-height:52px;margin-top:10px;padding:0 24px;border-radius:16px;background:var(--tinta);color:var(--crema) !important;font-size:15px;font-weight:800;text-decoration:none}
+        @media(max-width:820px){
+          .ln-que{padding-top:70px}
+          .ln-bloque{padding:32px 0 26px}
+          .ln-bloque-flechas{display:none}
+          .ln-desliza{display:block;padding:0 24px;font-size:13px;font-weight:700;color:var(--tinta2)}
+        }
+
+        /* título largo del hero nuevo: en celu un poco más chico, así entra «emprendedora» sin tocar el borde */
+        @media(max-width:480px){.ln-h1{font-size:clamp(40px,11.5vw,50px)}}
+
+        /* planes: uno debajo del otro (tanda 4) */
+        .ln-planes-grid{flex-direction:column;flex-wrap:nowrap;max-width:900px;width:100%;margin:0 auto;gap:22px}
+        .ln-plan{flex:none;display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);column-gap:40px;row-gap:12px;align-content:start}
+        .ln-plan>*{grid-column:1}
+        .ln-plan>ul{grid-column:2;grid-row:1 / span 7;align-self:center}
+        .ln-plan.premium{transform:none}.ln-plan.premium:hover{transform:translateY(-4px)}
+        .ln-plan-badge{left:28px;transform:none}
+        @media(max-width:820px){
+          .ln-planes-grid{overflow:visible;margin:0 auto;padding:14px 0 0;scroll-snap-type:none}
+          .ln-plan{flex:none;display:flex;flex-direction:column}
+        }
         @media (prefers-reduced-motion:reduce){.ln *,.ln *::before,.ln *::after{animation:none !important;transition:none !important}.ln-aparece{opacity:1;transform:none}}
       `}</style>
 
@@ -487,9 +639,9 @@ export default function LandingPage() {
         <span className="ln-estrella ln-titila ln-d4" aria-hidden="true" style={{ bottom: 120, left: '12%', fontSize: 14, color: '#C9C0D9' }}>✦</span>
         <div className="ln-hero-in">
           <div className="ln-hero-txt">
-            <span className="ln-pastilla ln-entrar"><i aria-hidden="true" />Para terapeutas holísticas, tarotistas y coaches</span>
-            <h1 className="ln-h1 ln-entrar ln-d1">Tu consultorio entero, <span className="ln-subraya">en un solo lugar.</span></h1>
-            <p className="ln-hero-sub ln-entrar ln-d2">Turnos, historial de cada consultante, cobros y una página donde reservan tus sesiones y compran tus cursos. Sin cinco herramientas distintas, sin saber de tecnología.</p>
+            <span className="ln-pastilla ln-entrar"><i aria-hidden="true" />Para terapeutas holísticas que emprenden</span>
+            <h1 className="ln-h1 ln-entrar ln-d1">La herramienta de la terapeuta holística <span className="ln-subraya">emprendedora</span></h1>
+            <p className="ln-hero-sub ln-entrar ln-d2">Tus sesiones son tu trabajo y tu proyecto es tu emprendimiento. Con Luma organizás tus consultantes, vendés lo que sabés y crecés en redes. Todo desde un solo lugar.</p>
             <div className="ln-hero-ctas ln-entrar ln-d3">
               <Link href="/auth/register" className="ln-btn-crema ln-pulso">Empezar gratis, 7 días sin tarjeta</Link>
               <a href="#plantillas" className="ln-btn-borde">Ver cómo queda tu página</a>
@@ -526,139 +678,58 @@ export default function LandingPage() {
         <p style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)' }}>{CHAU.join(', ')}</p>
       </section>
 
-      <section className="ln-cartas" aria-label="Lo que te pasa">
-        <div className="ln-cartas-intro">
-          <h2 className="ln-h2">No soy bruja, pero <em>adivino lo que te pasa</em>…</h2>
-          <p className="ln-p"><span className="c-hint-pc">Scrolleá y confirmá</span><span className="c-hint-cel">Deslizá las cartas y confirmá →</span></p>
-        </div>
-        <div className="c-pista">
-          {CARTAS.map((carta, i) => (
-            <div key={i} ref={el => { cardRefs.current[i] = el }} className="c-card">
-              <img src={carta.src} alt="" loading={i < 2 ? 'eager' : 'lazy'} decoding="async" className="c-card-img" style={{ transform: `rotate(${carta.rot}deg)` }} />
-            </div>
-          ))}
+      {/* «No soy bruja»: lista de problemas con tilde. Cada card aparece al bajar (de a una) y se puede leer con lector de pantalla como lista */}
+      <section className="ln-adivino" aria-labelledby="ln-adivino-t">
+        <div className="ln-adivino-in">
+          <h2 id="ln-adivino-t" className="ln-h2 ln-aparece">No soy bruja, pero <em>adivino lo que te pasa</em>…</h2>
+          <ul className="ln-adivino-l">
+            {PROBLEMAS.map((p, i) => (
+              <li key={p} className="ln-aparece" style={{ transitionDelay: `${i * 70}ms` }}>
+                <i aria-hidden="true"><Check /></i><span>{p}</span>
+              </li>
+            ))}
+          </ul>
+          <p className="ln-adivino-pie ln-aparece">Si te reconociste en alguna, seguí bajando.</p>
         </div>
       </section>
 
-      <section className="ln-promesa" aria-label="La promesa">
-        <p className="ln-aparece">
-          <span>Existe una sola herramienta</span>
-          <span className="l2">hecha para el trabajo que hacés.</span>
-          <span>No adaptada. No genérica. <em>Hecha para vos.</em></span>
-        </p>
+      {/* frase: ser terapeuta holística es también emprender y crear contenido. Colores Blue Hour de Luma, apenas inclinada y con subrayado a mano */}
+      <section className="ln-manif" aria-label="Para quién es Luma">
+        <div className="ln-manif-in ln-aparece">
+          <p className="ln-manif-txt">
+            Ser <span className="ln-manif-sub">terapeuta holística<svg viewBox="0 0 300 18" preserveAspectRatio="none" aria-hidden="true"><path d="M3 12c40-7 90-9 140-6s100 6 154-2" /></svg></span> no es solo hacer tu trabajo.
+            <br />También es ser <em>emprendedora</em> y <em>creadora de contenido</em>.
+          </p>
+          <p className="ln-manif-firma">Esta herramienta es para vos.</p>
+        </div>
       </section>
 
-      <section id="funciones" className="ln-wrap ln-fun" aria-label="Funciones">
-        <div className="ln-fun-cab">
-          <h2 className="ln-h2">Todo lo que hacés, <em>en un solo lugar</em></h2>
-          <p className="ln-p">Así se ve Luma por dentro, de verdad.</p>
+      <section id="funciones" className="ln-que" aria-labelledby="ln-que-t">
+        <div className="ln-wrap ln-que-cab">
+          <h2 id="ln-que-t" className="ln-h2">¿Qué podés hacer <em>en Luma?</em></h2>
+          <p className="ln-p">Elegí por dónde empezar. Cada tarjeta muestra la pantalla real: a la izquierda cómo lo cargás, a la derecha cómo queda.</p>
         </div>
-        <div className="ln-tiles">
-          <article className="ln-tile ancha ln-aparece" style={{ background: '#FFFCF7', border: '1px solid #E6DCCE' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
-              <div><span className="ln-tile-k" style={{ color: '#626B91' }}>AGENDA</span><h3>Tus turnos se ordenan solos</h3></div>
-              <span style={{ alignSelf: 'flex-start', padding: '6px 10px', borderRadius: 99, background: '#D8EBDD', color: '#2F6646', fontSize: 11.5, fontWeight: 800, whiteSpace: 'nowrap' }}>Sin WhatsApp</span>
-            </div>
-            <div className="ln-semana">
-              {SEMANA.map(d => (
-                <div key={d.d} className="ln-dia"><b>{d.d}</b>{d.s.map(([t, bg, c]) => <span key={t} style={{ background: bg, color: c }}>{t}</span>)}</div>
-              ))}
-            </div>
-            <p style={{ margin: 0, fontSize: 14, lineHeight: 1.35, color: '#6E7388' }}>Tus consultantes reservan solas desde tu página, eligen día y hora, y el turno aparece acá.</p>
-          </article>
-
-          <article className="ln-tile media ln-aparece" style={{ background: '#DCD3E6' }}>
-            <div><span className="ln-tile-k" style={{ color: '#4C5580' }}>HISTORIAL</span><h3>Sabés dónde quedaron</h3></div>
-            <div className="ln-mini">
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}><span style={{ width: 36, height: 36, borderRadius: '50%', background: '#F6E4E2', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, color: '#A65A6E' }}>S</span><span style={{ display: 'flex', flexDirection: 'column' }}><b style={{ fontSize: 14 }}>Sofía M.</b><span style={{ fontSize: 12, color: '#6E7388' }}>5 sesiones · desde marzo</span></span></div>
-              {HISTORIAL.map(h => <div key={h.t} className="ln-hist"><i style={{ background: h.c }} /><span><b>{h.t}</b><span>{h.d}</span></span></div>)}
-            </div>
-          </article>
-
-          <article className="ln-tile media ln-aparece" style={{ background: '#F6E4E2' }}>
-            <div><span className="ln-tile-k" style={{ color: '#8E5553' }}>COBROS Y FINANZAS</span><h3>Sabés cuánto ganaste</h3></div>
-            <div className="ln-mini" style={{ padding: 16 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end' }}><span style={{ display: 'flex', flexDirection: 'column' }}><span style={{ fontSize: 11, fontWeight: 700, color: '#6E7388' }}>Octubre</span><b style={{ font: "800 28px 'Inter',sans-serif", letterSpacing: '-0.03em' }}>$186.000</b></span><span style={{ fontSize: 12, fontWeight: 800, color: '#2F6646' }}>+22%</span></div>
-              <div className="ln-barras">{BARRAS.map((h, i) => <span key={i} style={{ height: `${h}%`, animationDelay: `${i * 0.1}s`, background: i === 5 ? '#A65A6E' : '#EBCBC8' }} />)}</div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: '#6E7388' }}><span>2 cobros pendientes</span><b style={{ color: '#A65A6E' }}>Avisar</b></div>
-            </div>
-          </article>
-
-          <article className="ln-tile media ln-aparece" style={{ background: '#27344A', color: '#F0E6D8', boxShadow: '0 14px 34px rgba(39,52,74,0.2)' }}>
-            <div><span className="ln-tile-k" style={{ color: '#C9C0D9' }}>CURSOS Y AULA · PREMIUM</span><h3>Vendé lo que sabés</h3></div>
-            <div style={{ borderRadius: 22, background: 'rgba(240,230,216,0.08)', border: '1px solid rgba(240,230,216,0.16)', padding: 14, display: 'flex', flexDirection: 'column', gap: 12 }}>
-              <b style={{ fontSize: 14 }}>Tarot desde cero</b>
-              <div style={{ height: 8, borderRadius: 99, background: 'rgba(240,230,216,0.15)', overflow: 'hidden' }}><span style={{ display: 'block', height: '100%', width: '72%', borderRadius: 99, background: '#D6A6A5' }} /></div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: '#C9C0D9' }}><span>24 alumnas</span><span>Clase 8 de 11</span></div>
-              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>{['Certificados', 'Exámenes', 'Zoom'].map(x => <span key={x} style={{ padding: '6px 10px', borderRadius: 99, background: 'rgba(240,230,216,0.12)', fontSize: 11.5, fontWeight: 700 }}>{x}</span>)}</div>
-            </div>
-            <p style={{ margin: 0, fontSize: 14, lineHeight: 1.35, color: '#C9C0D9' }}>Tus alumnas compran el curso desde la misma página donde reservan sus sesiones.</p>
-          </article>
-
-          <article className="ln-tile ancha ln-aparece" style={{ background: '#F7ECD3', flexDirection: 'row', flexWrap: 'wrap', gap: 22 }}>
-            <div style={{ flex: '1 1 220px', display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <span className="ln-tile-k" style={{ color: '#8A6A22' }}>PARA TU CONTENIDO · NUEVO</span>
-              <h3 style={{ margin: 0 }}>Tus ideas y tu contenido, en un solo lugar</h3>
-              <p style={{ margin: 0, fontSize: 14.5, lineHeight: 1.35, color: '#6E5A2E' }}><b>Escribí documentos y guiones</b> en hojas A4 y bajalos en PDF, <b>planificá tus redes</b> (reels, carruseles, historias) en un calendario y usá una <b>pizarra libre</b> para hacer brainstorming con stickers.</p>
-            </div>
-            <div style={{ flex: '1 1 280px', position: 'relative', height: 210 }} aria-hidden="true">
-              <div className="ln-flotar-giro" style={{ position: 'absolute', left: 0, top: 10, width: 150, padding: 12, borderRadius: 14, background: '#E2DAEF', boxShadow: '0 10px 22px rgba(39,52,74,0.14)', fontSize: 12.5, fontWeight: 700, lineHeight: 1.25 }}>Reel: el Loco no es un error</div>
-              <div className="ln-flotar ln-d2" style={{ position: 'absolute', left: 30, top: 110, width: 140, padding: 12, borderRadius: 14, background: '#F6D3D1', boxShadow: '0 10px 22px rgba(39,52,74,0.14)', fontSize: 12.5, fontWeight: 700, lineHeight: 1.25 }}>Martes: carrusel de la luna</div>
-              <div style={{ position: 'absolute', right: 0, top: 0, width: 150, height: 200, padding: '16px 14px', background: '#FFFFFF', borderRadius: 6, boxShadow: '0 14px 30px rgba(39,52,74,0.18)', display: 'flex', flexDirection: 'column', gap: 6 }}>
-                <span style={{ fontSize: 7, fontWeight: 800, letterSpacing: 1.4, color: '#A99BB8' }}>DOCUMENTO</span>
-                <span className="ln-av" style={{ fontSize: 17 }}>El camino del Loco</span>
-                {[92, 100, 60, 84, 70].map((w, i) => <span key={i} style={{ height: 4, width: `${w}%`, borderRadius: 2, background: i === 2 ? '#F6D3D1' : '#E6DCCE' }} />)}
-                <span style={{ marginTop: 'auto', alignSelf: 'flex-end', fontSize: 9, fontWeight: 800, padding: '4px 7px', borderRadius: 8, background: '#27344A', color: '#F0E6D8' }}>PDF</span>
-              </div>
-            </div>
-          </article>
-
-          <article className="ln-tile media ln-aparece" style={{ background: '#E6E9F2' }}>
-            <div><span className="ln-tile-k" style={{ color: '#4C5580' }}>TESTIMONIOS EN AUDIO</span><h3>Que te escuchen</h3></div>
-            <div className="ln-mini" style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 20 }} aria-hidden="true">
-              <span className="ln-play"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z" /></svg></span>
-              <span className="ln-onda">{ONDAS.map((h, i) => <span key={i} style={{ height: h, background: i < 9 ? '#27344A' : '#A99BB8', animationDelay: `${i * 0.07}s` }} />)}</span>
-              <span style={{ fontSize: 11, fontWeight: 700, color: '#6E7388' }}>0:24</span>
-            </div>
-            <p style={{ margin: 0, fontSize: 14, lineHeight: 1.35, color: '#4C5580' }}>Subís los audios que tus consultantes te mandan por WhatsApp (con su permiso), los recortás desde el celu y quedan en tu página de reservas.</p>
-          </article>
-
-          <article className="ln-tile ancha ln-aparece" style={{ background: '#FFFCF7', border: '1px solid #E6DCCE', flexDirection: 'row', flexWrap: 'wrap', gap: 26 }}>
-            <div style={{ flex: '1 1 280px', display: 'flex', flexDirection: 'column', gap: 12, justifyContent: 'center' }}>
-              <div><span className="ln-tile-k" style={{ color: '#626B91' }}>LUMA LINKS · GRATIS</span><h3>El link de tu bio, gratis</h3></div>
-              <p style={{ margin: 0, fontSize: 15, lineHeight: 1.4, color: '#4C5580' }}>Es la versión gratis de Luma, para poner en la bio de Instagram o TikTok. Una sola página con todos tus links (WhatsApp, Instagram, tu guía gratis), como un Linktree pero hecho para tarotistas. Y ves cuántas personas entran y qué tocan.</p>            </div>
-            <div style={{ flex: '0 1 340px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 8 }} aria-hidden="true">
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 2 }}>
-                <span style={{ width: 36, height: 36, borderRadius: '50%', background: '#DCD3E6', color: '#4C5580', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 15 }}>✦</span>
-                <span style={{ display: 'flex', flexDirection: 'column' }}><b style={{ fontSize: 14 }}>Luna Tarot</b><span style={{ fontSize: 11.5, color: '#6E7388' }}>Tarot y astrología</span></span>
-              </div>
-              <span className="ln-arco-link">Reservá tu lectura</span>
-              <span className="ln-arco-link">Guía gratis de la luna</span>
-              <span className="ln-arco-link" style={{ background: '#F7ECD3', borderColor: '#E9D6A6' }}>✦ Elegí una carta</span>
-            </div>
-          </article>
-        </div>
+        {BLOQUES.map((b, i) => <BloqueFunciones key={b.id} bloque={b} n={i + 1} />)}
       </section>
 
       <Probador />
 
-      <section className="ln-wrap" style={{ paddingBottom: 100 }} aria-label="Privacidad">
-        <div className="ln-priv ln-aparece">
-          <div className="ln-priv-t">
-            <span className="ln-priv-ic ln-flotar" aria-hidden="true"><svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="#27344A" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="4" y="10" width="16" height="11" rx="3" /><path d="M8 10V7a4 4 0 0 1 8 0v3" /><circle cx="12" cy="15.5" r="1.4" /></svg></span>
-            <h2 className="ln-h2">Lo que escribís de cada consultante <em>lo ves solo vos.</em></h2>
-          </div>
-          <div className="ln-priv-l">
-            {PRIVACIDAD.map(p => <div key={p.t}><i aria-hidden="true"><Check /></i><span><b>{p.t}</b> {p.d}</span></div>)}
-          </div>
-        </div>
+      {/* seguridad en chiquito: título centrado y 4 mini bloques con ícono (en fila en la compu, de 2 en 2 en el celu) */}
+      <section className="ln-wrap ln-seg-wrap" aria-labelledby="ln-seg-t">
+        <h3 id="ln-seg-t" className="ln-seg-t ln-aparece">Lo que escribís de cada consultante <em>lo ves solo vos.</em></h3>
+        <ul className="ln-seg-l">
+          {PRIVACIDAD.map((p, i) => (
+            <li key={p.t} className={`ln-aparece ic-${p.ic}`} style={{ transitionDelay: `${i * 80}ms` }}>
+              <i><IconoPriv ic={p.ic} /></i><b>{p.t}</b><span>{p.d}</span>
+            </li>
+          ))}
+        </ul>
       </section>
 
-      <section className="ln-lunes" aria-label="Imaginá el lunes">
+      <section className="ln-lunes" aria-label="Lo que hace Luma por vos">
         <div className="ln-lunes-in ln-aparece">
-          <h2 className="ln-h2">Imaginá abrir el lunes <span className="ln-subraya">con todo claro.</span></h2>
-          <p><b>Quién viene, cuánto cobrás</b> y qué trabajaron la última vez. Una notificación que dice <span className="rosa">«nueva reserva»</span> mientras tomás el café. <i>Tus cursos vendiendo solos</i> mientras das sesiones.</p>
-          <p className="cierre">Sin buscar nada. Sin improvisar nada. Sin perder nada.</p>
+          <h2 className="ln-h2">Vos atendés, enseñás y publicás. <span className="ln-subraya">Luma ordena, cobra y avisa.</span></h2>
+          <p className="cierre">Tu emprendimiento funcionando, aunque estés en sesión.</p>
         </div>
       </section>
 
@@ -666,7 +737,7 @@ export default function LandingPage() {
       <BloqueDiagnostico />
 
       {/* testimonios reales: se cargan de la base y se publican desde Admin › Novedades › Testimonios */}
-      <TestimoniosLanding />
+      <TestimoniosFlotantes />
 
       <section id="precio" className="ln-wrap ln-planes" style={{ scrollMarginTop: 20 }} aria-label="Planes">
         <div className="ln-planes-cab">
@@ -683,7 +754,7 @@ export default function LandingPage() {
               {promo?.planes[p.id]
                 ? <PrecioConPromo normal={promo.planes[p.id].normal} promo={promo.planes[p.id].promo} descuento={promo.descuento} claseNum="ln-promo-num" clasePer="ln-promo-per" />
                 : <span className="ln-plan-precio"><b>{p.precio}</b>{p.per && <span>{p.per}</span>}</span>}
-              <ul>{p.f.map(f => <li key={f}><i aria-hidden="true"><Check /></i><span>{f}{p.id === 'premium' && esNueva(f) && <b style={{ marginLeft: 6, fontSize: 10, fontWeight: 800, letterSpacing: 0.6, padding: '2px 7px', borderRadius: 99, background: '#F4E3B0', color: '#6B4E12', verticalAlign: 'middle' }}>NUEVO</b>}</span></li>)}</ul>
+              <ul>{p.f.map(f => <li key={f}><i aria-hidden="true"><Check /></i><span>{f}{p.id !== 'links' && nueva(f) && <b style={{ marginLeft: 6, fontSize: 10, fontWeight: 800, letterSpacing: 0.6, padding: '2px 7px', borderRadius: 99, background: '#F4E3B0', color: '#6B4E12', verticalAlign: 'middle' }}>NUEVO</b>}</span></li>)}</ul>
               <Link href={p.href} className="ln-plan-btn">{p.cta}</Link>
               {p.id === 'links' && <a href="/l/priscila-43898a" target="_blank" rel="noopener noreferrer" className="ln-plan-ej">Ver página de ejemplo</a>}
             </article>
