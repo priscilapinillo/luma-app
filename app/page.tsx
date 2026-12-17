@@ -263,7 +263,6 @@ function Probador() {
 }
 
 export default function LandingPage() {
-  if (process.env.NODE_ENV !== 'development') return null
   return <Landing />
 }
 
