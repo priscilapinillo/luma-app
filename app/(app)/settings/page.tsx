@@ -14,7 +14,8 @@ import AsociarGoogle from '@/components/AsociarGoogle'
 import { calcularAcceso } from '@/lib/acceso'
 import FondoPortada from '@/components/publica/FondoPortada'
 import { columnaFaltante } from '@/lib/columnasNuevas'
-import SeccionCard, { CSS_SECCIONES } from '@/components/ajustes/SeccionCard'
+import SeccionCard, { CSS_SECCIONES, TarjetaColor } from '@/components/ajustes/SeccionCard'
+import { MEDIOS_COBRO, TUTORIAL_TOKEN_MP } from '@/lib/mediosCobro'
 import OrdenSecciones from '@/components/ajustes/OrdenSecciones'
 import { ordenValido, ordenParaGuardar, type IdOrdenable } from '@/lib/seccionesPagina'
 import LogoMini from '@/components/ajustes/LogoMini'
@@ -1789,98 +1790,97 @@ export default function AjustesPage() {
                 <div className="pr-aviso">Elegí una de las dos opciones.</div>
               )}
               {perfil.tipo_pago === 'completo' && !tieneMedioDePago && (
-                <div className="pr-aviso">Elegiste cobrar al reservar pero no activaste ningún medio de pago. Activá Mercado Pago o transferencia acá abajo.</div>
+                <div className="pr-aviso">Elegiste cobrar al reservar pero no activaste ningún medio de pago. Prendé Mercado Pago o Transferencia acá abajo.</div>
               )}
 
-              <div className="pr-sub">2. Mercado Pago</div>
-              {perfil.tipo_pago === 'libre' && (
-                <div className="pr-info">Para tus reservas no hace falta: tus consultantes reservan sin pagar. Igual lo podés conectar para cobrar tus cursos.</div>
-              )}
-              <div style={{fontSize:'11.5px',color:'var(--text-muted)',marginBottom:'8px'}}>También sirve para cobrar tus cursos.</div>
-    <div style={{background:'#EFF6FF',borderRadius:'12px',padding:'12px 14px',border:'0.5px solid #BFDBFE',marginBottom:'14px',fontSize:'12px',color:'#1D4ED8',lineHeight:1.6}}>
-      Para integrar Mercado Pago necesitás tu <strong>Access Token</strong>. Lo encontrás en <strong>mercadopago.com/developers</strong> → Tu aplicación → Credenciales → Access Token de producción.
-    </div>
-    <div className="pref-row">
-      <div>
-        <div className="pref-label">Activar cobros con MP</div>
-        <div className="pref-sub">Tus consultantes podrán pagar al reservar</div>
-      </div>
-      <label style={{position:'relative',width:'40px',height:'22px',cursor:'pointer',display:'block'}}>
-        <input type="checkbox" style={{opacity:0,width:0,height:0,position:'absolute'}}
-          checked={perfil.mp_activo}
-          onChange={e => setPerfil({...perfil, mp_activo: e.target.checked})}/>
-        <span style={{position:'absolute',inset:0,background:perfil.mp_activo?'#059669':'var(--border)',borderRadius:'22px',transition:'all 0.2s'}}>
-          <span style={{position:'absolute',width:'16px',height:'16px',left:perfil.mp_activo?'21px':'3px',top:'3px',background:'white',borderRadius:'50%',transition:'all 0.2s',boxShadow:'0 1px 3px rgba(0,0,0,0.1)'}}/>
-        </span>
-      </label>
-    </div>
-    {perfil.mp_activo && (
-      <div className="field" style={{marginTop:'12px'}}>
-        <label>Access Token</label>
-        <input
-          type="password"
-          placeholder="APP_USR-..."
-          value={perfil.mp_access_token}
-          onChange={e => setPerfil({...perfil, mp_access_token: e.target.value})}
-          style={{padding:'9px 11px',borderRadius:'10px',border:'0.5px solid var(--border)',fontSize:'13px',fontFamily:'inherit',color:'var(--text-primary)',background:'var(--bg-input)',outline:'none',width:'100%'}}/>
-        <div className="field-hint">Se guarda en un lugar privado: solo vos y el sistema de cobros lo pueden usar. Nunca lo compartás con nadie.</div>
-        {!(perfil.mp_access_token || '').trim() && (
-          <div role="status" style={{marginTop:'8px',padding:'9px 12px',borderRadius:'10px',background:'var(--pink-light)',border:'1px solid var(--rosa-viejo)',color:'var(--l-ro)',fontSize:'12.5px',lineHeight:1.5}}>
-            Falta tu Access Token. Mientras no lo cargues, tus consultantes no ven la opción de Mercado Pago.
-          </div>
-        )}
-      </div>
-    )}
+              {/* 2. MEDIOS DE PAGO · una tarjeta de color por medio (como las secciones del paso 5).
+                  QUÉ HACE: 1) cada medio tiene su tarjeta, su color, su nombre y su estado (Activa / Desactivada);
+                  2) Mercado Pago y Transferencia se prenden con su interruptor y recién ahí muestran sus campos;
+                  3) Dólares tiene sus propias casillas y su propio botón de guardar (se guarda aparte);
+                  4) el cartel celeste de Mercado Pago tiene «Ver tutorial»: abre el video de YouTube en otra pestaña.
+                  CÓMO SE PUEDE ROMPER Y CÓMO SE EVITA:
+                  - 2 o 100 toques al interruptor → cada toque manda el valor contrario al que se ve; se guarda con el botón de siempre.
+                  - Apagar un medio → los datos escritos NO se borran (solo se ocultan), igual que antes.
+                  - «Sin pago previo» → Transferencia queda bloqueada y dice «No hace falta» (como antes el fieldset deshabilitado).
+                  - Confundir medios → nombre + color + descripción distintos en cada tarjeta (nunca solo color).
+                  - Tutorial: sin internet o YouTube bloqueado → es un link común en pestaña nueva; Luma no se rompe ni pierde lo escrito.
+                  - PWA instalada → target _blank abre YouTube afuera y al volver Ajustes sigue igual (noopener, sin acceso a esta pestaña).
+                  - Token vacío con MP prendido → aviso rosa (sin cambios); token largo → el campo es de una línea y no se desborda.
+                  - Base sin columnas de dólares → CobrosDolares no aparece (sin cambios).
+                  - Modo oscuro / plantillas → la tarjeta mezcla su color con las variables del panel (CSS_SECCIONES).
+                  - Pantalla de 320 px → el interruptor queda a la derecha y el título baja de renglón.
+                  - Teclado y lector → interruptor con role switch y nombre; el tutorial es un link con texto claro.
+                  - Reducir movimiento → sin animación al abrir la tarjeta. */}
+              <div className="pr-sub">2. ¿Por dónde te pagan?</div>
+              <div style={{fontSize:'11.5px',color:'var(--text-muted)',marginBottom:'10px'}}>Prendé los que uses. Mercado Pago también sirve para cobrar tus cursos.</div>
 
-              <div className="pr-sub">3. Transferencia</div>
-              {perfil.tipo_pago === 'libre' && (
-                <div className="pr-info">No hace falta: tus consultantes reservan sin pagar.</div>
-              )}
-              <fieldset className="pr-fieldset" disabled={perfil.tipo_pago === 'libre'}>
-    <div className="pref-row">
-      <div>
-        <div className="pref-label">Aceptar transferencias</div>
-        <div className="pref-sub">Tus consultantes podrán elegir pagar por transferencia</div>
-      </div>
-      <label style={{position:'relative',width:'40px',height:'22px',cursor:'pointer',display:'block'}}>
-        <input type="checkbox" style={{opacity:0,width:0,height:0,position:'absolute'}}
-          checked={perfil.acepta_transferencia || false}
-          onChange={e => setPerfil({...perfil, acepta_transferencia: e.target.checked})}/>
-        <span style={{position:'absolute',inset:0,background:perfil.acepta_transferencia?'#059669':'var(--border)',borderRadius:'22px',transition:'all 0.2s'}}>
-          <span style={{position:'absolute',width:'16px',height:'16px',left:perfil.acepta_transferencia?'21px':'3px',top:'3px',background:'white',borderRadius:'50%',transition:'all 0.2s',boxShadow:'0 1px 3px rgba(0,0,0,0.1)'}}/>
-        </span>
-      </label>
-    </div>
-    {perfil.acepta_transferencia && (<>
-      <div className="field" style={{marginTop:'12px'}}>
-        <label>Alias (requerido)</label>
-        <input placeholder="Ej: mi.alias.mp" value={perfil.alias_pago || ''}
-          onChange={e => setPerfil({...perfil, alias_pago: e.target.value})}/>
-      </div>
-      <div className="field">
-        <label>CBU (opcional)</label>
-        <input placeholder="22 dígitos" value={perfil.cbu || ''}
-          onChange={e => setPerfil({...perfil, cbu: e.target.value})}/>
-      </div>
-      <div className="field">
-        <label>Titular de la cuenta</label>
-        <input placeholder="Nombre y apellido" value={perfil.titular_cuenta || ''}
-          onChange={e => setPerfil({...perfil, titular_cuenta: e.target.value})}/>
-      </div>
-      <div className="field">
-        <label>Banco (opcional)</label>
-        <input placeholder="Ej: Banco Galicia" value={perfil.banco || ''}
-          onChange={e => setPerfil({...perfil, banco: e.target.value})}/>
-      </div>
-      <div className="field">
-        <label>Instrucciones adicionales (opcional)</label>
-        <textarea placeholder="Ej: Enviame el comprobante por WhatsApp una vez que transferiste."
-          value={perfil.instrucciones_pago || ''}
-          onChange={e => setPerfil({...perfil, instrucciones_pago: e.target.value})}
-          style={{minHeight:'70px',resize:'none'}}/>
-      </div>
-    </>)}
-              </fieldset>
+              <TarjetaColor {...MEDIOS_COBRO.mp} activa={perfil.mp_activo} alCambiar={v => setPerfil({...perfil, mp_activo: v})} etiquetaSwitch="Cobrar con Mercado Pago">
+                {perfil.tipo_pago === 'libre' && (
+                  <div className="pr-info" style={{marginTop:0}}>Para tus reservas no hace falta: tus consultantes reservan sin pagar. Igual sirve para cobrar tus cursos.</div>
+                )}
+                <div style={{background:'#EFF6FF',borderRadius:'12px',padding:'12px 14px',border:'0.5px solid #BFDBFE',marginBottom:'12px',fontSize:'12px',color:'#1D4ED8',lineHeight:1.6}}>
+                  Para integrar Mercado Pago necesitás tu <strong>Access Token</strong>. Lo encontrás en <strong>mercadopago.com/developers</strong> → Tu aplicación → Credenciales → Access Token de producción.
+                  <a href={TUTORIAL_TOKEN_MP} target="_blank" rel="noopener noreferrer"
+                    style={{display:'flex',alignItems:'center',justifyContent:'center',gap:'7px',marginTop:'10px',minHeight:'40px',padding:'8px 14px',borderRadius:'10px',background:'#1D4ED8',color:'#fff',fontWeight:700,fontSize:'12.5px',textDecoration:'none'}}>
+                    <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M8 5v14l11-7z"/></svg>
+                    Ver tutorial
+                  </a>
+                </div>
+                <div className="field" style={{marginBottom:0}}>
+                  <label>Access Token</label>
+                  <input
+                    type="password"
+                    placeholder="APP_USR-..."
+                    value={perfil.mp_access_token}
+                    onChange={e => setPerfil({...perfil, mp_access_token: e.target.value})}
+                    style={{padding:'9px 11px',borderRadius:'10px',border:'0.5px solid var(--border)',fontSize:'13px',fontFamily:'inherit',color:'var(--text-primary)',outline:'none',width:'100%'}}/>
+                  <div className="field-hint">Se guarda en un lugar privado: solo vos y el sistema de cobros lo pueden usar. Nunca lo compartás con nadie.</div>
+                  {!(perfil.mp_access_token || '').trim() && (
+                    <div role="status" style={{marginTop:'8px',padding:'9px 12px',borderRadius:'10px',background:'var(--pink-light)',border:'1px solid var(--rosa-viejo)',color:'var(--l-ro)',fontSize:'12.5px',lineHeight:1.5}}>
+                      Falta tu Access Token. Mientras no lo cargues, tus consultantes no ven la opción de Mercado Pago.
+                    </div>
+                  )}
+                </div>
+              </TarjetaColor>
+
+              <TarjetaColor {...MEDIOS_COBRO.transferencia}
+                activa={perfil.tipo_pago !== 'libre' && !!perfil.acepta_transferencia}
+                estado={perfil.tipo_pago === 'libre' ? 'No hace falta' : undefined}
+                alCambiar={perfil.tipo_pago === 'libre' ? undefined : v => setPerfil({...perfil, acepta_transferencia: v})}
+                etiquetaSwitch="Aceptar transferencias">
+                {perfil.tipo_pago === 'libre' ? (
+                  <div className="pr-info" style={{margin:0}}>No hace falta: tus consultantes reservan sin pagar.</div>
+                ) : (<>
+                  <div className="field">
+                    <label>Alias (requerido)</label>
+                    <input placeholder="Ej: mi.alias.mp" value={perfil.alias_pago || ''}
+                      onChange={e => setPerfil({...perfil, alias_pago: e.target.value})}/>
+                  </div>
+                  <div className="field">
+                    <label>CBU (opcional)</label>
+                    <input placeholder="22 dígitos" value={perfil.cbu || ''}
+                      onChange={e => setPerfil({...perfil, cbu: e.target.value})}/>
+                  </div>
+                  <div className="field">
+                    <label>Titular de la cuenta</label>
+                    <input placeholder="Nombre y apellido" value={perfil.titular_cuenta || ''}
+                      onChange={e => setPerfil({...perfil, titular_cuenta: e.target.value})}/>
+                  </div>
+                  <div className="field">
+                    <label>Banco (opcional)</label>
+                    <input placeholder="Ej: Banco Galicia" value={perfil.banco || ''}
+                      onChange={e => setPerfil({...perfil, banco: e.target.value})}/>
+                  </div>
+                  <div className="field" style={{marginBottom:0}}>
+                    <label>Instrucciones adicionales (opcional)</label>
+                    <textarea placeholder="Ej: Enviame el comprobante por WhatsApp una vez que transferiste."
+                      value={perfil.instrucciones_pago || ''}
+                      onChange={e => setPerfil({...perfil, instrucciones_pago: e.target.value})}
+                      style={{minHeight:'70px',resize:'none'}}/>
+                  </div>
+                </>)}
+              </TarjetaColor>
+
               <CobrosDolares />
             </>))}
 

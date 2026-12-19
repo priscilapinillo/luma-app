@@ -37,19 +37,29 @@ export const CSS_SECCIONES = `
   @media (prefers-reduced-motion:reduce){.sc,.sc-sw i,.sc-sw i::after{transition:none}.sc-form{animation:none}}
 `
 
-// sin alCambiar no hay interruptor (la Membresía se prende desde su propio panel)
-export default function SeccionCard({ id, activa, alCambiar, children }: { id: IdSeccion; activa: boolean; alCambiar?: (v: boolean) => void; children?: React.ReactNode }) {
-  const s = SECCIONES[id]
+// La tarjeta de color, sola (la usan las secciones del paso 5 y los medios de pago de Cobros).
+// Sin alCambiar no hay interruptor y el contenido se ve siempre (ej. la Membresía, o Dólares con sus propias casillas).
+// estado: texto de la etiqueta si no alcanza con Activa/Desactivada (ej. "No hace falta").
+export function TarjetaColor({ color, nombre, desc, activa, alCambiar, etiquetaSwitch, estado, idDom, children }: {
+  color: string; nombre: string; desc?: React.ReactNode; activa: boolean; alCambiar?: (v: boolean) => void
+  etiquetaSwitch?: string; estado?: string; idDom?: string; children?: React.ReactNode
+}) {
   return (
-    <div className={`sc${activa ? '' : ' off'}`} id={`seccion-${id}`} style={{ '--sec': s.color } as React.CSSProperties}>
+    <div className={`sc${activa ? '' : ' off'}`} id={idDom} style={{ '--sec': color } as React.CSSProperties}>
       <div className="sc-cab">
         <div className="sc-txt">
-          <div className="sc-tit">{s.nombre}<span className="sc-est">{activa ? 'Activa' : 'Desactivada'}</span></div>
-          <div className="sc-desc">{s.desc}</div>
+          <div className="sc-tit">{nombre}<span className="sc-est">{estado || (activa ? 'Activa' : 'Desactivada')}</span></div>
+          {desc && <div className="sc-desc">{desc}</div>}
         </div>
-        {alCambiar && <button type="button" className="sc-sw" role="switch" aria-checked={activa} aria-label={`Mostrar ${s.nombre} en tu página`} onClick={() => alCambiar(!activa)}><i/></button>}
+        {alCambiar && <button type="button" className="sc-sw" role="switch" aria-checked={activa} aria-label={etiquetaSwitch || nombre} onClick={() => alCambiar(!activa)}><i/></button>}
       </div>
       {(activa || !alCambiar) && children && <div className="sc-form">{children}</div>}
     </div>
   )
+}
+
+// sin alCambiar no hay interruptor (la Membresía se prende desde su propio panel)
+export default function SeccionCard({ id, activa, alCambiar, children }: { id: IdSeccion; activa: boolean; alCambiar?: (v: boolean) => void; children?: React.ReactNode }) {
+  const s = SECCIONES[id]
+  return <TarjetaColor color={s.color} nombre={s.nombre} desc={s.desc} activa={activa} alCambiar={alCambiar} etiquetaSwitch={`Mostrar ${s.nombre} en tu página`} idDom={`seccion-${id}`}>{children}</TarjetaColor>
 }

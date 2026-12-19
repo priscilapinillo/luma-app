@@ -6,6 +6,8 @@
 import { useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase'
 import { toast } from '@/components/ToastProvider'
+import { TarjetaColor } from '@/components/ajustes/SeccionCard'
+import { MEDIOS_COBRO } from '@/lib/mediosCobro'
 
 type Datos = { usd_link: string; usd_cuenta: string; usd_usdt: string; usd_usdt_red: string }
 const VACIO: Datos = { usd_link: '', usd_cuenta: '', usd_usdt: '', usd_usdt_red: '' }
@@ -78,9 +80,9 @@ export default function CobrosDolares() {
   )
 
   return (
-    <div style={{ marginTop: '22px', paddingTop: '18px', borderTop: '0.5px solid var(--border-light)' }}>
-      <div className="pref-label" style={{ fontSize: '14px' }}>Cómo cobrar en dólares <span style={{ fontWeight: 500, color: 'var(--text-muted)' }}>(opcional)</span></div>
-      <div className="pref-sub" style={{ margin: '4px 0 12px', lineHeight: 1.5 }}>
+    // tarjeta propia, sin interruptor general: cada forma se prende con su casilla. "Activa" = lo que YA está guardado.
+    <TarjetaColor {...MEDIOS_COBRO.dolares} activa={!!(guardado.usd_link || guardado.usd_cuenta || guardado.usd_usdt)}>
+      <div className="pref-sub" style={{ margin: '0 0 12px', lineHeight: 1.5 }}>
         Elegí una o más formas. Tu consultante o alumna paga ahí, toca «Ya pagué» y vos confirmás cuando te llega. El precio en dólares lo ponés en cada servicio o curso.
       </div>
 
@@ -117,6 +119,6 @@ export default function CobrosDolares() {
         style={{ opacity: !cambio ? 0.6 : 1 }}>
         {guardando ? 'Guardando…' : cambio ? 'Guardar cobros en dólares' : 'Guardado'}
       </button>
-    </div>
+    </TarjetaColor>
   )
 }
