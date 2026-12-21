@@ -25,7 +25,9 @@
 // · Pilar archivado → sus piezas lo siguen mostrando; no aparece para elegir en piezas nuevas.
 import { useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { ChevronLeft, ChevronRight, Plus, Copy, Trash2, Check, X, FileText, Star, Search, Settings2, CalendarPlus, Quote, Archive, RotateCcw, Compass, Clock } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Plus, Copy, Trash2, Check, X, FileText, Star, Search, Settings2, CalendarPlus, Quote, Archive, RotateCcw, Compass, Clock, Shuffle } from 'lucide-react'
+import { acomodarMes, repartoSemana, ORDENES, type Propuesta, type RitmoMes } from '@/lib/acomodarMes'
+import { normalizarEstrategia } from '@/lib/estrategia'
 import { createClient } from '@/lib/supabase'
 import { toast } from '@/components/ToastProvider'
 import ListaArticulos from '@/components/altar/ListaArticulos'
@@ -53,16 +55,47 @@ const deFecha = (s: string) => { const [y, m, d] = s.split('-').map(Number); ret
 const nombreDia = (s: string) => `${DIAS[(deFecha(s).getDay() + 6) % 7]} ${deFecha(s).getDate()} de ${MESES[deFecha(s).getMonth()]}`
 type Pestana = 'calendario' | 'banco' | 'ganchos' | 'articulos'
 
-export default function Contenido({ datos, cambiar, soloLectura, limitePiezas, onLimite }: {
-  datos: unknown; cambiar: (d: DatosContenido, grupo?: string) => void; soloLectura: boolean; limitePiezas: number; onLimite: () => void
+// local: sin base (páginas de prueba). El ritmo de «Acomodar el mes» vive solo en memoria.
+export default function Contenido({ datos, cambiar, soloLectura, limitePiezas, onLimite, local = false }: {
+  datos: unknown; cambiar: (d: DatosContenido, grupo?: string) => void; soloLectura: boolean; limitePiezas: number; onLimite: () => void; local?: boolean
 }) {
-  const d = useMemo(() => normalizarContenido(datos), [datos])
-  const set = (nd: DatosContenido, grupo?: string) => cambiar(nd, grupo)
-  const editar = (id: string, c: Partial<PiezaContenido>, grupo?: string) => set({ ...d, items: d.items.map(i => i.id === id ? { ...i, ...c } : i) }, grupo)
+  const ritmoLocal = useRef<RitmoMes>({ porSemana: 0, reparto: { atraer: 0, cultivar: 0, convertir: 0 } })
+  const dGuardado = useMemo(() => normalizarContenido(datos), [datos])
+  // ── ACOMODAR EL MES (botón aleatorio, solo Premium porque usa el ritmo de la estrategia)
+  // QUÉ HACE: 1) lee el ritmo de la estrategia; si no hay, pide uno en una hoja (3, 4, 5…) y lo guarda en la estrategia;
+  // 2) arma una propuesta con lib/acomodarMes (ideas sin fecha primero, el resto «lugares para llenar»);
+  // 3) la muestra en el calendario SIN guardar, con «Otro orden» (siempre distinto al anterior), «Guardar» y «Descartar»;
+  // 4) Guardar la aplica de una vez (un solo paso de deshacer del autoguardado).
+  // CÓMO SE ROMPE Y CÓMO SE EVITA:
+  // · Doble toque o spam en Acomodar → ref `leyendo` + botón deshabilitado mientras lee el ritmo.
+  // · Spam en «Otro orden» → es cálculo puro e instantáneo; cada toque reemplaza la propuesta, no la suma.
+  // · Spam en Guardar → la propuesta se borra en el mismo toque; el segundo no encuentra nada que guardar.
+  // · Sin red / error al leer el ritmo → aviso con «intentá de nuevo», no se arma nada a medias.
+  // · No se pudo guardar el ritmo en la estrategia → acomoda igual y avisa.
+  // · Recarga, «atrás» o cambiar de pestaña con una propuesta abierta → se pierde la propuesta (nunca se guardó): no hay duplicados.
+  // · Otro dispositivo cambia el calendario → la propuesta se descarta si los datos guardados cambian (no pisa lo nuevo).
+  // · Mes que ya pasó, mes ya completo, sin ritmo → aviso claro, nada cambia.     · Límite del plan → lo dice la propuesta.
+  // · Mientras se mira la propuesta: no se arrastra, no se agrega, no se abre la ficha y no se cambia de mes (todo bloqueado).
+  // · Escape descarta la propuesta (teclado).     · Solo lectura (plan vencido) → no aparece el botón.
+  const [prop, setProp] = useState<(Propuesta & { anio: number; mes0: number; ritmo: RitmoMes; base: DatosContenido }) | null>(null)
+  const [leyendoRitmo, setLeyendoRitmo] = useState(false)
+  const leyendo = useRef(false)
+  const [pedirRitmo, setPedirRitmo] = useState<{ anio: number; mes0: number } | null>(null)
+  // si lo guardado cambia por otro lado (otro dispositivo, deshacer), la propuesta ya no sirve
+  useEffect(() => { if (prop && prop.base !== dGuardado) setProp(null) }, [dGuardado, prop])
+  const d = prop ? prop.datos : dGuardado
+  const set = (nd: DatosContenido, grupo?: string) => { if (!prop) cambiar(nd, grupo) }
+  // al escribir el título de un «lugar para llenar» deja de ser lugar (pasa a ser una pieza común)
+  const editar = (id: string, c: Partial<PiezaContenido>, grupo?: string) => set({ ...d, items: d.items.map(i => {
+    if (i.id !== id) return i
+    const n = { ...i, ...c } as PiezaContenido & { lugar?: boolean }
+    if ('titulo' in c) delete n.lugar
+    return n
+  }) }, grupo)
   // Arrastre con el dedo (celu y tablet): mantener apretada una tarjeta o idea y soltarla en un día (data-soltar=fecha)
   // o en «Ideas sin fecha» (data-soltar=banco, le saca la fecha). Lo comparten el calendario y las ideas.
   const contenedor = useRef<HTMLDivElement | null>(null)
-  const tactil = useArrastreTactil((id, destino) => { if (!soloLectura && d.items.some(i => i.id === id)) ponerEnDia(id, destino === 'banco' ? null : destino) }, contenedor)
+  const tactil = useArrastreTactil((id, destino) => { if (!bloq && d.items.some(i => i.id === id)) ponerEnDia(id, destino === 'banco' ? null : destino) }, contenedor)
 
   const [pestanaE, setPestanaE] = useState<Pestana>(() => { const p = leer('luma-contenido-pestana'); return p === 'banco' || p === 'ganchos' || p === 'articulos' ? p : 'calendario' })
   const setPestana = (p: Pestana) => { setPestanaE(p); try { localStorage.setItem('luma-contenido-pestana', p) } catch {} }
@@ -118,6 +151,70 @@ export default function Contenido({ datos, cambiar, soloLectura, limitePiezas, o
     set(r.datos)
     toast('Duplicada en Ideas sin fecha.')
   }
+
+  // ── Acomodar el mes: ver el comentario de arriba (estado `prop`)
+  function generar(anio: number, mes0: number, ritmo: RitmoMes, anterior?: number) {
+    // siempre un orden distinto al que se está mirando
+    const orden = anterior === undefined ? Math.floor(Math.random() * ORDENES) : (anterior + 1 + Math.floor(Math.random() * (ORDENES - 1))) % ORDENES
+    const p = acomodarMes(dGuardado, { anio, mes0, ritmo, hoy, orden, limite: limitePiezas })
+    if (p.agendadas.length + p.nuevas.length === 0) { setProp(null); toast(p.aviso || 'No hay nada para acomodar este mes.', 'info'); return }
+    setProp({ ...p, anio, mes0, ritmo, base: dGuardado })
+  }
+  async function leerRitmo(): Promise<RitmoMes | null> {
+    if (local) return ritmoLocal.current
+    try {
+      const { data, error } = await createClient().from('luma_estrategia').select('datos').maybeSingle()
+      if (error) return null
+      return normalizarEstrategia(data?.datos).ritmo
+    } catch { return null }
+  }
+  async function acomodar(anio: number, mes0: number) {
+    if (soloLectura || leyendo.current) return
+    leyendo.current = true; setLeyendoRitmo(true)
+    const r = await leerRitmo()
+    leyendo.current = false; setLeyendoRitmo(false)
+    if (!r) { toast('No pude leer tu ritmo. Revisá la conexión e intentá de nuevo.', 'error'); return }
+    if (!r.porSemana) { setPedirRitmo({ anio, mes0 }); return }
+    generar(anio, mes0, r)
+  }
+  // el ritmo elegido en la hoja se guarda en la estrategia (reparto parejo; lo puede cambiar en la estación 6)
+  async function usarRitmo(porSemana: number) {
+    if (!pedirRitmo || leyendo.current) return
+    leyendo.current = true; setLeyendoRitmo(true)
+    const ritmo: RitmoMes = { porSemana, reparto: repartoSemana(porSemana, { atraer: 0, cultivar: 0, convertir: 0 }) }
+    let guardado = false
+    if (local) { ritmoLocal.current = ritmo; guardado = true } else try {
+      const s = createClient()
+      const { data, error } = await s.from('luma_estrategia').select('id, datos, version').maybeSingle()
+      if (!error && data) {
+        const datosE = data.datos && typeof data.datos === 'object' ? data.datos : {}
+        const r = await s.from('luma_estrategia').update({ datos: { ...datosE, ritmo } }).eq('id', data.id).eq('version', data.version).select('id').maybeSingle()
+        guardado = !r.error && !!r.data
+      } else if (!error) {
+        const r = await s.from('luma_estrategia').insert({ datos: { ritmo } }).select('id').maybeSingle()
+        guardado = !r.error && !!r.data
+      }
+    } catch { /* sin red: acomoda igual */ }
+    leyendo.current = false; setLeyendoRitmo(false)
+    const { anio, mes0 } = pedirRitmo
+    setPedirRitmo(null)
+    if (!guardado) toast('Acomodé igual, pero no pude guardar el ritmo en tu estrategia.', 'info')
+    generar(anio, mes0, ritmo)
+  }
+  function guardarPropuesta() {
+    if (!prop) return
+    const p = prop
+    setProp(null)
+    cambiar(p.datos)
+    const n = p.agendadas.length + p.nuevas.length
+    toast(`Listo: ${n} ${n === 1 ? 'pieza' : 'piezas'} en ${MESES[p.mes0]}. Si no te gusta, podés deshacerlo.`)
+  }
+  useEffect(() => {
+    if (!prop) return
+    const f = (e: KeyboardEvent) => { if (e.key === 'Escape') setProp(null) }
+    window.addEventListener('keydown', f); return () => window.removeEventListener('keydown', f)
+  }, [prop])
+  const bloq = soloLectura || !!prop
 
   return (
     <div ref={contenedor} style={{ position: 'absolute', inset: 0, overflowY: 'auto' }}>
@@ -178,9 +275,15 @@ export default function Contenido({ datos, cambiar, soloLectura, limitePiezas, o
 
         {pestana === 'calendario' && <>
           <Pista clave="contenido3">En la compu arrastrás las tarjetas a otro día. En el celular mantené apretada una tarjeta o una idea y soltala en un día de arriba (también podés tocar «Elegir día»).</Pista>
-          <Calendario d={d} visibles={visibles} hoy={hoy} soloLectura={soloLectura} eligiendo={eligiendo} setEligiendo={setEligiendo}
-            abrir={setAbierta} ponerEnDia={ponerEnDia} nuevaPieza={nuevaPieza} tactil={tactil}
-            debajo={<IdeasSinFecha piezas={sinFecha} d={d} soloLectura={soloLectura} eligiendo={eligiendo} setEligiendo={setEligiendo} abrir={setAbierta} duplicar={duplicar} nuevaPieza={nuevaPieza} ponerEnDia={ponerEnDia} tactil={tactil}/>}/>
+          <Calendario d={d} visibles={visibles} hoy={hoy} soloLectura={bloq} eligiendo={eligiendo} setEligiendo={setEligiendo}
+            abrir={id => { if (!prop) setAbierta(id) }} ponerEnDia={ponerEnDia} nuevaPieza={nuevaPieza} tactil={tactil}
+            acomodo={premium && !soloLectura ? {
+              prop: prop ? { anio: prop.anio, mes0: prop.mes0, orden: prop.orden, agendadas: prop.agendadas.length, nuevas: prop.nuevas.length, aviso: prop.aviso, marcadas: new Set([...prop.agendadas, ...prop.nuevas]) } : null,
+              leyendo: leyendoRitmo, acomodar,
+              otro: () => { if (prop) generar(prop.anio, prop.mes0, prop.ritmo, prop.orden) },
+              guardar: guardarPropuesta, descartar: () => setProp(null),
+            } : null}
+            debajo={<IdeasSinFecha piezas={sinFecha} d={d} soloLectura={bloq} eligiendo={eligiendo} setEligiendo={setEligiendo} abrir={setAbierta} duplicar={duplicar} nuevaPieza={nuevaPieza} ponerEnDia={ponerEnDia} tactil={tactil}/>}/>
           {premium && <PilaresDelMes d={d} hoy={hoy} onEditar={() => setVerPilares(true)} soloLectura={soloLectura}/>}
         </>}
         {pestana === 'banco' && <Banco estado={procesoBanco} visibles={visibles} d={d} soloLectura={soloLectura} abrir={setAbierta} duplicar={duplicar} nuevaPieza={nuevaPieza}/>}
@@ -188,17 +291,47 @@ export default function Contenido({ datos, cambiar, soloLectura, limitePiezas, o
         {pestana === 'articulos' && <ListaArticulos/>}
       </div>
 
-      {abierta && d.items.some(i => i.id === abierta) && (
+      {abierta && !prop && d.items.some(i => i.id === abierta) && (
         <Ficha key={abierta} pieza={d.items.find(i => i.id === abierta)!} d={d} set={set} editar={editar} soloLectura={soloLectura} hoy={hoy}
           cerrar={() => setAbierta(null)} duplicar={() => { duplicar(abierta); setAbierta(null) }}/>
       )}
       {premium && verPilares && <EditorPilares d={d} set={set} cerrar={() => setVerPilares(false)}/>}
+      {pedirRitmo && <PedirRitmo ocupado={leyendoRitmo} elegir={usarRitmo} cerrar={() => { if (!leyendo.current) setPedirRitmo(null) }}/>}
     </div>
   )
 }
 
+// «Lugar para llenar» (lo crea Acomodar el mes) = borde punteado; lo nuevo de una propuesta sin guardar = borde lleno de acento.
+// Se marca con borde y no solo con color, así se distingue también en tema oscuro y para quien no ve bien los colores.
+const esLugar = (p: PiezaContenido) => !!(p as PiezaContenido & { lugar?: boolean }).lugar
+function marcaPieza(p: PiezaContenido, marcada: boolean): React.CSSProperties {
+  if (marcada) return { outline: '2px solid var(--al-acento)', outlineOffset: 1, ...(esLugar(p) ? { border: '1.5px dashed var(--al-acento)' } : {}) }
+  return esLugar(p) ? { border: '1.5px dashed var(--al-texto2)' } : {}
+}
+
+// ───────────────────────── hoja: ¿cuántas por semana? (cuando la estrategia no tiene ritmo)
+// Cómo se rompe y cómo se evita: doble toque → `ocupado` deshabilita las opciones mientras guarda; cerrar mientras guarda
+// → no se cierra (lo maneja `cerrar` en Contenido); teclado → botones reales con aria-pressed; textos cortos y fijos.
+function PedirRitmo({ ocupado, elegir, cerrar }: { ocupado: boolean; elegir: (n: number) => void; cerrar: () => void }) {
+  const [n, setN] = useState(3)
+  return (
+    <HojaInferior onCerrar={cerrar} titulo={<h2 className="al-f" style={{ margin: 0, fontSize: 22 }}>¿Cuántas piezas por semana?</h2>}
+      pie={() => <button className="al-boton al-boton-lleno" style={{ marginLeft: 'auto' }} disabled={ocupado} aria-busy={ocupado} onClick={() => elegir(n)}>
+        <Shuffle size={15}/> {ocupado ? 'Acomodando…' : 'Acomodar el mes'}</button>}>
+      <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--al-texto2)', lineHeight: 1.5 }}>
+        Elegí lo que podés hacer de verdad. Se reparte parejo entre Atraer, Cultivar y Convertir, y queda guardado en tu estrategia (lo cambiás en «Canales y ritmo»).
+      </div>
+      <div role="group" aria-label="Piezas por semana" style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+        {[2, 3, 4, 5, 6, 7].map(x => (
+          <button key={x} type="button" className="al-tab" aria-pressed={n === x} disabled={ocupado} onClick={() => setN(x)} style={{ minWidth: 52, minHeight: 44 }}>{x}</button>
+        ))}
+      </div>
+    </HojaInferior>
+  )
+}
+
 // ───────────────────────── tarjeta chica (calendario)
-function Tarjeta({ p, d, abrir, arrastrable, onArrastre, hoy, tactil }: { p: PiezaContenido; d: DatosContenido; abrir: () => void; arrastrable: boolean; onArrastre: (id: string | null) => void; hoy: string; tactil?: Tactil }) {
+function Tarjeta({ p, d, abrir, arrastrable, onArrastre, hoy, tactil, marcada = false }: { p: PiezaContenido; d: DatosContenido; abrir: () => void; arrastrable: boolean; onArrastre: (id: string | null) => void; hoy: string; tactil?: Tactil; marcada?: boolean }) {
   const pil = d.pilares.find(x => x.id === p.pilar)
   const c = pil ? colorPilar(pil.color) : null
   const e = ESTADOS.find(x => x.id === p.estado) || ESTADOS[0]
@@ -210,8 +343,8 @@ function Tarjeta({ p, d, abrir, arrastrable, onArrastre, hoy, tactil }: { p: Pie
       {...(tactil ? tactil.props(p.id, p.titulo) : {})}
       onDragStart={ev => { onArrastre(p.id); ev.dataTransfer.effectAllowed = 'move'; try { ev.dataTransfer.setData('text/plain', p.id) } catch {} }}
       onDragEnd={() => onArrastre(null)}
-      style={{ borderColor: venc ? COLOR_VENCIDA : 'transparent', opacity: p.estado === 'publicado' ? .72 : 1 }}
-      aria-label={`${p.titulo || 'Sin título'}. ${f.nombre}, ${e.nombre}${pil ? ', ' + pil.nombre : ''}. Abrir ficha`}>
+      style={{ borderColor: venc ? COLOR_VENCIDA : 'transparent', opacity: p.estado === 'publicado' ? .72 : 1, ...marcaPieza(p, marcada) }}
+      aria-label={`${p.titulo || 'Sin título'}. ${f.nombre}, ${e.nombre}${pil ? ', ' + pil.nombre : ''}${esLugar(p) ? '. Lugar para llenar' : ''}${marcada ? '. Nueva en la propuesta' : ''}. Abrir ficha`}>
       <span className="co-t-titulo" style={{ textDecoration: p.estado === 'publicado' ? 'line-through' : undefined }}>{p.titulo || 'Sin título'}</span>
       {(pil || emb) && <span style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
         {pil && c && <span className="al-pastilla" style={{ background: c.bg, color: c.tx }}>{pil.nombre}</span>}
@@ -223,11 +356,17 @@ function Tarjeta({ p, d, abrir, arrastrable, onArrastre, hoy, tactil }: { p: Pie
 }
 
 // ───────────────────────── calendario
-function Calendario({ d, visibles, hoy, soloLectura, eligiendo, setEligiendo, abrir, ponerEnDia, nuevaPieza, tactil, debajo }: {
+type Acomodo = {
+  prop: { anio: number; mes0: number; orden: number; agendadas: number; nuevas: number; aviso: string | null; marcadas: Set<string> } | null
+  leyendo: boolean; acomodar: (anio: number, mes0: number) => void; otro: () => void; guardar: () => void; descartar: () => void
+}
+function Calendario({ d, visibles, hoy, soloLectura, eligiendo, setEligiendo, abrir, ponerEnDia, nuevaPieza, tactil, debajo, acomodo }: {
   d: DatosContenido; visibles: PiezaContenido[]; hoy: string; soloLectura: boolean; eligiendo: string | null; setEligiendo: (s: string | null) => void
   abrir: (id: string) => void; ponerEnDia: (id: string, f: string | null) => void; nuevaPieza: (t: string, f: string | null) => string | null
-  tactil: Tactil; debajo: React.ReactNode
+  tactil: Tactil; debajo: React.ReactNode; acomodo: Acomodo | null
 }) {
+  const prop = acomodo?.prop ?? null
+  const marcada = (id: string) => !!prop?.marcadas.has(id)
   // SEMANA EN EL CELU (como el diseño anterior): fila de 7 días arriba (fija al scrollear) y abajo solo el día elegido.
   // Los días de la fila reciben lo que se arrastra con el dedo; «Ideas sin fecha» va dentro de la misma tarjeta para que
   // la fila siga visible mientras se arrastra una idea desde abajo.
@@ -295,21 +434,54 @@ function Calendario({ d, visibles, hoy, soloLectura, eligiendo, setEligiendo, ab
   const volverHoy = () => { setLunes(lunesDe(new Date())); const x = new Date(); setMes({ a: x.getFullYear(), m: x.getMonth() }); setDiaAbierto(null); setDiaSel((x.getDay() + 6) % 7) }
   const semanaCelu = vista === 'semana' && celu
   const fSel = dias[diaSel]
+  // la propuesta de «Acomodar el mes» se mira en la vista Mes, en el mes que se acomodó (sin tocar la vista guardada)
+  const hayProp = !!prop, propA = prop?.anio, propM = prop?.mes0
+  useEffect(() => {
+    if (!hayProp || propA === undefined || propM === undefined) return
+    setVistaE('mes'); setMes({ a: propA, m: propM }); setDiaAbierto(null); setNuevoEn(null)
+  }, [hayProp, propA, propM])
+  // en Semana se acomoda el mes de esa semana (el del jueves: el que tiene más días de la semana)
+  const mesParaAcomodar = () => { if (vista === 'mes') return mes; const j = sumarDias(lunes, 3); return { a: j.getFullYear(), m: j.getMonth() } }
 
   return (<>
     <section className="al-tarjeta-g co-cal" aria-label="Calendario de contenido" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       <div className="co-cal-cabeza">
         <div className="co-cal-nav">
-          <button className="co-redondo" onClick={() => mover(-1)} aria-label={vista === 'semana' ? 'Semana anterior' : 'Mes anterior'}><ChevronLeft size={20}/></button>
+          <button className="co-redondo" onClick={() => mover(-1)} disabled={!!prop} aria-label={vista === 'semana' ? 'Semana anterior' : 'Mes anterior'}><ChevronLeft size={20}/></button>
           <h2 className="al-f co-cal-titulo" aria-label={titulo}><span className="co-largo" aria-hidden="true">{titulo}</span><span className="co-corto" aria-hidden="true">{tituloCorto}</span></h2>
-          <button className="co-redondo" onClick={() => mover(1)} aria-label={vista === 'semana' ? 'Semana siguiente' : 'Mes siguiente'}><ChevronRight size={20}/></button>
-          {!esActual && <button className="co-texto-link" onClick={volverHoy}>volver a hoy</button>}
+          <button className="co-redondo" onClick={() => mover(1)} disabled={!!prop} aria-label={vista === 'semana' ? 'Semana siguiente' : 'Mes siguiente'}><ChevronRight size={20}/></button>
+          {!esActual && !prop && <button className="co-texto-link" onClick={volverHoy}>volver a hoy</button>}
         </div>
+        {/* en compu va al lado de Semana/Mes; en celu baja a su propia fila de ancho completo (ver .co-acomodar en el CSS) */}
+        {acomodo && !prop && (
+          <button className="al-boton co-acomodar" disabled={acomodo.leyendo} aria-busy={acomodo.leyendo}
+            onClick={() => { const m = mesParaAcomodar(); acomodo.acomodar(m.a, m.m) }}>
+            <Shuffle size={15}/> {acomodo.leyendo ? 'Acomodando…' : 'Acomodar el mes'}
+          </button>
+        )}
         <div className="al-tabs" role="group" aria-label="Vista del calendario">
-          <button className="al-tab al-tab-oscuro" aria-pressed={vista === 'semana'} onClick={() => setVista('semana')}>Semana</button>
-          <button className="al-tab al-tab-oscuro" aria-pressed={vista === 'mes'} onClick={() => setVista('mes')}>Mes</button>
+          <button className="al-tab al-tab-oscuro" aria-pressed={vista === 'semana'} disabled={!!prop} onClick={() => setVista('semana')}>Semana</button>
+          <button className="al-tab al-tab-oscuro" aria-pressed={vista === 'mes'} disabled={!!prop} onClick={() => setVista('mes')}>Mes</button>
         </div>
       </div>
+
+      {acomodo && prop && (
+        <div className="co-acomodo" role="status" aria-live="polite">
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 3, flex: '1 1 240px', minWidth: 0 }}>
+            <b>Orden {prop.orden + 1} de {ORDENES}</b>
+            <span>
+              {[prop.agendadas ? `${prop.agendadas} ${prop.agendadas === 1 ? 'idea tuya' : 'ideas tuyas'}` : '', prop.nuevas ? `${prop.nuevas} ${prop.nuevas === 1 ? 'lugar para llenar' : 'lugares para llenar'}` : ''].filter(Boolean).join(' y ')}
+              {' '}en {MESES[prop.mes0]}. Lo marcado con borde es lo nuevo. No se guarda hasta que toques Guardar.
+            </span>
+            {prop.aviso && <span style={{ color: 'var(--al-texto2)' }}>{prop.aviso}</span>}
+          </div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+            <button className="al-boton" onClick={acomodo.otro}><Shuffle size={15}/> Otro orden</button>
+            <button className="al-boton" onClick={acomodo.descartar}><X size={15}/> Descartar</button>
+            <button className="al-boton al-boton-lleno" onClick={acomodo.guardar}><Check size={15}/> Guardar</button>
+          </div>
+        </div>
+      )}
 
       {elegida && (
         <div className="co-eligiendo" role="status">
@@ -336,7 +508,7 @@ function Calendario({ d, visibles, hoy, soloLectura, eligiendo, setEligiendo, ab
           <div className="co-dia-celu" data-soltar={fSel} style={{ background: tactil.sobre === fSel ? 'var(--al-suave)' : undefined }}>
             <div className="co-dia-cab"><span>{DIAS[diaSel].toUpperCase()}</span><b className="al-f">{deFecha(fSel).getDate()}</b></div>
             {delDia(fSel).length === 0 && <div style={{ textAlign: 'center', fontWeight: 700, color: 'var(--al-texto2)', fontSize: 14 }}>Nada para este día todavía.</div>}
-            {delDia(fSel).map(p => <Tarjeta key={p.id} p={p} d={d} abrir={() => abrir(p.id)} arrastrable={false} onArrastre={() => {}} hoy={hoy} tactil={soloLectura ? undefined : tactil}/>)}
+            {delDia(fSel).map(p => <Tarjeta key={p.id} p={p} d={d} abrir={() => abrir(p.id)} arrastrable={false} onArrastre={() => {}} hoy={hoy} tactil={soloLectura ? undefined : tactil} marcada={marcada(p.id)}/>)}
             {agregarEn(fSel)}
             {!soloLectura && nuevoEn !== fSel && (eligiendo
               ? <button className="co-soltar co-soltar-on" onClick={() => ponerEnDia(eligiendo, fSel)}>Poner acá</button>
@@ -354,7 +526,7 @@ function Calendario({ d, visibles, hoy, soloLectura, eligiendo, setEligiendo, ab
                   <span className="co-mini-titulo" style={{ color: esHoy ? 'var(--al-acento)' : undefined }}>{esHoy ? 'Hoy' : DIAS[n]}</span>
                   <span className="al-f" style={{ fontSize: 22 }}>{deFecha(f).getDate()}</span>
                 </div>
-                {piezas.map(p => <Tarjeta key={p.id} p={p} d={d} abrir={() => abrir(p.id)} arrastrable={arrastrable} onArrastre={setArrastrando} hoy={hoy} tactil={soloLectura ? undefined : tactil}/>)}
+                {piezas.map(p => <Tarjeta key={p.id} p={p} d={d} abrir={() => abrir(p.id)} arrastrable={arrastrable} onArrastre={setArrastrando} hoy={hoy} tactil={soloLectura ? undefined : tactil} marcada={marcada(p.id)}/>)}
                 {agregarEn(f)}
                 {!soloLectura && nuevoEn !== f && (eligiendo
                   ? <button className="co-soltar co-soltar-on" onClick={() => ponerEnDia(eligiendo, f)}>Poner acá</button>
@@ -375,12 +547,12 @@ function Calendario({ d, visibles, hoy, soloLectura, eligiendo, setEligiendo, ab
                   <button className="co-celda-num" onClick={() => { if (eligiendo) ponerEnDia(eligiendo, c.fecha); else setDiaAbierto(abiertoEste ? null : c.fecha) }}
                     aria-label={`${nombreDia(c.fecha)}: ${piezas.length} ${piezas.length === 1 ? 'pieza' : 'piezas'}${eligiendo ? '. Poner acá' : '. Ver el día'}`} aria-expanded={eligiendo ? undefined : abiertoEste}>
                     <span style={{ minWidth: 28, height: 28, borderRadius: '50%', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontWeight: 900, fontSize: 14, background: esHoy ? '#27344A' : 'transparent', color: esHoy ? '#F0E6D8' : c.delMes ? 'var(--al-texto)' : 'var(--al-texto2)' }}>{c.dia}</span>
-                    <span className="co-puntos">{piezas.slice(0, 6).map(p => { const pil = d.pilares.find(x => x.id === p.pilar); return <span key={p.id} style={{ width: 8, height: 8, borderRadius: '50%', background: pil ? colorPilar(pil.color).solid : 'var(--al-texto2)' }}/> })}</span>
+                    <span className="co-puntos">{piezas.slice(0, 6).map(p => { const pil = d.pilares.find(x => x.id === p.pilar); return <span key={p.id} style={{ width: 8, height: 8, borderRadius: '50%', background: pil ? colorPilar(pil.color).solid : 'var(--al-texto2)', ...(marcada(p.id) ? { boxShadow: '0 0 0 2px var(--al-tarjeta), 0 0 0 3.5px var(--al-acento)' } : {}) }}/> })}</span>
                   </button>
                   {piezas.slice(0, 2).map(p => {
                     const pil = d.pilares.find(x => x.id === p.pilar), col = pil ? colorPilar(pil.color) : null
                     return <button key={p.id} className="co-celda-pieza" draggable={arrastrable} onDragStart={ev => { setArrastrando(p.id); try { ev.dataTransfer.setData('text/plain', p.id) } catch {} }} onDragEnd={() => { setArrastrando(null); setSobre(null) }}
-                      onClick={() => abrir(p.id)} style={{ background: col ? col.bg : 'var(--al-suave)', color: col ? col.tx : 'var(--al-texto)', textDecoration: p.estado === 'publicado' ? 'line-through' : undefined }}>{p.titulo || 'Sin título'}</button>
+                      onClick={() => abrir(p.id)} style={{ background: col ? col.bg : 'var(--al-suave)', color: col ? col.tx : 'var(--al-texto)', textDecoration: p.estado === 'publicado' ? 'line-through' : undefined, ...marcaPieza(p, marcada(p.id)) }}>{p.titulo || 'Sin título'}</button>
                   })}
                   {piezas.length > 2 && <button className="co-celda-mas" onClick={() => setDiaAbierto(c.fecha)}>+{piezas.length - 2} más</button>}
                 </div>
@@ -394,7 +566,7 @@ function Calendario({ d, visibles, hoy, soloLectura, eligiendo, setEligiendo, ab
                 <button className="co-redondo" onClick={() => setDiaAbierto(null)} aria-label="Cerrar el día"><X size={18}/></button>
               </div>
               {delDia(diaAbierto).length === 0 && <div style={{ fontWeight: 700, color: 'var(--al-texto2)', fontSize: 14 }}>Nada agendado este día.</div>}
-              <div className="co-lista-dia">{delDia(diaAbierto).map(p => <Tarjeta key={p.id} p={p} d={d} abrir={() => abrir(p.id)} arrastrable={false} onArrastre={() => {}} hoy={hoy}/>)}</div>
+              <div className="co-lista-dia">{delDia(diaAbierto).map(p => <Tarjeta key={p.id} p={p} d={d} abrir={() => abrir(p.id)} arrastrable={false} onArrastre={() => {}} hoy={hoy} marcada={marcada(p.id)}/>)}</div>
               {agregarEn(diaAbierto)}
               {!soloLectura && nuevoEn !== diaAbierto && <button className="al-boton" onClick={() => { setNuevoEn(diaAbierto); setTexto('') }}><Plus size={15}/> Agregar a este día</button>}
             </div>
@@ -832,6 +1004,9 @@ const CSS = `
 .co-redondo{width:44px;height:44px;flex-shrink:0;border-radius:50%;border:1.5px solid var(--al-borde);background:var(--al-tarjeta);color:var(--al-texto);display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
 .co-redondo:disabled{opacity:.4;cursor:default}
 .co-eligiendo{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:10px 14px;border-radius:18px;background:var(--al-suave);font:700 14px Nunito,sans-serif}
+.co-acomodo{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:12px 16px;border-radius:18px;background:var(--al-suave);border:1.5px solid var(--al-acento);font:700 14px Nunito,sans-serif;line-height:1.45;overflow-wrap:anywhere}
+.co-acomodar{border-color:var(--al-acento);color:var(--al-acento);margin-left:auto}
+.co-acomodar:disabled,.co-redondo:disabled,.al-tab:disabled{opacity:.5;cursor:default}
 .co-semana{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px}
 /* semana en el celu (diseño anterior): fila de días fija arriba + el día elegido */
 .co-celu{display:flex;flex-direction:column;gap:14px}
@@ -924,8 +1099,9 @@ input.co-pildora[type=date]{min-width:118px}input.co-pildora[type=time]{min-widt
 .co-cal-titulo{margin:0;font-size:26px;line-height:1.15;min-width:0}
 @media(max-width:620px){
   .co-cal{padding:14px !important;border-radius:22px !important;gap:12px !important}
-  .co-cal-cabeza{flex-wrap:nowrap}
-  .co-cal-nav{flex:1;gap:2px;flex-wrap:nowrap}
+  .co-cal-cabeza{flex-wrap:wrap}
+  .co-cal-nav{flex:1 1 0;gap:2px;flex-wrap:nowrap}
+  .co-cal-cabeza .co-acomodar{order:3;flex:1 1 100%;margin-left:0}
   .co-cal-nav .co-redondo{width:36px;height:36px;min-width:36px}
   .co-cal-titulo{font-size:16.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .co-cal-cabeza .al-tabs{flex-shrink:0}

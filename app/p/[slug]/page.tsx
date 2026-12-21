@@ -20,6 +20,7 @@ import type { TarjetaArticulo } from '@/lib/articulosServidor'
 import CarruselDeslizable from '@/components/CarruselDeslizable'
 import ModalServicio from '@/components/publica/ModalServicio'
 import { colorServicio, colorLegible, lineaTipo, precioAR, cuantosVer, hexValido, PASO_SERVICIOS } from '@/lib/servicioTarjeta'
+import { ordenarServicios } from '@/lib/ordenServicios'
 
 
 type Terapeuta = {
@@ -42,7 +43,7 @@ type Terapeuta = {
   instrucciones_pago?: string; acepta_transferencia?: boolean
   mp_activo?: boolean
   max_entregas_activas?: number | null
-  destacado?: { imagen_url?: string; activa: boolean; etiqueta: string; titulo: string; descripcion: string; texto_boton: string; accion: 'whatsapp' | 'link' | 'curso'; url: string; curso_slug: string; mensaje_whatsapp: string } | null
+  destacado?: { imagen_url?: string; activa: boolean; etiqueta: string; titulo: string; descripcion: string; texto_boton: string; accion: 'whatsapp' | 'link' | 'curso' | 'servicio'; url: string; curso_slug: string; servicio_id?: string; mensaje_whatsapp: string } | null
   anuncio?: { activa: boolean; etiqueta: string; titulo: string; descripcion: string; fecha: string; texto_boton: string; accion: 'ninguno' | 'whatsapp' | 'link' | 'curso'; url: string; curso_slug: string; mensaje_whatsapp: string } | null
   pausa_entre_turnos?: number | null
   moneda?: string
@@ -339,6 +340,9 @@ export default function PaginaPublica({ params }: { params: Promise<{ slug: stri
   const [mostrados, setMostrados] = useState(PASO_SERVICIOS)
   const [anilloServ, setAnilloServ] = useState<{ id: string; x: number; y: number } | null>(null)
   const tarjetasServ = useRef<Record<string, HTMLDivElement | null>>({})
+  // si el modal se abrió desde la tarjeta del servicio destacado, crece desde ahí (y no desde la tarjeta de la lista,
+  // que puede estar fuera de la pantalla o escondida detrás de «Ver más servicios»)
+  const origenDestacado = useRef<HTMLElement | null>(null)
   const esperaServ = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [monedaSel, setMonedaSel] = useState<'ars'|'usd'>('ars')
   // reserva elegida en dólares (con las formas de pago en dólares que configuró la terapeuta)
@@ -397,7 +401,7 @@ export default function PaginaPublica({ params }: { params: Promise<{ slug: stri
   // ── efectos ──────────────────────────────────────────────────────────────
 
   function abrirModal(s: Servicio) { setServicioModal(s); setMonedaSel('ars') }
-  function cerrarModal() { setServicioModal(null); setAnilloServ(null) }
+  function cerrarModal() { setServicioModal(null); setAnilloServ(null); origenDestacado.current = null }
   // toque en la tarjeta: anillo desde el dedo (con teclado, desde el centro) y a los 130 ms abre
   function tocarServicio(e: React.MouseEvent | React.KeyboardEvent, sv: Servicio) {
     if (esperaServ.current || servicioModal) return
@@ -521,7 +525,7 @@ export default function PaginaPublica({ params }: { params: Promise<{ slug: stri
         supabase.from('courses').select('id,titulo,slug,descripcion_corta,imagen_url,precio,nivel')
           .eq('user_id', perfil.user_id).eq('estado', 'publicado'),
       ])
-      if (servs) setServicios(servs)
+      if (servs) setServicios(ordenarServicios(servs)) // el orden que eligió en Servicios (sin orden → por fecha de creación)
       // cursos "solo para la membresía": no se venden sueltos, así que no aparecen en la página (se miran ANTES de mostrar,
       // así no aparecen ni un instante). Si la base todavía no tiene la columna o falla la consulta, se muestran todos como siempre.
       let visibles: any[] | null = cursosData
@@ -951,7 +955,19 @@ export default function PaginaPublica({ params }: { params: Promise<{ slug: stri
     return ''
   }
   const dest = terapeuta.destacado
-  const destHref = dest ? armarHref(dest) : ''
+  // «Reservan uno de mis servicios»: solo si ese servicio sigue activo (servicios ya viene solo con los activos).
+  // Si se desactivó o se borró, la tarjeta no se muestra: nunca un botón que no lleva a nada.
+  const destServicio = dest?.accion === 'servicio' ? servicios.find(s => s.id === dest.servicio_id) || null : null
+  const destHref = !dest ? '' : dest.accion === 'servicio' ? (destServicio ? `#servicio-${destServicio.id}` : '') : armarHref(dest)
+  // toque en el destacado de servicio: abre la ficha de ese servicio (la misma de la lista, con su botón de reservar).
+  // Doble toque → si ya hay una ficha abierta o abriéndose, no hace nada. Con teclado funciona igual (es un <a> con href).
+  function abrirDestacado(e: React.MouseEvent<HTMLAnchorElement>) {
+    if (!destServicio) return
+    e.preventDefault()
+    if (servicioModal || esperaServ.current) return
+    origenDestacado.current = e.currentTarget
+    abrirModal(destServicio)
+  }
   const mostrarDestacado = !!(dest && dest.activa && dest.titulo && destHref)
   const anuncio = terapeuta.anuncio
   const anuncioFechaOk = !!(anuncio?.fecha && new Date(anuncio.fecha).getTime() > Date.now())
@@ -980,7 +996,7 @@ export default function PaginaPublica({ params }: { params: Promise<{ slug: stri
     destacado: mostrarDestacado && dest && (
         <section className="section">
           <a className="dest-card" href={destHref}
-            {...(dest.accion === 'curso' ? {} : { target: '_blank', rel: 'noopener noreferrer' })}>
+            {...(dest.accion === 'servicio' ? { onClick: abrirDestacado, 'aria-haspopup': 'dialog' as const } : dest.accion === 'curso' ? {} : { target: '_blank', rel: 'noopener noreferrer' })}>
 <div className="dest-badge">{t.deco} {dest.etiqueta || 'Destacado'} {t.deco}</div>
             <div className={dest.imagen_url ? 'dest-img' : 'dest-img dest-img-vacia'}>
               {dest.imagen_url ? <img src={dest.imagen_url} alt={dest.titulo}/> : <span>{t.deco}</span>}
@@ -2152,7 +2168,7 @@ export default function PaginaPublica({ params }: { params: Promise<{ slug: stri
         const col = colorServicio(sm.color, t.accent), lt = lineaTipo(sm)
         const fondoHex = hexValido(t.bg)
         return (
-        <ModalServicio key={sm.id} origen={() => tarjetasServ.current[sm.id] ?? null} tituloId="serv-modal-titulo"
+        <ModalServicio key={sm.id} origen={() => origenDestacado.current ?? tarjetasServ.current[sm.id] ?? null} tituloId="serv-modal-titulo"
           velo={fondoHex ? alfa(fondoHex, 0.96) : 'rgba(0,0,0,.85)'} veloBlur={fondoHex ? alfa(fondoHex, 0.88) : 'rgba(0,0,0,.7)'}
           fondo={t.cardBg} borde={t.border} texto={t.cream} onCerrado={cerrarModal}
           pie={({ cerrarYa }) => (<>

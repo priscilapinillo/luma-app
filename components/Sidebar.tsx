@@ -459,12 +459,12 @@ body.modal-ficha-abierto .sb-mobile {
       <style>{`
         
         .sb{
-          width:200px;height:100vh;
+          width:200px;height:100vh;height:100dvh;
           background:var(--bg-sidebar);
           border-right:0.5px solid rgba(var(--accent-rgb),0.15);
           display:flex;flex-direction:column;
           padding:16px 10px;gap:2px;
-          flex-shrink:0;overflow:hidden;
+          flex-shrink:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;
           transition:all 0.2s;
           font-family:'Inter',sans-serif;
           position:fixed;top:0;left:0;z-index:200;

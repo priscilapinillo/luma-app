@@ -6,6 +6,7 @@ import { createClient } from '@/lib/supabase'
 import { Plus, X, Video, Trash2 } from 'lucide-react'
 import { comprimirImagen } from '@/lib/comprimirImagen'
 import { toast } from '@/components/ToastProvider'
+import CampoPlata from '@/components/CampoPlata'
 import { AYUDA_CURSO } from '@/lib/ayudaCursos'
 import ArchivosDescargable, { type Archivo } from '@/components/ArchivosDescargable'
 import BonusEditor, { limpiarBonus, type Bonus } from '@/components/BonusEditor'
@@ -414,9 +415,11 @@ type Testimonio = {
       <div className="section-title">{esDescargable ? 'Precio' : 'Precio y modalidad'}</div>
       <div className="precio-row">
         <div className="field">
-        <label>Precio base (sin puntos ni comas, ej: 15000) *</label>
-        <input type="number" min="0" value={form.precio ?? ''}
-            onChange={e => setForm({...form, precio: (e.target.value === '' ? '' : Number(e.target.value)) as any})}/>
+        <label htmlFor="precio-curso">Precio base *</label>
+        {/* vacío ≠ 0: vacío = sin precio todavía (no se guarda); 0 = curso gratis (pide confirmar). Por eso mostrarCero. */}
+        <CampoPlata id="precio-curso" placeholder="Ej: 15.000" mostrarCero
+            valor={(form.precio as any) === '' || form.precio == null ? null : Number(form.precio)}
+            onCambio={n => setForm({...form, precio: (n === null ? '' : n) as any})}/>
             {(form.precio as any) !== '' && Number(form.precio) > 0 && <span className="field-hint">{esDescargable ? 'Pago único: quien lo compra lo descarga cuando quiera.' : AYUDA_CURSO.precio(form.modalidad)}</span>}
             {(form.precio as any) === '' && (
               <span className="field-hint" style={{color:'#B45309'}}>Escribí el precio (0 si es gratuito).</span>
@@ -428,9 +431,9 @@ type Testimonio = {
             )}
         </div>
         <div className="field">
-        <label>Precio anterior, tachado (opcional)</label>
-          <input type="number" min="0" value={form.precio_original || ''}
-            onChange={e => setForm({...form, precio_original: e.target.value ? Number(e.target.value) : null})}/>
+        <label htmlFor="precio-tachado-curso">Precio anterior, tachado (opcional)</label>
+          <CampoPlata id="precio-tachado-curso" placeholder="Ej: 20.000" valor={form.precio_original}
+            onCambio={n => setForm({...form, precio_original: n || null})}/>
           <span className="field-hint">{AYUDA_CURSO.precioTachado}</span>
         </div>
       </div>

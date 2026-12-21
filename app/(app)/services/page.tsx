@@ -2,16 +2,33 @@
 
 import CuponesPanel from '@/components/CuponesPanel'
 import { useEffect, useState } from 'react'
-import { Plus, X, Edit2, Trash2, TrendingUp, BarChart2, DollarSign, Award, Clock, Package } from 'lucide-react'
+import { Plus, X, Edit2, Trash2, TrendingUp, BarChart2, DollarSign, Award, Clock, Package, ChevronUp, ChevronDown } from 'lucide-react'
 import { createClient } from '@/lib/supabase'
 import { toast } from '@/components/ToastProvider'
+import { ordenarServicios, moverServicio, cambiosDeOrden, ordenNuevo } from '@/lib/ordenServicios'
+import CampoPlata from '@/components/CampoPlata'
 
+// ORDEN DE LOS SERVICIOS (Subir / Bajar en cada tarjeta activa). El mismo orden se usa en la página pública y al agendar.
+// QUÉ HACE: 1) carga ordenado (lib/ordenServicios); 2) Subir/Bajar cambia el lugar al instante; 3) guarda solo las filas
+// que cambiaron; 4) si falla, vuelve al orden anterior y avisa.
+// CÓMO SE ROMPE Y CÓMO SE EVITA:
+// · Doble toque o spam en Subir/Bajar → mientras guarda, las flechas se deshabilitan (guardandoOrden).
+// · Primero no sube, último no baja → flechas deshabilitadas (y la lógica devuelve null igual).
+// · Falta correr el SQL (no existe la columna) → no aparecen las flechas; todo sigue como antes (orden de creación).
+// · Sin red / sesión vencida / plan vencido → error de la base: se vuelve al orden anterior con un aviso claro.
+// · Dos pestañas → la otra ve el orden nuevo al recargar; si las dos guardan, gana la última y el empate no rompe nada.
+// · Servicio nuevo → va al final (ordenNuevo). Desactivado → sale de la lista de activos; al reactivarlo queda al final.
+// · Nombres larguísimos → la tarjeta ya rompe línea; las flechas tienen 34 px y aria-label con el nombre.
+// · Teclado y lector: son <button> reales con aria-label «Subir Tarot a la posición 1».
+// ARREGLOS DE PASO: activar/desactivar y eliminar ahora revisan si la base guardó (antes cambiaban la pantalla aunque
+// fallara) y no se pueden tocar dos veces; editar/eliminar son botones reales (antes eran div, sin teclado).
 type Servicio = {
   id: string; nombre: string; descripcion: string
   duracion_estimada: number; precio_base: number
   color: string; activo: boolean; precio_usd?: number | null
   tipo_servicio: 'vivo' | 'entrega'
   plazo_horas: number
+  orden?: number | null; created_at?: string | null
 }
 type EstadServicio = {
   id: string; nombre: string; color: string
@@ -52,6 +69,11 @@ export default function ServiciosPage() {
   const [editando, setEditando] = useState<Servicio | null>(null)
   const [guardando, setGuardando] = useState(false)
   const [confirmBorrar, setConfirmBorrar] = useState<Servicio | null>(null)
+  const [borrando, setBorrando] = useState(false)
+  const [cambiandoActivo, setCambiandoActivo] = useState<string | null>(null)
+  // ordenOk = la base ya tiene la columna `orden` (SQL-orden-servicios.sql). Si no, no se muestran las flechas.
+  const [ordenOk, setOrdenOk] = useState(false)
+  const [guardandoOrden, setGuardandoOrden] = useState(false)
   const [isDark, setIsDark] = useState(false)
   const [configAgenda, setConfigAgenda] = useState({ pausa_entre_turnos: null as number | null, max_entregas_activas: null as number | null })
   // máximo de sesiones EN VIVO por día (null = sin límite). maxDiaOk = false si la base todavía no tiene la columna
@@ -109,7 +131,11 @@ export default function ServiciosPage() {
         const { data: lim, error: errLim } = await supabase.from('therapist_profiles').select('max_sesiones_dia').eq('user_id', user.id).maybeSingle()
         if (!errLim) { setMaxSesionesDia((lim as any)?.max_sesiones_dia || null); setMaxDiaOk(true) }
       } catch {}
-      if (servs) setServicios(servs)
+      try {
+        const { error: errOrden } = await supabase.from('services').select('orden').eq('user_id', user.id).limit(1)
+        setOrdenOk(!errOrden)
+      } catch { setOrdenOk(false) }
+      if (servs) setServicios(ordenarServicios(servs))
       if (servs && sess) {
         const stats: EstadServicio[] = servs.map(s => {
           const sesionesDelServicio = sess.filter(se => se.servicio_nombre === s.nombre)
@@ -197,7 +223,7 @@ export default function ServiciosPage() {
         if (!data) { toast('No se pudo guardar. Revisá tu conexión; si tu plan venció, renovalo para seguir.', 'error'); return } // el formulario queda abierto, no se pierde lo escrito
         setServicios(prev => prev.map(s => s.id === data.id ? data : s))
       } else {
-        const { data } = await supabase.from('services').insert({ user_id: user.id, ...datos }).select().single()
+        const { data } = await supabase.from('services').insert({ user_id: user.id, ...datos, ...(ordenOk ? { orden: ordenNuevo(servicios) } : {}) }).select().single()
         if (!data) { toast('No se pudo guardar. Revisá tu conexión; si tu plan venció, renovalo para seguir.', 'error'); return }
         setServicios(prev => [...prev, data])
       }
@@ -215,17 +241,52 @@ export default function ServiciosPage() {
   
 
   async function toggleActivo(s: Servicio) {
-    const supabase = createClient()
-    await supabase.from('services').update({ activo: !s.activo }).eq('id', s.id)
-    setServicios(prev => prev.map(sv => sv.id === s.id ? { ...sv, activo: !sv.activo } : sv))
+    if (cambiandoActivo) return
+    setCambiandoActivo(s.id)
+    try {
+      const supabase = createClient()
+      const { data, error } = await supabase.from('services').update({ activo: !s.activo }).eq('id', s.id).select('id').maybeSingle()
+      if (error || !data) { toast('No se pudo cambiar. Revisá tu conexión; si tu plan venció, renovalo para seguir.', 'error'); return }
+      setServicios(prev => prev.map(sv => sv.id === s.id ? { ...sv, activo: !s.activo } : sv))
+    } catch {
+      toast('No se pudo cambiar. Revisá tu conexión e intentá de nuevo.', 'error')
+    } finally { setCambiandoActivo(null) }
   }
 
   async function borrar(s: Servicio) {
-    const supabase = createClient()
-    await supabase.from('services').delete().eq('id', s.id)
-    setServicios(prev => prev.filter(sv => sv.id !== s.id))
-    setEstadisticas(prev => prev.filter(sv => sv.id !== s.id))
-    setConfirmBorrar(null)
+    if (borrando) return
+    setBorrando(true)
+    try {
+      const supabase = createClient()
+      const { error } = await supabase.from('services').delete().eq('id', s.id)
+      if (error) { toast('No se pudo eliminar. Revisá tu conexión; si tu plan venció, renovalo para seguir.', 'error'); return }
+      setServicios(prev => prev.filter(sv => sv.id !== s.id))
+      setEstadisticas(prev => prev.filter(sv => sv.id !== s.id))
+      setConfirmBorrar(null)
+      toast('Servicio eliminado')
+    } catch {
+      toast('No se pudo eliminar. Revisá tu conexión e intentá de nuevo.', 'error')
+    } finally { setBorrando(false) }
+  }
+
+  // Subir / Bajar (ver el comentario de arriba): cambia al instante y guarda solo lo que cambió
+  async function mover(s: Servicio, dir: -1 | 1) {
+    if (guardandoOrden || !ordenOk) return
+    const antes = servicios
+    const despues = moverServicio(antes, s.id, dir)
+    if (!despues) return
+    const cambios = cambiosDeOrden(antes, despues)
+    setServicios(despues)
+    if (!cambios.length) return
+    setGuardandoOrden(true)
+    try {
+      const supabase = createClient()
+      const res = await Promise.all(cambios.map(c => supabase.from('services').update({ orden: c.orden }).eq('id', c.id).select('id').maybeSingle()))
+      if (res.some(r => r.error || !r.data)) throw new Error('no se guardó')
+    } catch {
+      setServicios(antes)
+      toast('No se pudo guardar el orden. Revisá tu conexión e intentá de nuevo.', 'error')
+    } finally { setGuardandoOrden(false) }
   }
 
   const activos = servicios.filter(s => s.activo)
@@ -289,10 +350,14 @@ export default function ServiciosPage() {
         .sc-badge{font-size:10px;font-weight:700;padding:4px 10px;border-radius:20px;background:rgba(255,255,255,0.2);color:var(--text-primary);border:0.5px solid rgba(var(--accent-rgb),0.2);backdrop-filter:blur(4px)}
         .sc-badge.entrega{background:rgba(251,191,36,0.15);color:#B45309;border-color:rgba(251,191,36,0.3)}
         html.dark .sc-badge.entrega{color:#FCD34D}
-        .sc-actions-top{display:flex;gap:5px}
-        .sc-btn{width:28px;height:28px;border-radius:8px;background:rgba(255,255,255,0.2);border:0.5px solid rgba(var(--accent-rgb),0.15);display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--text-secondary);transition:all 0.15s;backdrop-filter:blur(4px)}
+        .sc-actions-top{display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end}
+        .sc-top-row{gap:8px}
+        .sc-btn{width:34px;height:34px;padding:0;font:inherit;border-radius:10px;background:rgba(255,255,255,0.2);border:0.5px solid rgba(var(--accent-rgb),0.15);display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--text-secondary);transition:all 0.15s;backdrop-filter:blur(4px)}
         .sc-btn:hover{background:var(--bg-card);color:var(--accent);border-color:var(--accent)}
         .sc-btn.danger:hover{background:var(--bg-card);color:#EF4444;border-color:#EF4444}
+        .sc-btn:disabled{opacity:.35;cursor:default;pointer-events:none}
+        .sc-btn:focus-visible,.sc-toggle:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+        .sc-toggle:disabled{opacity:.6;cursor:default}
         .sc-name{font-size:18px;font-weight:800;color:var(--text-primary);letter-spacing:-0.5px;margin-bottom:6px;line-height:1.2;font-family:'Manrope',sans-serif}
         .sc-desc{font-size:12px;color:var(--text-secondary);line-height:1.5;margin-bottom:14px;min-height:18px}
         .sc-tags{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px}
@@ -456,7 +521,7 @@ export default function ServiciosPage() {
         <CuponesPanel/>
 
         {activos.length > 0 && (<>
-          <div className="s-section-label">Activos</div>
+          <div className="s-section-label">Activos{ordenOk && activos.length > 1 ? <span style={{textTransform:"none",letterSpacing:0,fontWeight:500,marginLeft:6}}>· en este orden aparecen en tu página. Usá las flechas para cambiarlo.</span> : null}</div>
           <div className="s-grid">
             {activos.map((s, idx) => (
               <div key={s.id} className="sc" style={{background: fondoCard(s, idx)}}>
@@ -466,8 +531,14 @@ export default function ServiciosPage() {
                       {badgeServicio(s)}
                     </span>
                     <div className="sc-actions-top">
-                      <div className="sc-btn" onClick={() => abrirEditar(s)}><Edit2 size={11}/></div>
-                      <div className="sc-btn danger" onClick={() => setConfirmBorrar(s)}><Trash2 size={11}/></div>
+                      {ordenOk && activos.length > 1 && (<>
+                        <button type="button" className="sc-btn" disabled={idx === 0 || guardandoOrden} onClick={() => mover(s, -1)}
+                          aria-label={`Subir ${s.nombre} (está en el lugar ${idx + 1} de ${activos.length})`} title="Subir"><ChevronUp size={15}/></button>
+                        <button type="button" className="sc-btn" disabled={idx === activos.length - 1 || guardandoOrden} onClick={() => mover(s, 1)}
+                          aria-label={`Bajar ${s.nombre} (está en el lugar ${idx + 1} de ${activos.length})`} title="Bajar"><ChevronDown size={15}/></button>
+                      </>)}
+                      <button type="button" className="sc-btn" onClick={() => abrirEditar(s)} aria-label={`Editar ${s.nombre}`} title="Editar"><Edit2 size={13}/></button>
+                      <button type="button" className="sc-btn danger" onClick={() => setConfirmBorrar(s)} aria-label={`Eliminar ${s.nombre}`} title="Eliminar"><Trash2 size={13}/></button>
                     </div>
                   </div>
                   <div className="sc-name">{s.nombre}</div>
@@ -488,7 +559,7 @@ export default function ServiciosPage() {
                         <div style={{fontSize:'11px',color:'var(--text-muted)',marginTop:'2px',fontWeight:600}}>USD {s.precio_usd}</div>
                       )}
                     </div>
-                    <button className="sc-toggle on" onClick={() => toggleActivo(s)}>Activo</button>
+                    <button className="sc-toggle on" disabled={cambiandoActivo === s.id} onClick={() => toggleActivo(s)}>Activo</button>
                   </div>
                 </div>
               </div>
@@ -505,8 +576,8 @@ export default function ServiciosPage() {
                   <div className="sc-top-row">
                     <span className="sc-badge">{badgeServicio(s)}</span>
                     <div className="sc-actions-top">
-                      <div className="sc-btn" onClick={() => abrirEditar(s)}><Edit2 size={11}/></div>
-                      <div className="sc-btn danger" onClick={() => setConfirmBorrar(s)}><Trash2 size={11}/></div>
+                      <button type="button" className="sc-btn" onClick={() => abrirEditar(s)} aria-label={`Editar ${s.nombre}`} title="Editar"><Edit2 size={13}/></button>
+                      <button type="button" className="sc-btn danger" onClick={() => setConfirmBorrar(s)} aria-label={`Eliminar ${s.nombre}`} title="Eliminar"><Trash2 size={13}/></button>
                     </div>
                   </div>
                   <div className="sc-name">{s.nombre}</div>
@@ -523,7 +594,7 @@ export default function ServiciosPage() {
                         <div style={{fontSize:'10px',color:'var(--text-muted)',marginTop:'2px'}}>USD {s.precio_usd}</div>
                       )}
                     </div>
-                    <button className="sc-toggle off" onClick={() => toggleActivo(s)}>Inactivo</button>
+                    <button className="sc-toggle off" disabled={cambiandoActivo === s.id} onClick={() => toggleActivo(s)}>Inactivo</button>
                   </div>
                 </div>
               </div>
@@ -615,17 +686,14 @@ export default function ServiciosPage() {
                     onChange={e => setForm({...form, duracion_estimada: Number(e.target.value)})}/>
                 </div>
                 <div className="field">
-                  <label>Precio en ARS — sin puntos ni comas (ej: 9900)</label>
-                  <input type="number" min="0" value={form.precio_base || ''}
-                    onChange={e => setForm({...form, precio_base: Math.round(Number(e.target.value))})}/>
+                  <label htmlFor="precio-ars-vivo">Precio en ARS</label>
+                  <CampoPlata id="precio-ars-vivo" placeholder="Ej: 25.000" valor={form.precio_base}
+                    onCambio={n => setForm({...form, precio_base: n ?? 0})}/>
                 </div>
                 <div className="field">
-                  <label>Precio en USD (opcional)</label>
-                  <input type="text" inputMode="numeric" placeholder="Ej: 20" value={form.precio_usd ? form.precio_usd.toLocaleString('es-AR') : ''}
-                    onChange={e => {
-                      const limpio = e.target.value.replace(/\./g,'').replace(/,/g,'').replace(/[^0-9]/g,'')
-                      setForm({...form, precio_usd: limpio ? Number(limpio) : null})
-                    }}/>
+                  <label htmlFor="precio-usd-vivo">Precio en USD (opcional)</label>
+                  <CampoPlata id="precio-usd-vivo" placeholder="Ej: 20" valor={form.precio_usd}
+                    onCambio={n => setForm({...form, precio_usd: n})}/>
                   <div style={{fontSize:'10px',color:'var(--text-muted)',marginTop:'4px'}}>Si lo completás, aparece en tu página pública como referencia para pago en dólares.</div>
                 </div>
               </div>
@@ -643,14 +711,14 @@ export default function ServiciosPage() {
                   </div>
                 </div>
                 <div className="field">
-                <label>Precio en ARS — sin puntos ni comas (ej: 9900)</label>
-                <input type="number" min="0" value={form.precio_base || ''}
-                    onChange={e => setForm({...form, precio_base: Number(e.target.value)})}/>
+                <label htmlFor="precio-ars-entrega">Precio en ARS</label>
+                <CampoPlata id="precio-ars-entrega" placeholder="Ej: 25.000" valor={form.precio_base}
+                    onCambio={n => setForm({...form, precio_base: n ?? 0})}/>
                 </div>
                 <div className="field">
-                  <label>Precio en USD (opcional)</label>
-                  <input type="number" min="0" placeholder="Ej: 20" value={form.precio_usd || ''}
-                    onChange={e => setForm({...form, precio_usd: e.target.value ? Number(e.target.value) : null})}/>
+                  <label htmlFor="precio-usd-entrega">Precio en USD (opcional)</label>
+                  <CampoPlata id="precio-usd-entrega" placeholder="Ej: 20" valor={form.precio_usd}
+                    onCambio={n => setForm({...form, precio_usd: n})}/>
                   <div style={{fontSize:'10px',color:'var(--text-muted)',marginTop:'4px'}}>Si lo completás, aparece en tu página pública como referencia para pago en dólares.</div>
                 </div>
               </>
@@ -706,9 +774,9 @@ export default function ServiciosPage() {
                 style={{flex:1,padding:'11px',borderRadius:'10px',border:'0.5px solid var(--border)',background:'var(--bg-card)',fontSize:'13px',cursor:'pointer',fontFamily:'inherit',color:'var(--text-secondary)'}}>
                 Cancelar
               </button>
-              <button onClick={() => borrar(confirmBorrar)}
+              <button onClick={() => borrar(confirmBorrar)} disabled={borrando}
                 style={{flex:1,padding:'11px',borderRadius:'10px',border:'none',background:'#EF4444',color:'white',fontSize:'13px',fontWeight:'600',cursor:'pointer',fontFamily:'inherit'}}>
-                Eliminar
+                {borrando ? "Eliminando..." : "Eliminar"}
               </button>
             </div>
           </div>

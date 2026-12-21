@@ -24,7 +24,11 @@
     "test:curso-visibilidad": "node --test lib/cursoVisibilidad.test.mjs",
     "test:servicios": "node --test lib/servicioTarjeta.test.mjs",
     "test:testimonios": "node --test lib/testimonios.test.mjs",
-    "test:certificado": "node --test lib/certificado.test.mjs"
+    "test:certificado": "node --test lib/certificado.test.mjs",
+    "test:entregas": "node --test lib/vencimientoEntrega.test.mjs",
+    "test:acomodar": "node --test lib/acomodarMes.test.mjs",
+    "test:orden-servicios": "node --test lib/ordenServicios.test.mjs",
+    "test:plata": "node --test lib/plata.test.mjs"
   },
   "dependencies": {
     "@breezystack/lamejs": "1.2.7",

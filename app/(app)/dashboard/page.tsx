@@ -21,6 +21,8 @@ import VideoBienvenida from '@/components/VideoBienvenida'
 import TarjetaAltarInicio from '@/components/altar/TarjetaAltarInicio'
 import WrappedInicio from '@/components/wrapped/WrappedInicio'
 import TarjetaTemporada from '@/components/TarjetaTemporada'
+import { venceEntrega } from '@/lib/vencimientoEntrega'
+import { ordenarServicios } from '@/lib/ordenServicios'
 
 const MESES = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre']
 const DIAS_SEMANA = ['dom','lun','mar','mié','jue','vie','sáb']
@@ -272,7 +274,7 @@ const [contextoLocal, setContextoLocal] = useState('')
 
         if (pacs) setPacientes(pacs)
           if (servs) {
-            setServicios(servs)
+            setServicios(ordenarServicios(servs)) // mismo orden que eligió en Servicios
             if (servs.length > 0) {
               setNuevoTurno(prev => ({ ...prev, servicio: servs[0].nombre, servicioId: servs[0].id, precio: servs[0].precio_base }))
             }
@@ -931,8 +933,8 @@ metodo_pago: s.metodo_pago || 'mercadopago',
   const ahoraMs = Date.now()
   const entregasOrdenadas = entregasPendientes.map(t => {
     const s = servicios.find(sv => sv.nombre === t.servicio) as any
-    const plazo = Number(s?.plazo_horas) || 48
-    return { t, restanMs: creadoEn(t).getTime() + plazo * 3600000 - ahoraMs }
+    // si la agendó para un día posterior, vence ese día; si no, al cumplirse el plazo del servicio (lib/vencimientoEntrega)
+    return { t, restanMs: venceEntrega(t.fecha, t.created_at, s?.plazo_horas, ahoraMs) - ahoraMs }
   }).sort((a, b) => a.restanMs - b.restanMs)
   function textoCuenta(ms: number): { n: string; txt: string; tono: 'am' | 've' | 'ro' } {
     const h = Math.abs(ms) / 3600000

@@ -16,6 +16,7 @@ import FondoPortada from '@/components/publica/FondoPortada'
 import { columnaFaltante } from '@/lib/columnasNuevas'
 import SeccionCard, { CSS_SECCIONES, TarjetaColor } from '@/components/ajustes/SeccionCard'
 import { MEDIOS_COBRO, TUTORIAL_TOKEN_MP } from '@/lib/mediosCobro'
+import { ordenarServicios } from '@/lib/ordenServicios'
 import OrdenSecciones from '@/components/ajustes/OrdenSecciones'
 import { ordenValido, ordenParaGuardar, type IdOrdenable } from '@/lib/seccionesPagina'
 import LogoMini from '@/components/ajustes/LogoMini'
@@ -30,13 +31,15 @@ type Destacado = {
   titulo: string
   descripcion: string
   texto_boton: string
-  accion: 'whatsapp' | 'link' | 'curso'
+  // 'servicio' (20/12): el botón abre la reserva de uno de sus servicios en la misma página
+  accion: 'whatsapp' | 'link' | 'curso' | 'servicio'
   imagen_url: string
   url: string
   curso_slug: string
+  servicio_id: string
   mensaje_whatsapp: string
 }
-const DESTACADO_VACIO: Destacado = { activa: false, etiqueta: 'Empezá por acá', titulo: '', descripcion: '',imagen_url: '', texto_boton: 'Quiero saber más',accion: 'whatsapp', url: '', curso_slug: '', mensaje_whatsapp: '' }
+const DESTACADO_VACIO: Destacado = { activa: false, etiqueta: 'Empezá por acá', titulo: '', descripcion: '',imagen_url: '', texto_boton: 'Quiero saber más',accion: 'whatsapp', url: '', curso_slug: '', servicio_id: '', mensaje_whatsapp: '' }
 
 type Anuncio = {
   activa: boolean
@@ -172,6 +175,8 @@ export default function AjustesPage() {
 
   // ── Página de reservas: resúmenes, bloques abiertos y avisos
   const [serviciosActivos, setServiciosActivos] = useState<string[]>([])
+  // para el botón del servicio destacado («Reservan uno de mis servicios»): id + nombre, en el orden de Servicios
+  const [misServicios, setMisServicios] = useState<{ id: string; nombre: string }[]>([])
   const [franjas, setFranjas] = useState<Franja[]>([])
   const [avisosEnCuenta, setAvisosEnCuenta] = useState(false)
   const [abiertos, setAbiertos] = useState<IdPaso[]>([])
@@ -364,11 +369,15 @@ export default function AjustesPage() {
       }
       if (!uid) return
       const [{ data: servs }, { data: avail }, { data: pushs }] = await Promise.all([
-        supabase.from('services').select('nombre').eq('user_id', uid).eq('activo', true),
+        supabase.from('services').select('*').eq('user_id', uid).eq('activo', true),
         supabase.from('availability').select('dia_semana,hora_inicio,hora_fin').eq('user_id', uid).eq('activo', true),
         supabase.from('push_subscriptions').select('user_id').eq('user_id', uid).limit(1),
       ])
-      if (servs) setServiciosActivos(servs.map((s: any) => s.nombre).filter(Boolean))
+      if (servs) {
+        const ord = ordenarServicios(servs as any[])
+        setServiciosActivos(ord.map((s: any) => s.nombre).filter(Boolean))
+        setMisServicios(ord.filter((s: any) => s.id && s.nombre).map((s: any) => ({ id: String(s.id), nombre: String(s.nombre) })))
+      }
       if (avail) setFranjas(avail as Franja[])
       if (pushs) setAvisosEnCuenta(pushs.length > 0)
     } catch (e) {
@@ -861,7 +870,7 @@ export default function AjustesPage() {
 
   // qué secciones están prendidas y con datos (la misma regla que usa la página pública para mostrarlas)
   const cambiarSeccion = (k: 'sobre_mi' | 'testimonios' | 'faq' | 'blog') => (v: boolean) => setPerfil(prev => ({ ...prev, secciones: { ...prev.secciones, [k]: v } }))
-  const tieneAccion = (b: { accion: string; url: string; curso_slug: string }) => b.accion === 'whatsapp' ? !!perfil.whatsapp : b.accion === 'curso' ? misCursos.some(c => c.slug === b.curso_slug) : !!b.url
+  const tieneAccion = (b: { accion: string; url: string; curso_slug: string; servicio_id?: string }) => b.accion === 'whatsapp' ? !!perfil.whatsapp : b.accion === 'curso' ? misCursos.some(c => c.slug === b.curso_slug) : b.accion === 'servicio' ? misServicios.some(s => s.id === b.servicio_id) : !!b.url
   const estadoSecciones = {
     como_funciona: { activa: perfil.como_funciona.mostrar, completa: perfil.como_funciona.pasos.some(p => p.trim()), alCambiar: (v: boolean) => setPerfil(prev => ({ ...prev, como_funciona: { ...prev.como_funciona, mostrar: v } })) },
     destacado: { activa: perfil.destacado.activa, completa: !!perfil.destacado.titulo.trim() && tieneAccion(perfil.destacado), alCambiar: (v: boolean) => setPerfil(prev => ({ ...prev, destacado: { ...prev.destacado, activa: v } })) },
@@ -1591,8 +1600,31 @@ export default function AjustesPage() {
         <option value="whatsapp">Me escriben por WhatsApp</option>
         <option value="link">Van a un link (formulario, Calendly, etc.)</option>
         <option value="curso">Van a uno de mis cursos de Luma</option>
+        <option value="servicio">Reservan uno de mis servicios</option>
       </select>
     </div>
+    {/* «Reservan uno de mis servicios»: abre la ficha de ese servicio en tu página, con su botón de reservar.
+        Cómo se rompe y cómo se evita: sin servicios activos → aviso con link a Servicios; el servicio elegido se desactivó o
+        se borró → aviso rojo acá y la tarjeta no se muestra en la página (nunca un botón que no lleva a nada);
+        nombres larguísimos → el select los corta solo. */}
+    {perfil.destacado.accion === 'servicio' && (
+      <div className="field">
+        <label>Servicio</label>
+        {misServicios.length === 0 ? (
+          <div className="field-hint">⚠ Todavía no tenés servicios activos. <a href="/services?desde=pagina" style={{color:'var(--accent)',fontWeight:700}}>Crear uno →</a></div>
+        ) : (<>
+          <select value={perfil.destacado.servicio_id} aria-label="Servicio que reservan desde el destacado"
+            onChange={e => setPerfil({...perfil, destacado: {...perfil.destacado, servicio_id: e.target.value}})}
+            style={{padding:'9px 11px',borderRadius:'10px',border:'0.5px solid var(--border)',fontSize:'13px',fontFamily:'inherit',color:'var(--text-primary)',background:'var(--bg-input)',outline:'none',width:'100%'}}>
+            <option value="">Elegí un servicio</option>
+            {misServicios.map(s => <option key={s.id} value={s.id}>{s.nombre}</option>)}
+          </select>
+          {perfil.destacado.servicio_id && !misServicios.some(s => s.id === perfil.destacado.servicio_id)
+            ? <div className="field-hint" style={{color:'#B91C1C'}}>⚠ El servicio que habías elegido ya no está activo. Elegí otro; si no, el destacado no se muestra.</div>
+            : <div className="field-hint">Al tocar el botón se abre ese servicio en tu página, listo para reservar.</div>}
+        </>)}
+      </div>
+    )}
     {perfil.destacado.accion === 'whatsapp' && (
       <div className="field">
         <label>Mensaje que les aparece ya escrito</label>
