@@ -1,8 +1,9 @@
 'use client'
 
 import CuponesPanel from '@/components/CuponesPanel'
+import RegalosPanel from '@/components/regalo/RegalosPanel'
 import { useEffect, useState } from 'react'
-import { Plus, X, Edit2, Trash2, TrendingUp, BarChart2, DollarSign, Award, Clock, Package, ChevronUp, ChevronDown } from 'lucide-react'
+import { Plus, Tag, Gift, Briefcase, X, Edit2, Trash2, TrendingUp, BarChart2, DollarSign, Award, Clock, Package, ChevronUp, ChevronDown } from 'lucide-react'
 import { createClient } from '@/lib/supabase'
 import { toast } from '@/components/ToastProvider'
 import { ordenarServicios, moverServicio, cambiosDeOrden, ordenNuevo } from '@/lib/ordenServicios'
@@ -66,6 +67,20 @@ export default function ServiciosPage() {
     try { if (new URLSearchParams(window.location.search).get('ver') === 'cupones') setTimeout(() => document.getElementById('cupones')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 600) } catch {}
   }, [])
   const [modalOpen, setModalOpen] = useState(false)
+  // BOTÓN «NUEVO» (Servicio · Cupón · Gift card). QUÉ HACE: abre un menú chico; cada opción abre SU hoja sin cambiar de pantalla.
+  // · Cupón y Gift card viven en sus paneles: se les manda un "pedido" (número que sube) y cada panel abre su hoja.
+  // · Doble toque → el menú se cierra al elegir; un pedido repetido abre la misma hoja (no se duplica).
+  // · Tocar afuera o Esc → cierra el menú. Teclado: es un botón real con aria-expanded y opciones como botones.
+  // · Pantalla chica → el menú ocupa el ancho del botón (que en el celu ya es de ancho completo).
+  const [menuNuevo, setMenuNuevo] = useState(false)
+  const [pedidoCupon, setPedidoCupon] = useState(0)
+  const [pedidoRegalo, setPedidoRegalo] = useState(0)
+  useEffect(() => {
+    if (!menuNuevo) return
+    const cerrar = (e: Event) => { if (e instanceof KeyboardEvent ? e.key === 'Escape' : !(e.target as HTMLElement)?.closest?.('.s-nuevo')) setMenuNuevo(false) }
+    document.addEventListener('pointerdown', cerrar); document.addEventListener('keydown', cerrar)
+    return () => { document.removeEventListener('pointerdown', cerrar); document.removeEventListener('keydown', cerrar) }
+  }, [menuNuevo])
   const [editando, setEditando] = useState<Servicio | null>(null)
   const [guardando, setGuardando] = useState(false)
   const [confirmBorrar, setConfirmBorrar] = useState<Servicio | null>(null)
@@ -322,6 +337,8 @@ export default function ServiciosPage() {
   .sw{height:auto;min-height:100vh;padding:14px 12px 80px;overflow-x:hidden}
   .s-header{flex-direction:column;gap:10px;align-items:flex-start}
   .s-new-btn{width:100%;justify-content:center}
+  .s-nuevo{width:100%}
+  .s-nuevo-menu{left:0;right:0;min-width:0}
   .s-grid{grid-template-columns:1fr;gap:10px}
   .sc-name{font-size:14px}
   .sc-precio{font-size:18px}
@@ -339,6 +356,15 @@ export default function ServiciosPage() {
         .s-title{font-size:22px;font-weight:800;color:var(--text-primary);letter-spacing:-0.5px;font-family:'Manrope',sans-serif}
         .s-sub{font-size:12px;color:var(--text-muted);margin-top:3px}
         .s-new-btn{display:flex;align-items:center;gap:6px;padding:10px 16px;background:linear-gradient(135deg,var(--accent),var(--accent-2));color:white;border:none;border-radius:12px;font-size:13px;font-weight:600;cursor:pointer;font-family:inherit;box-shadow:0 4px 12px rgba(var(--accent-rgb),0.3);transition:all 0.15s;white-space:nowrap}
+        .s-nuevo{position:relative}
+        .s-nuevo-menu{position:absolute;right:0;top:calc(100% + 6px);z-index:60;min-width:230px;background:var(--bg-card);border:0.5px solid var(--border);border-radius:14px;padding:6px;box-shadow:0 16px 40px rgba(var(--shadow-rgb),0.18);display:flex;flex-direction:column;animation:sNuevo .16s ease-out}
+        .s-nuevo-menu button{display:flex;align-items:center;gap:11px;width:100%;min-height:48px;padding:8px 10px;border:none;background:none;border-radius:10px;cursor:pointer;font-family:inherit;text-align:left;color:var(--accent)}
+        .s-nuevo-menu button:hover,.s-nuevo-menu button:focus-visible{background:var(--accent-light);outline:none}
+        .s-nuevo-menu span{display:flex;flex-direction:column}
+        .s-nuevo-menu b{font-size:13px;color:var(--text-primary)}
+        .s-nuevo-menu small{font-size:11px;color:var(--text-muted);margin-top:1px}
+        @keyframes sNuevo{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+        @media(prefers-reduced-motion:reduce){.s-nuevo-menu{animation:none}}
         .s-new-btn:hover{box-shadow:0 6px 18px rgba(var(--accent-rgb),0.4);transform:translateY(-1px)}
         .s-section-label{font-size:11px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:12px}
         .s-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px;margin-bottom:28px}
@@ -448,9 +474,18 @@ export default function ServiciosPage() {
             <div className="s-title">Servicios</div>
             <div className="s-sub">{servicios.length} servicios · {activos.length} activos</div>
           </div>
-          <button className="s-new-btn" onClick={abrirNuevo}>
-            <Plus size={14}/> Nuevo servicio
-          </button>
+          <div className="s-nuevo">
+            <button className="s-new-btn" onClick={() => setMenuNuevo(v => !v)} aria-expanded={menuNuevo} aria-haspopup="menu">
+              <Plus size={14}/> Nuevo <ChevronDown size={14} style={{ transition: 'transform .2s', transform: menuNuevo ? 'rotate(180deg)' : 'none' }}/>
+            </button>
+            {menuNuevo && (
+              <div className="s-nuevo-menu" role="menu">
+                <button role="menuitem" onClick={() => { setMenuNuevo(false); abrirNuevo() }}><Briefcase size={15}/><span><b>Servicio</b><small>Una sesión o una entrega</small></span></button>
+                <button role="menuitem" onClick={() => { setMenuNuevo(false); setPedidoCupon(n => n + 1) }}><Tag size={15}/><span><b>Cupón</b><small>Un descuento con código</small></span></button>
+                <button role="menuitem" onClick={() => { setMenuNuevo(false); setPedidoRegalo(n => n + 1) }}><Gift size={15}/><span><b>Gift card</b><small>Un regalo con tu diseño</small></span></button>
+              </div>
+            )}
+          </div>
         </div>
 
 
@@ -518,7 +553,8 @@ export default function ServiciosPage() {
   </button>
 </div>  
 
-        <CuponesPanel/>
+        <CuponesPanel pedido={pedidoCupon}/>
+        <RegalosPanel pedido={pedidoRegalo}/>
 
         {activos.length > 0 && (<>
           <div className="s-section-label">Activos{ordenOk && activos.length > 1 ? <span style={{textTransform:"none",letterSpacing:0,fontWeight:500,marginLeft:6}}>· en este orden aparecen en tu página. Usá las flechas para cambiarlo.</span> : null}</div>

@@ -14,6 +14,7 @@ export type Cupon = {
   cursos: string[] | null; servicios: string[] | null
   vence_el: string | null; usos_max: number | null; una_por_persona: boolean
   meses: 'primero' | 'todos'; activo: boolean; archivado: boolean; created_at: string
+  regalo?: boolean // cupón de una tarjeta de regalo (lib/regalos): un solo uso, puede llegar al 100%
 }
 export type Motivo = 'no_disponible' | 'no_es_aca' | 'no_es_para_esto' | 'ya_usado' | 'agotado' | 'muchos_intentos' | 'ya_confirmado' | 'precio_bajo'
 
@@ -22,7 +23,8 @@ export const normalizarCodigo = (c: unknown) =>
 
 export function precioConDescuento(precio: number, porcentaje: number, moneda: 'ARS' | 'USD' = 'ARS'): number {
   const p = Number(precio) || 0
-  const pct = Math.min(90, Math.max(0, Math.round(Number(porcentaje) || 0)))
+  // tope 100: solo un cupón de regalo puede pasar de 90 (la base no deja guardar uno común por encima de 90)
+  const pct = Math.min(100, Math.max(0, Math.round(Number(porcentaje) || 0)))
   const final = p * (100 - pct) / 100
   return moneda === 'USD' ? Math.round(final * 100) / 100 : Math.round(final)
 }
@@ -66,7 +68,9 @@ export function aplicable(c: Cupon, obj: Objeto, nivel: string, elMasNuevoActivo
   if (c.terapeuta_id !== obj.terapeutaId) return 'no_es_aca'
   if (!c.activo || c.archivado || vencido(c, ahora)) return 'no_disponible'
   if (nivel === 'sin_acceso') return 'no_disponible'
-  if (nivel === 'basico' && (obj.tipo !== 'sesion' || !elMasNuevoActivo)) return 'no_disponible'
+  // un regalo ya entregado sigue valiendo aunque la terapeuta pase a Básico (es una promesa a una persona)
+  if (nivel === 'basico' && !c.regalo && (obj.tipo !== 'sesion' || !elMasNuevoActivo)) return 'no_disponible'
+  if (c.regalo && obj.tipo !== 'sesion') return 'no_es_para_esto'
   const cursos = (c.cursos || []).map(String)
   const servicios = (c.servicios || []).map(String)
   const elegidos = cursos.length > 0 || servicios.length > 0
@@ -85,9 +89,11 @@ export async function buscarCupon(terapeutaId: string, codigo: string): Promise<
 }
 
 async function esElMasNuevoActivo(c: Cupon): Promise<boolean> {
-  const { data } = await db().from('cupones').select('id').eq('terapeuta_id', c.terapeuta_id).eq('activo', true).eq('archivado', false)
-    .order('created_at', { ascending: false }).limit(1)
-  return !!data?.[0] && data[0].id === c.id
+  // select('*') y filtro acá: así funciona igual antes y después de SQL-regalos (los de regalo no cuentan para Básico)
+  const { data } = await db().from('cupones').select('*').eq('terapeuta_id', c.terapeuta_id).eq('activo', true).eq('archivado', false)
+    .order('created_at', { ascending: false }).limit(50)
+  const primero = (data || []).find((x: any) => !x.regalo)
+  return !!primero && primero.id === c.id
 }
 
 // ¿Quedan usos? (confirmados + reservas vigentes, sin contar esta misma compra)
@@ -108,7 +114,7 @@ export async function revisarCupon(codigo: string, obj: Objeto, quien: string | 
   const c = await buscarCupon(obj.terapeutaId, codigo)
   if (!c) return { ok: false, motivo: 'no_es_aca', mensaje: mensajeCupon('no_es_aca', obj.tipo) }
   const nivel = await nivelServidor(obj.terapeutaId)
-  const nuevo = nivel === 'basico' ? await esElMasNuevoActivo(c) : true
+  const nuevo = nivel === 'basico' && !c.regalo ? await esElMasNuevoActivo(c) : true
   const m = aplicable(c, obj, nivel, nuevo) || await quedanUsos(c, quien, objetoId)
   if (m) return { ok: false, motivo: m, mensaje: mensajeCupon(m, obj.tipo) }
   return { ok: true, cupon: c, porcentaje: c.porcentaje }

@@ -83,7 +83,7 @@ export function alfa(hex: string, a: number): string {
   const [r, g, b] = rgb(hex)
   return `rgba(${r},${g},${b},${a})`
 }
-function mezclar(a: string, b: string, p: number): string {
+export function mezclar(a: string, b: string, p: number): string {
   const x = rgb(a), y = rgb(b)
   const m = x.map((v, i) => Math.round(v * (1 - p) + y[i] * p))
   return '#' + m.map(v => v.toString(16).padStart(2, '0')).join('')

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { revisarCupon, reservarUso, precioConDescuento, normalizarCodigo } from '@/lib/cupones'
+import { revisarCupon, reservarUso, liberarUso, precioConDescuento, normalizarCodigo } from '@/lib/cupones'
 import { createClient } from '@supabase/supabase-js'
 import { calcularAcceso, pareceDesactualizado } from '@/lib/acceso'
 import { enviarAviso } from '@/lib/push'
@@ -52,7 +52,7 @@ export async function POST(req: NextRequest) {
     const cel = revisarCelular(b.whatsapp)
     const whatsapp = cel.ok ? cel.numero : ''
     const mensaje = String(b.mensaje || '').slice(0, 1000)
-    const metodoPago = ['libre', 'transferencia', 'mercadopago', 'usd'].includes(b.metodoPago) ? b.metodoPago : null
+    let metodoPago: string | null = ['libre', 'transferencia', 'mercadopago', 'usd'].includes(b.metodoPago) ? b.metodoPago : null
     const id = b.id ? String(b.id) : null
     const codigoCupon = normalizarCodigo(b.cupon)
 
@@ -138,6 +138,10 @@ export async function POST(req: NextRequest) {
       if (!cupon.ok) return NextResponse.json({ ok: false, motivo: 'cupon', mensaje: cupon.mensaje }, { status: 400 })
       precioFinal = precioConDescuento(precioBase, cupon.porcentaje, metodoPago === 'usd' ? 'USD' : 'ARS')
     }
+    // REGALO que cubre todo (100%): no hay nada que cobrar. Se reserva como "sin pago" en pesos, sin importar qué
+    // método mandó el navegador (nunca se arma un cobro de $0 en Mercado Pago), y al final se marca pagado.
+    const regaloTotal = !!(cupon?.ok && cupon.cupon.regalo && precioFinal <= 0)
+    if (regaloTotal) { metodoPago = 'libre'; precioFinal = 0 }
 
     // paciente: lo busca por WhatsApp o lo crea (función de la base que solo puede usar el servidor)
     const partes = nombre.split(/\s+/)
@@ -166,6 +170,7 @@ export async function POST(req: NextRequest) {
     }).select('id').single()
     if (error || !sesion) { console.error('reservas/crear sesión:', error); return NextResponse.json({ ok: false, motivo: 'error' }, { status: 500 }) }
 
+    let usoCupon: string | null = null
     // reserva el uso del cupón (con candado en la base). Si justo se agotó, el turno se deshace: nunca se cobra distinto de lo que vio.
     if (cupon?.ok) {
       const horas = metodoPago === 'mercadopago' ? 2
@@ -177,6 +182,7 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ ok: false, motivo: 'cupon', mensaje: u.mensaje }, { status: 409 })
       }
       await s.from('sessions').update({ cupon_uso_id: u.uso }).eq('id', sesion.id)
+      usoCupon = u.uso
     }
 
     // dos personas reservando a la vez el último lugar del día: se vuelve a contar después de guardar.
@@ -185,10 +191,16 @@ export async function POST(req: NextRequest) {
       const despues = await sesionesEnVivoDelDia(s, therapistId, fecha)
       const lugar = despues ? despues.findIndex(x => x.id === sesion.id) : -1
       if (despues && lugar >= maxDia) {
+        // si llevaba cupón (o regalo), se suelta: si no, quedaría tomado hasta que venza la reserva
+        if (usoCupon) await liberarUso(usoCupon)
         await s.from('sessions').delete().eq('id', sesion.id)
         return NextResponse.json({ ok: false, motivo: 'dia_completo' }, { status: 409 })
       }
     }
+
+    // regalo total: recién ahora (ya pasó todo lo que podía deshacer la reserva) queda pagado. La base confirma el uso
+    // del cupón al pasar a pagado, así el mismo regalo no se puede usar dos veces.
+    if (regaloTotal) await s.from('sessions').update({ estado_pago: 'pagado' }).eq('id', sesion.id)
 
     await s.from('public_bookings').insert({
       therapist_id: therapistId,
@@ -207,7 +219,7 @@ export async function POST(req: NextRequest) {
 
     lista.push(ahora); recientes.set(ip, lista)
     await enviarAviso(therapistId, metodoPago === 'usd' ? '✦ Nueva reserva en dólares' : '✦ Nueva reserva en Luma',
-      `${nombre} agendó ${servicio.nombre}${hora !== '00:00' ? ` para el ${fecha} a las ${hora}hs` : ''}${metodoPago === 'usd' ? ` · avisó que pagó USD ${precioFinal}: confirmalo cuando te llegue` : ''}${cupon?.ok ? ` · con cupón ${cupon.cupon.codigo} (−${cupon.porcentaje}%)` : ''}`).catch(() => {})
+      `${nombre} agendó ${servicio.nombre}${hora !== '00:00' ? ` para el ${fecha} a las ${hora}hs` : ''}${metodoPago === 'usd' ? ` · avisó que pagó USD ${precioFinal}: confirmalo cuando te llegue` : ''}${cupon?.ok ? (cupon.cupon.regalo ? ` · con su regalo (${cupon.cupon.codigo})` : ` · con cupón ${cupon.cupon.codigo} (−${cupon.porcentaje}%)`) : ''}`).catch(() => {})
     return NextResponse.json({ ok: true, sesion: { id: sesion.id }, precio: precioFinal, ...(cupon?.ok ? { cupon: { codigo: cupon.cupon.codigo, porcentaje: cupon.porcentaje, precioOriginal: precioBase } } : {}) })
   } catch (err) {
     console.error('reservas/crear:', err)

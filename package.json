@@ -28,7 +28,8 @@
     "test:entregas": "node --test lib/vencimientoEntrega.test.mjs",
     "test:acomodar": "node --test lib/acomodarMes.test.mjs",
     "test:orden-servicios": "node --test lib/ordenServicios.test.mjs",
-    "test:plata": "node --test lib/plata.test.mjs"
+    "test:plata": "node --test lib/plata.test.mjs",
+    "test:regalos": "node --test lib/regalos.test.mjs"
   },
   "dependencies": {
     "@breezystack/lamejs": "1.2.7",

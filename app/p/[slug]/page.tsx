@@ -854,6 +854,20 @@ export default function PaginaPublica({ params }: { params: Promise<{ slug: stri
   useEffect(() => {
     try { const c = new URLSearchParams(window.location.search).get('cupon'); if (c) { const limpio = c.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 20); setCuponLink(limpio); setCuponTexto(limpio) } } catch {}
   }, [])
+  // ?servicio=ID (lo usa el link de un regalo): abre la ficha de ese servicio UNA vez, cuando ya cargaron los servicios.
+  // Si el servicio ya no está activo, no se abre nada y la página queda normal (nunca un error).
+  const servicioDelLink = useRef(false)
+  useEffect(() => {
+    if (servicioDelLink.current || !servicios.length) return
+    servicioDelLink.current = true
+    let id = ''
+    try { id = new URLSearchParams(window.location.search).get('servicio') || '' } catch {}
+    const sv = id ? servicios.find(x => x.id === id) : null
+    if (!sv) return
+    setTabActiva('servicios')
+    // sin limpieza a propósito: si la lista se vuelve a ordenar justo después, la ficha igual se abre
+    setTimeout(() => { reservaRef.current?.scrollIntoView({ behavior: 'smooth' }); abrirModal(sv) }, 350)
+  }, [servicios])
   // si cambia el servicio, el cupón se vuelve a revisar (puede no servir para el otro)
   useEffect(() => { if (cupon && servicioSel && cupon.servicioId !== servicioSel.id) { setCupon(null); ponerCuponDeReserva('') } }, [servicioSel?.id])
   // con el link de cupón, se aplica solo cuando ya completó nombre y WhatsApp
@@ -871,11 +885,14 @@ export default function PaginaPublica({ params }: { params: Promise<{ slug: stri
       if (!r.ok) { setCupon(null); ponerCuponDeReserva(''); setCuponError(r.mensaje || 'Este cupón ya no está disponible.'); return }
       setCupon({ codigo: r.codigo, porcentaje: r.porcentaje, precioFinal: r.precioFinal, precioFinalUsd: r.precioFinalUsd, servicioId: servicioSel.id })
       setCuponTexto(r.codigo); ponerCuponDeReserva(r.codigo)
-      toast(`Cupón ${r.codigo} aplicado: −${r.porcentaje}%`)
+      toast(r.porcentaje >= 100 ? 'Tu regalo ya está aplicado: no tenés que pagar nada' : `Cupón ${r.codigo} aplicado: −${r.porcentaje}%`)
     } finally { setValidandoCupon(false) }
   }
   function quitarCupon() { setCupon(null); setCuponTexto(''); setCuponLink(''); setCuponError(''); ponerCuponDeReserva('') }
   const precioARS = cupon ? cupon.precioFinal : Number(servicioSel?.precio_base || 0)
+  // regalo que cubre todo el servicio: no hay nada que pagar (ni en pesos ni en dólares). El servidor hace lo mismo.
+  const gratisConRegalo = !!cupon && cupon.porcentaje >= 100 && Number(cupon.precioFinal) === 0
+  useEffect(() => { if (gratisConRegalo && enUSD) setEnUSD(false) }, [gratisConRegalo, enUSD])
   const precioUSDFinal = cupon && cupon.precioFinalUsd ? cupon.precioFinalUsd : Number(servicioSel?.precio_usd || 0)
   const linkCurso = (slugCurso: string) => `/p/${terapeuta?.slug}/cursos/${slugCurso}${cuponLink ? `?cupon=${encodeURIComponent(cuponLink)}` : ''}`
 
@@ -1286,7 +1303,7 @@ export default function PaginaPublica({ params }: { params: Promise<{ slug: stri
                   <div className="resumen-row"><span className="resumen-lbl">Entrega estimada</span><span className="resumen-val">En {servicioSel.plazo_horas}hs</span></div>
                 )}
                 {cupon && (
-                  <div className="resumen-row"><span className="resumen-lbl">Cupón {cupon.codigo} (−{cupon.porcentaje}%)</span>
+                  <div className="resumen-row"><span className="resumen-lbl">{cupon.porcentaje >= 100 ? `Tu regalo (${cupon.codigo})` : `Cupón ${cupon.codigo} (−${cupon.porcentaje}%)`}</span>
                     <span className="resumen-val" style={{textDecoration:'line-through',opacity:0.6}}>{enUSD ? `USD ${servicioSel?.precio_usd}` : `$${servicioSel?.precio_base.toLocaleString()}`}</span></div>
                 )}
                 <div className="resumen-row"><span className="resumen-lbl">Total</span><span className="resumen-total">{enUSD ? `USD ${precioUSDFinal}` : `$${precioARS.toLocaleString('es-AR')}`}</span></div>
@@ -1303,7 +1320,7 @@ export default function PaginaPublica({ params }: { params: Promise<{ slug: stri
                       ? <button type="button" onClick={quitarCupon} style={{padding:'0 14px',borderRadius:'12px',border:'1px solid var(--border)',background:'transparent',color:'var(--cream)',fontSize:'13px',fontWeight:600,cursor:'pointer',fontFamily:'inherit',minHeight:'44px'}}>Quitar</button>
                       : <button type="button" onClick={() => aplicarCupon()} disabled={!cuponTexto.trim() || validandoCupon} style={{padding:'0 14px',borderRadius:'12px',border:'1px solid var(--border)',background:'transparent',color:'var(--cream)',fontSize:'13px',fontWeight:600,cursor:'pointer',fontFamily:'inherit',minHeight:'44px'}}>{validandoCupon ? '...' : 'Aplicar'}</button>}
                   </div>
-                  {cupon && <div className="field-hint" style={{color:'#34D399'}}>Cupón aplicado al total: −{cupon.porcentaje}%</div>}
+                  {cupon && <div className="field-hint" style={{color:'#34D399'}}>{cupon.porcentaje >= 100 ? 'Tu regalo cubre esta sesión: no pagás nada.' : `Cupón aplicado al total: −${cupon.porcentaje}%`}</div>}
                   {cuponError && <div className="field-hint" style={{color:'#F87171'}}>{cuponError}</div>}
                 </div>
               )}
@@ -1356,7 +1373,7 @@ export default function PaginaPublica({ params }: { params: Promise<{ slug: stri
               </>)}
 
               {/* CASO 1: requiere pago (sena o completo) */}
-              {requierePago && !enUSD && (<>
+              {requierePago && !enUSD && !gratisConRegalo && (<>
                 <div className="section-label" style={{marginBottom:'12px',justifyContent:'flex-start'}}>¿Cómo querés pagar?</div>
                 <div className="metodo-pago-wrap">
                   {mostrarMP && (
@@ -1420,7 +1437,7 @@ export default function PaginaPublica({ params }: { params: Promise<{ slug: stri
               </>)}
 
               {/* CASO 2: reserva libre (sin pago) */}
-              {!requierePago && !enUSD && (
+              {(!requierePago || gratisConRegalo) && !enUSD && (
                 <button className="confirmar-btn" onClick={confirmarReservaLibre} disabled={enviando}>
                   {enviando ? `${t.deco} Confirmando...` : `${t.deco} Confirmar reserva`}
                 </button>

@@ -1,13 +1,16 @@
 'use client'
 // Cupones de descuento de la terapeuta (en Servicios; Cursos tiene un acceso directo).
-// · Crear: el formulario se despliega arriba de la lista (sin pantalla nueva).
+// · Crear: el formulario se abre en una hoja desde abajo (desde «Nuevo → Cupón» de Servicios, prop `pedido`, o desde «Crear cupón»).
+// · Doble toque en «Nuevo → Cupón» → abrir una hoja ya abierta no hace nada (es el mismo estado).
+// · Plan vencido → no se abre el formulario: aviso para renovar.
 // · Con Básico: 1 cupón activo y solo para sesiones. La base lo exige igual aunque alguien fuerce la pantalla.
 // · El descuento lo calcula siempre el servidor al pagar; acá solo se configura.
 import { useEffect, useMemo, useState } from 'react'
 import { createClient } from '@/lib/supabase'
 import { toast } from '@/components/ToastProvider'
 import { calcularAcceso } from '@/lib/acceso'
-import { Tag, Plus, X, Link2, Copy, Archive, Pencil } from 'lucide-react'
+import HojaInferior from '@/components/HojaInferior'
+import { Tag, Plus, Link2, Copy, Archive, Pencil } from 'lucide-react'
 
 type Cupon = {
   id: string; codigo: string; porcentaje: number; cursos: string[]; servicios: string[]
@@ -36,7 +39,7 @@ function mensajeError(e: any, codigo: string): string {
   return 'No se pudo guardar. Probá de nuevo.'
 }
 
-export default function CuponesPanel() {
+export default function CuponesPanel({ pedido = 0 }: { pedido?: number }) {
   const [cupones, setCupones] = useState<Cupon[]>([])
   const [usos, setUsos] = useState<Uso[]>([])
   const [cursos, setCursos] = useState<Item[]>([])
@@ -52,6 +55,11 @@ export default function CuponesPanel() {
   const basico = nivel !== 'premium'
 
   useEffect(() => { cargar() }, [])
+  useEffect(() => {
+    if (!pedido) return
+    if (nivel === 'sin_acceso') toast('Tu plan venció: renovalo para usar cupones.', 'error')
+    else setAbierto(true)
+  }, [pedido]) // eslint-disable-line react-hooks/exhaustive-deps
 
   async function cargar() {
     try {
@@ -66,7 +74,8 @@ export default function CuponesPanel() {
         s.from('subscriptions').select('status, plan, trial_ends_at, current_period_ends_at, mp_subscription_id').eq('user_id', user.id).maybeSingle(),
         s.from('therapist_profiles').select('slug').eq('user_id', user.id).maybeSingle(),
       ])
-      setCupones((c || []) as Cupon[])
+      // los cupones de regalo se manejan en Regalos: acá solo los comunes
+      setCupones(((c || []) as any[]).filter(x => !x.regalo) as Cupon[])
       setUsos((u || []) as Uso[])
       setCursos((cu || []).map((x: any) => ({ id: x.id, nombre: x.titulo, mensual: x.modalidad === 'suscripcion' })))
       setServicios((sv || []).map((x: any) => ({ id: x.id, nombre: x.nombre })))
@@ -119,7 +128,9 @@ export default function CuponesPanel() {
     const otro = cupones.find(c => c.id === elQueFunciona)
     if (!basico || !otro || otro.codigo === nuevoCodigo) return true
     if (!confirm(`Con Básico tenés 1 cupón activo. ¿Apagamos ${otro.codigo} y prendemos ${nuevoCodigo}?`)) return false
-    const { error } = await createClient().from('cupones').update({ activo: false }).eq('activo', true).eq('archivado', false)
+    // apaga solo los comunes que están prendidos (nunca los de regalo, que ya están en manos de alguien)
+    const prendidos = cupones.filter(c => c.activo).map(c => c.id)
+    const { error } = prendidos.length ? await createClient().from('cupones').update({ activo: false }).in('id', prendidos) : { error: null }
     if (error) { toast('No se pudo apagar el otro cupón. Probá de nuevo.', 'error'); return false }
     return true
   }
@@ -206,7 +217,7 @@ export default function CuponesPanel() {
             {basico ? 'Con Básico tenés 1 cupón activo para tus sesiones. Con Premium, todos los que quieras y también para cursos y descargables.' : 'Descuentos en % para cursos, descargables y sesiones. Se usan con el código o con un link que ya lo trae puesto.'}
           </div>
         </div>
-        {!abierto && nivel !== 'sin_acceso' && (
+        {nivel !== 'sin_acceso' && (
           <button onClick={() => setAbierto(true)} style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '9px 14px', background: 'var(--accent)', color: 'white', border: 'none', borderRadius: '11px', fontSize: '12.5px', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }}>
             <Plus size={14}/> Crear cupón
           </button>
@@ -214,11 +225,8 @@ export default function CuponesPanel() {
       </div>
 
       {abierto && (
-        <div className="luma-desplegable cup-card" style={{ borderColor: 'var(--accent)', display: 'flex', flexDirection: 'column', gap: '12px' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <b style={{ fontSize: '14px', color: 'var(--text-primary)' }}>Nuevo cupón</b>
-            <button onClick={() => { setAbierto(false); setForm({ ...vacio }) }} aria-label="Cerrar" style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer' }}><X size={17}/></button>
-          </div>
+        <HojaInferior titulo="Nuevo cupón" onCerrar={() => { setAbierto(false); setForm({ ...vacio }) }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', paddingBottom: '4px' }}>
           <div className="cup-dos">
             <div className="cup-campo"><label htmlFor="cup-codigo">Código</label>
               <input id="cup-codigo" value={form.codigo} placeholder="LUNA20" maxLength={24} style={{ letterSpacing: '1px', fontWeight: 700 }}
@@ -278,6 +286,7 @@ export default function CuponesPanel() {
             {guardando ? 'Creando…' : 'Crear cupón'}
           </button>
         </div>
+        </HojaInferior>
       )}
 
       {cargando ? <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '12px' }}>Cargando cupones…</div>
