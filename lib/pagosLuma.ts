@@ -260,9 +260,10 @@ export async function resolverTransferencia(intentoId: string, accion: 'confirma
 // El formulario de Mercado Pago convierte la tarjeta en un "token" (Luma nunca ve el número).
 // Con ese token se crea la suscripción dentro del plan de Mercado Pago de la terapeuta, así todo lo demás
 // (activación, cobros, avisos) sigue funcionando exactamente igual que con el link.
-export async function suscribirConTarjeta(userId: string, plan: Plan, token: string, email: string): Promise<{ ok: boolean; error?: string; link?: string }> {
+// cambio = cambiar la tarjeta del mismo plan (la vieja se cancela cuando Mercado Pago autoriza esta)
+export async function suscribirConTarjeta(userId: string, plan: Plan, token: string, email: string, cambio = false): Promise<{ ok: boolean; error?: string; link?: string }> {
   const { crearPlanLuma } = await import('@/lib/planLuma')
-  const r = await crearPlanLuma(userId, plan)
+  const r = await crearPlanLuma(userId, plan, { cambioTarjeta: cambio })
   if (!r.planId) return { ok: false, error: r.error || 'No pudimos preparar el cobro. Probá de nuevo.' }
   const pre = await mpLuma('/preapproval', {
     method: 'POST', idem: `luma-tarjeta-${token}`,

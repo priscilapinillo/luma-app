@@ -10,6 +10,8 @@
 //   automático se hace el día que se terminan.
 import { createClient } from '@supabase/supabase-js'
 import { estadoPlan } from '@/lib/acceso'
+import { diasHastaPrimerCobro, puedeCambiarTarjeta, MAX_DIAS_MP } from '@/lib/cambioTarjeta'
+import { fechaLarga } from '@/lib/textoPlan'
 
 export const PRECIOS: Record<string, number> = { basico: 9900, premium: 28000 }
 export const NOMBRES: Record<string, string> = { basico: 'Luma Básico', premium: 'Luma Premium' }
@@ -70,6 +72,14 @@ export async function cancelarEnMP(preapprovalId: string) {
   return r.ok
 }
 
+// Cancela y CONFIRMA: true solo si Mercado Pago dice que ya no está activa (o no existe).
+export async function asegurarCancelada(preapprovalId: string): Promise<boolean> {
+  if (await cancelarEnMP(preapprovalId)) return true
+  const r = await mpLuma(`/preapproval/${encodeURIComponent(preapprovalId)}`)
+  if (r.status === 404) return true
+  return r.ok && ['cancelled', 'finished'].includes(String(r.data?.status || ''))
+}
+
 // Anota un aviso una sola vez. Devuelve true solo la PRIMERA vez (así nada se manda repetido).
 export async function marcarAviso(userId: string, clave: string): Promise<boolean> {
   const { error } = await db().from('luma_avisos').insert({ user_id: userId, clave })
@@ -114,14 +124,27 @@ export async function aplicarPreapproval(userId: string, plan: string, pre: any)
   const s = db()
   const preId = String(pre?.id || '')
   if (!preId) return
-  const { data: actual } = await s.from('subscriptions')
-    .select('id, mp_subscription_id, status, plan, trial_ends_at, current_period_ends_at').eq('user_id', userId).maybeSingle()
+  const leer = async () => (await s.from('subscriptions')
+    .select('id, mp_subscription_id, status, plan, trial_ends_at, current_period_ends_at').eq('user_id', userId).maybeSingle()).data
+  let actual = await leer()
   const idActual = actual?.mp_subscription_id || null
   const planNuevo = planValido(plan)
 
   if (pre.status === 'authorized') {
-    // otra suscripción viva (por ejemplo, pasó de Básico a Premium): recién ahora se cancela la anterior
-    if (idActual && idActual !== preId && actual?.status !== 'cancelled') await cancelarEnMP(idActual)
+    // otra suscripción viva (pasó de Básico a Premium, o cambió la tarjeta): recién ahora se cancela la anterior.
+    // 1) primero se anotan los cobros de la vieja (si cobró justo antes, no se pierde ese mes)
+    // 2) se cancela y se CONFIRMA; si Mercado Pago no responde, no se suelta la vieja: se reintenta en la próxima
+    //    revisión (cada hora). Así nunca quedan dos cobrando sin que Luma lo sepa.
+    if (idActual && idActual !== preId && actual?.status !== 'cancelled') {
+      await anotarCobros(userId, idActual, actual?.plan || planNuevo).catch(e => console.error('planLuma: cobros de la vieja', e))
+      if (!(await asegurarCancelada(idActual))) {
+        if (await marcarAviso(userId, `no_cancela:${idActual}`)) {
+          await avisarAdmin('⚠️ No se pudo cancelar una suscripción vieja', `Cuenta ${userId}: la suscripción ${idActual} sigue activa en Mercado Pago y hay una nueva (${preId}). Se reintenta cada hora; si sigue, cancelala a mano.`)
+        }
+        return
+      }
+      actual = await leer() // los cobros de la vieja pudieron extender el mes: se sigue con la cuenta al día
+    }
 
     if (!actual) {
       // venía de Luma Links (o la fila no existe): se crea. El acceso llega con el primer cobro aprobado.
@@ -226,6 +249,16 @@ async function anotarCobros(userId: string, preId: string, plan: string) {
       anotados.set(clave, 'aprobado')
       if (!anotado || yaContado) continue // ya estaba anotado (otra revisión al mismo tiempo) o era un cobro viejo
       rechazado = null
+      // red de seguridad: dos cobros automáticos de suscripciones distintas con menos de 15 días → aviso a Priscila
+      // (no pierde la plata: cada cobro sumó su mes; pero así se puede ofrecer la devolución)
+      try {
+        const { data: cerca } = await s.from('luma_pagos').select('mp_payment_id').eq('user_id', userId).eq('estado', 'aprobado')
+          .neq('mp_preapproval_id', preId).neq('mp_payment_id', clave)
+          .gte('fecha', new Date(fechaPago.getTime() - 15 * DIA).toISOString()).lte('fecha', new Date(fechaPago.getTime() + 15 * DIA).toISOString()).limit(1)
+        if (cerca?.length && await marcarAviso(userId, `doble:${clave}`)) {
+          await avisarAdmin('⚠️ Posible cobro doble de un plan', `Cuenta ${userId}: el cobro ${clave} entró a menos de 15 días de otro (${cerca[0].mp_payment_id}). Se sumaron los dos meses; revisá si corresponde devolver uno.`)
+        }
+      } catch (e) { console.error('planLuma: revisar cobro doble', e) }
       await evento(userId, 'pago_aprobado', { plan: planValido(plan), monto: Number(pago.data?.transaction_amount) || 0, hasta: hasta.toISOString() })
       // promo: primer cobro con descuento → el cobro automático vuelve al precio normal (y cualquier cobro barato
       // sin promo que lo explique se corrige y se avisa). Nunca frena el anotado del cobro si algo falla.
@@ -355,7 +388,9 @@ export async function cancelarCobroAutomatico(userId: string): Promise<{ ok: boo
 }
 
 // Crea (o reutiliza) el plan de Mercado Pago de esta terapeuta y devuelve el link para pagar.
-export async function crearPlanLuma(userId: string, plan: string): Promise<{ link?: string; error?: string; planId?: string; promo?: { monto: number; normal: number } }> {
+// opciones.cambioTarjeta: mismo plan, tarjeta nueva (Ajustes → Tu plan → Cambiar tarjeta). La vieja se cancela recién
+// cuando Mercado Pago autoriza la nueva (aplicarPreapproval), así nunca queda sin cobro ni con dos.
+export async function crearPlanLuma(userId: string, plan: string, opciones: { cambioTarjeta?: boolean } = {}): Promise<{ link?: string; error?: string; planId?: string; promo?: { monto: number; normal: number } }> {
   if (!PRECIOS[plan]) return { error: 'Plan inválido' }
   const s = db()
 
@@ -366,7 +401,12 @@ export async function crearPlanLuma(userId: string, plan: string): Promise<{ lin
   const est = estadoPlan(sub)
   // ya tiene este mismo plan con cobro automático andando: no se le cobra de nuevo
   // (en días de gracia sí puede: por ejemplo, para pagar con otra tarjeta; la suscripción vieja se cancela sola)
-  if (est.automatico && sub?.plan === plan && (est.tipo === 'pago' || est.tipo === 'prueba')) {
+  const cambio = !!opciones.cambioTarjeta
+  if (cambio) {
+    // cambiar tarjeta: solo con cobro automático andando y con el MISMO plan (el cambio de plan va por /suscripcion)
+    if (!puedeCambiarTarjeta(est)) return { error: 'No tenés un cobro automático activo para cambiarle la tarjeta.' }
+    if (sub?.plan !== plan) return { error: 'Para cambiar de plan, usá la pantalla de planes.' }
+  } else if (est.automatico && sub?.plan === plan && (est.tipo === 'pago' || est.tipo === 'prueba')) {
     return { error: `Ya tenés el plan ${NOMBRES[plan].replace('Luma ', '')} con cobro automático. No hace falta que pagues de nuevo.` }
   }
 
@@ -375,10 +415,18 @@ export async function crearPlanLuma(userId: string, plan: string): Promise<{ lin
   let hastaISO: string | null = null
   if (est.tipo === 'prueba') hastaISO = sub?.trial_ends_at || null
   else if (est.tipo === 'pago' || est.tipo === 'cancelado_vigente') hastaISO = sub?.current_period_ends_at || null
-  let diasGratis = 0
-  // Tope de 30 días (Mercado Pago no acepta más). Si le quedaban 31, el cobro sale un día antes,
-  // pero ese cobro suma el mes desde su vencimiento: no pierde días ni paga dos veces el mismo mes.
-  if (hastaISO) diasGratis = Math.min(30, Math.max(0, Math.ceil((new Date(hastaISO).getTime() - Date.now()) / DIA)))
+  // Luma se paga a mes ADELANTADO: el cobro sale el día que empieza el mes nuevo.
+  // Mercado Pago llama "días gratis" a los días hasta ese primer cobro, pero NO son gratis: son los que ya pagó (o la prueba).
+  // Se redondea para abajo: el cobro sale ese día o unas horas antes, nunca después (si la prueba termina hoy, se cobra ya).
+  // Tope de 30 días (Mercado Pago no acepta más). Cobrar antes no le hace perder nada: el mes se suma desde su vencimiento.
+  // Con MÁS de 30 días pagos (p. ej. plan anual) y el mismo plan, todavía no se activa: el cobro saldría meses antes de tiempo.
+  if (!cambio && hastaISO && est.tipo === 'pago' && sub?.plan === plan) {
+    const fin = new Date(hastaISO).getTime()
+    if (fin - Date.now() > MAX_DIAS_MP * DIA) {
+      return { error: `Tenés tu plan pago hasta el ${fechaLarga(new Date(fin))}. El cobro automático se puede activar desde el ${fechaLarga(new Date(fin - MAX_DIAS_MP * DIA))}, así el primer cobro sale justo ese día.` }
+    }
+  }
+  const diasGratis = diasHastaPrimerCobro(hastaISO)
 
   // Promo (p. ej. diciembre): el monto lo decide SOLO el servidor. Si hay promo vigente y la cuenta nunca pagó un plan,
   // se anota un uso "pendiente" ANTES de armar el pago y el primer cobro sale con descuento; después del primer cobro
@@ -392,10 +440,10 @@ export async function crearPlanLuma(userId: string, plan: string): Promise<{ lin
   const hace12h = new Date(Date.now() - 12 * 3600 * 1000).toISOString()
   const { data: recientes } = await s.from('luma_planes_mp').select('mp_plan_id, created_at').eq('user_id', userId)
     .eq('plan', plan).eq('monto', monto).gt('created_at', hace12h).order('created_at', { ascending: false }).limit(1)
-  const reciente = recientes?.[0]
+  const reciente = cambio ? null : recientes?.[0] // cambio de tarjeta: siempre un plan nuevo (vuelve a otra pantalla)
   if (reciente?.mp_plan_id) {
     // solo si los días gratis siguen siendo los mismos (si no, el primer cobro caería en otra fecha)
-    const diasEntonces = hastaISO ? Math.min(30, Math.max(0, Math.ceil((new Date(hastaISO).getTime() - new Date(reciente.created_at).getTime()) / DIA))) : 0
+    const diasEntonces = diasHastaPrimerCobro(hastaISO, new Date(reciente.created_at).getTime())
     if (diasEntonces === diasGratis) {
       if (promo) await anotarPlanEnUso(promo.usoId, String(reciente.mp_plan_id))
       return { link: `https://www.mercadopago.com.ar/subscriptions/checkout?preapproval_plan_id=${reciente.mp_plan_id}`, planId: String(reciente.mp_plan_id), promo: infoPromo }
@@ -405,7 +453,7 @@ export async function crearPlanLuma(userId: string, plan: string): Promise<{ lin
   const cuerpo = {
     reason: NOMBRES[plan],
     external_reference: `${userId}:${plan}`,
-    back_url: VUELTA,
+    back_url: cambio ? `${VUELTA}?tarjeta=1` : VUELTA,
     auto_recurring: {
       frequency: 1,
       frequency_type: 'months',
@@ -414,7 +462,7 @@ export async function crearPlanLuma(userId: string, plan: string): Promise<{ lin
       ...(diasGratis >= 1 ? { free_trial: { frequency: diasGratis, frequency_type: 'days' } } : {}),
     },
   }
-  const r = await mpLuma('/preapproval_plan', { method: 'POST', body: cuerpo, idem: `luma-propio-${userId}-${plan}-${Date.now()}` })
+  const r = await mpLuma('/preapproval_plan', { method: 'POST', body: cuerpo, idem: `luma-${cambio ? 'tarjeta' : 'propio'}-${userId}-${plan}-${Date.now()}` })
   const id = r.data?.id ? String(r.data.id) : ''
   const link = r.data?.init_point || (id ? `https://www.mercadopago.com.ar/subscriptions/checkout?preapproval_plan_id=${id}` : '')
   if (!r.ok || !id || !link) {

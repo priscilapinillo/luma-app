@@ -54,7 +54,7 @@ type Regalo = {
   archivado: boolean; created_at: string
 }
 type Servicio = { id: string; nombre: string; activo: boolean; orden?: number | null; created_at?: string }
-type Fila = Regalo & { estado: EstadoRegalo; codigo: string; servicioNombre: string }
+type Fila = Regalo & { estado: EstadoRegalo; codigo: string; servicioNombre: string; servicioApagado: boolean }
 
 const PORCENTAJES = [10, 15, 20, 30, 50]
 const vacio = () => ({ tipo: 'servicio' as TipoRegalo, servicio: '', porcentaje: 20, para: '', de: '', titulo: TITULO_DEFAULT, mensaje: MENSAJE_DEFAULT, vence: '3', cartas: [...CARTAS_DEFAULT], verCartas: false })
@@ -130,7 +130,9 @@ export default function RegalosPanel({ pedido = 0 }: { pedido?: number }) {
       setFilas(lista.map(x => {
         const c = (cups || []).find((z: any) => z.id === x.cupon_id)
         const u = (usos || []).filter((z: any) => z.cupon_id === x.cupon_id)
-        return { ...x, codigo: c?.codigo || '', servicioNombre: nombreServ(x.servicio_id), estado: estadoRegalo({ archivado: x.archivado || c?.archivado, vence_el: x.vence_el, cupon_activo: c ? c.activo : false }, u) }
+        // regalo de una sesión cuyo servicio está apagado (o se borró): quien lo recibió no puede reservarlo → se avisa
+        const servicioApagado = x.tipo === 'servicio' && !servs.some(z => z.id === x.servicio_id)
+        return { ...x, codigo: c?.codigo || '', servicioNombre: nombreServ(x.servicio_id), servicioApagado, estado: estadoRegalo({ archivado: x.archivado || c?.archivado, vence_el: x.vence_el, cupon_activo: c ? c.activo : false }, u) }
       }))
     } catch (e) {
       console.error('regalos cargar:', e); setError('red')
@@ -403,6 +405,11 @@ export default function RegalosPanel({ pedido = 0 }: { pedido?: number }) {
           <div style={{ minWidth: 0 }}>
             <div className="rgp-para">{f.para_nombre ? `Para ${f.para_nombre}` : 'Para vos'}</div>
             <div className="rgp-que">{queRegala(f.tipo, f.porcentaje, f.servicioNombre)}</div>
+            {f.servicioApagado && (f.estado === 'disponible' || f.estado === 'reservado') && (
+              <div role="note" style={{ fontSize: '12.5px', lineHeight: 1.45, color: '#92400E', background: '#FEF3C7', borderRadius: '8px', padding: '6px 9px', marginTop: '6px' }}>
+                {f.servicioNombre ? `«${f.servicioNombre}» está apagado` : 'El servicio de este regalo ya no está'}: quien lo recibió no puede reservarlo. Prendelo en Servicios o archivá este regalo y armá otro.
+              </div>
+            )}
           </div>
           <span className="rgp-estado" style={{ background: col.fondo, color: col.txt }}>{NOMBRE_ESTADO[f.estado]}</span>
         </div>

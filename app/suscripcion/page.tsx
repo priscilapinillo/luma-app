@@ -8,6 +8,7 @@ import MetaPixel from '@/components/MetaPixel'
 import { eventoMeta } from '@/lib/metaPixel'
 import { estadoPlan, type EstadoPlan } from '@/lib/acceso'
 import { fechaLarga } from '@/lib/textoPlan'
+import { diasHastaPrimerCobro } from '@/lib/cambioTarjeta'
 import { PREMIUM_TARJETA, esNueva } from '@/lib/funcionesPremium'
 import TarjetaMP, { hayTarjetaEnLuma } from '@/components/TarjetaMP'
 import { toast } from '@/components/ToastProvider'
@@ -136,6 +137,14 @@ export default function SuscripcionPage() {
     setTimeout(() => panelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80)
   }
   function cambiarCiclo(c: Ciclo) { setCiclo(c); setPlanSel(null); setMetodo(null); setError('') }
+
+  // Volver con "atrás" desde Mercado Pago: Safari (iPhone) devuelve la página congelada tal como quedó,
+  // con el botón en "Redirigiendo…". Al mostrarse de nuevo se destraba todo para poder elegir otra vez.
+  useEffect(() => {
+    const alMostrar = (ev: PageTransitionEvent) => { if (ev.persisted) { setLoading(null); setEnviando(false) } }
+    window.addEventListener('pageshow', alMostrar)
+    return () => window.removeEventListener('pageshow', alMostrar)
+  }, [])
 
   // cobro automático por la página de Mercado Pago (como siempre)
   async function irAMercadoPagoSuscripcion(planId: string) {
@@ -417,8 +426,11 @@ export default function SuscripcionPage() {
               {metodo === 'tarjeta' && (
                 esPlanActual(planSel) ? <div className="sus-ok">Ya tenés este plan con cobro automático. No hace falta hacer nada.</div>
                 : hayTarjetaEnLuma() ? (<>
+                  {/* Luma se paga por mes adelantado: el cobro sale el día que empieza el mes nuevo (mismo cálculo que el servidor) */}
                   {(est?.tipo === 'prueba' || est?.tipo === 'pago' || est?.tipo === 'cancelado_vigente') && est.venceEl && (
-                    <div className="sus-ok">Hoy no se te cobra nada: el primer cobro es el <strong>{fechaLarga(est.venceEl)}</strong>, cuando termina lo que ya tenés. Nunca se cobra dos veces el mismo mes.</div>
+                    diasHastaPrimerCobro(est.venceEl) >= 1
+                      ? <div className="sus-ok">Hoy no se te cobra nada: el primer cobro es el <strong>{fechaLarga(est.venceEl)}</strong>, cuando termina lo que ya tenés, y es por el mes que empieza ese día. Si en Mercado Pago ves «días gratis», son los días que ya tenés. Nunca se cobra dos veces el mismo mes.</div>
+                      : <div className="sus-ok">Lo que tenés termina hoy: <strong>se cobra en el momento</strong> y empieza tu mes nuevo.</div>
                   )}
                   <TarjetaMP plan={planSel} monto={montoTarjeta}
                     onListo={() => { toast('¡Listo! Estamos confirmando con Mercado Pago.'); router.push('/suscripcion/confirmando') }}

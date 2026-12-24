@@ -13,7 +13,8 @@ export default function Sidebar() {
   const router = useRouter()
   const [dark, setDark] = useState(false)
   const [perfil, setPerfil] = useState({ nombre: '', plan: 'Trial activo' })
-  const [isMobile, setIsMobile] = useState(false)
+  // celular o compu: se decide apenas carga (sin mostrar un instante la barra de compu en el celu)
+  const [isMobile, setIsMobile] = useState(() => typeof window !== 'undefined' && window.innerWidth < 768)
   const [menuMobile, setMenuMobile] = useState(false)
   const [sub, setSub] = useState<{status: string, trial_ends_at: string | null, current_period_ends_at: string | null, plan: string, mp_subscription_id?: string | null} | null>(null)
   const [cursosPendientes, setCursosPendientes] = useState(0)
@@ -36,7 +37,14 @@ export default function Sidebar() {
     const checkMobile = () => setIsMobile(window.innerWidth < 768)
     checkMobile()
     window.addEventListener('resize', checkMobile)
-    return () => window.removeEventListener('resize', checkMobile)
+    // volver con "atrás" (Safari restaura la página congelada) o girar el celu: se vuelve a medir
+    window.addEventListener('pageshow', checkMobile)
+    window.addEventListener('orientationchange', checkMobile)
+    return () => {
+      window.removeEventListener('resize', checkMobile)
+      window.removeEventListener('pageshow', checkMobile)
+      window.removeEventListener('orientationchange', checkMobile)
+    }
   }, [])
 
   async function cargarPerfil() {
